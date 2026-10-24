@@ -1265,6 +1265,14 @@ namespace ExMoreStuff
             list.AutoScrollPosition = Point.Empty;
         }
 
+        /// <summary>One fighter's costumes (a fighter's page with none yet: its Browse button).</summary>
+        public void ShowFighter(string code)
+        {
+            ShowAll();
+            pick = code;
+            if (loaded) Refilter();
+        }
+
         /// <summary>One creator's mods, favorite or not (their gold name clicked on a costume or stage card; user
         /// 2026-10-12): by a mod of theirs, or their name when it isn't listed.</summary>
         public void ShowCreatorOf(long modId, string author)

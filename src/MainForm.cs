@@ -52,7 +52,8 @@ namespace ExMoreStuff
         readonly SearchBox findFighter = new SearchBox("Find a fighter", 240);
         readonly Choice rosterShows = new Choice("All", "With custom costumes") { Font = Theme.Bold(9.5f), Height = 38 };
         readonly Clear costumePage = new Clear { Dock = DockStyle.Fill, Visible = false };
-        readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(15f), ForeColor = Theme.Text };
+        readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text };
+        readonly Label costumeSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
         readonly ScrollList costumeCards = new ScrollList { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
         readonly ScrollList stagesPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };
         // Music: a tab of its own, coming soon (user 2026-10-12); the music tools are in Advanced > Music meanwhile
@@ -193,12 +194,12 @@ namespace ExMoreStuff
             openGame.Click += (s, e) => { if (Game.IsGameFolder(game)) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + game + "\""); } catch (Exception) { } };
 
             // A fighter's costumes: back, name, cards.
-            var back = new FlatButton("< All fighters") { Location = new Point(6, 2) };
+            var back = new FlatButton("\u2039  All fighters") { Location = new Point(4, 6) };
             back.Click += (s, e) => ShowRoster();
-            costumeTitle.Location = new Point(back.Right + 14, 6);
-            var bar = new Clear { Dock = DockStyle.Top, Height = 46 };
-            bar.Controls.Add(back);
-            bar.Controls.Add(costumeTitle);
+            costumeTitle.Location = new Point(back.Right + 16, 6);
+            costumeTitle.SizeChanged += (s, e) => costumeSays.Location = new Point(costumeTitle.Right + 12, 16);
+            var bar = new Clear { Dock = DockStyle.Top, Height = 58 };
+            bar.Controls.AddRange(new Control[] { back, costumeTitle, costumeSays });
             costumePage.Controls.Add(costumeCards);
             costumePage.Controls.Add(bar);
             var rosterBar = new Clear { Dock = DockStyle.Top, Height = 58 };
@@ -1081,14 +1082,20 @@ namespace ExMoreStuff
             ShowFolder();
             var cards = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).Select(Card).ToList();
             int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            if (cards.Count == 0) cards.Add(ShadowLabel.Note("No custom costumes for " + Fighters.Name(code) + " yet.", width));
+            int own = cards.Count;
+            costumeSays.Text = own == 0 ? "no custom costumes yet" : own + " custom costume" + (own == 1 ? "" : "s");
+            if (own == 0)
+            {
+                var empty = new EmptyNote("No custom costumes for " + Fighters.Name(code) + " yet", "Find one on Browse Mods, or add a zip you have with Create > Add Mod From File.", "Browse " + Fighters.Name(code) + " costumes", width);
+                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowFighter(code); };
+                cards.Add(empty);
+            }
             // the game's costumes, to have one play as the Original or one of the player's (only on this PC)
             var gameCostumes = Game.IsGameFolder(game) ? CostumeSwaps.GameCostumes(game, code) : new List<int>();
             if (gameCostumes.Count > 0)
             {
                 cards.Add(new Heading("The game's costumes", width));
-                cards.Add(ShadowLabel.Note("Click one to have it play as the Original costume or one you installed. Only you see it, online too. " +
-                                           "The game's alternates and DLC costumes can't stand in for another.", width));
+                cards.Add(ShadowLabel.Note("Pick one to have another costume play in its place. Only you see it, online too.", width));
                 Image portrait;
                 portraits.TryGetValue(code, out portrait);
                 var grid = new CostumeGrid(width) { Costumes = gameCostumes, Fighter = code, Portrait = portrait };

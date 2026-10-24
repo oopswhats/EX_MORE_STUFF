@@ -1989,6 +1989,40 @@ namespace ExMoreStuff
         }
     }
 
+    // Nothing here yet (redesign: the States board's Empty): a dashed box, what's missing, one line on how to get some, and
+    // the button that does it.
+    class EmptyNote : Clear
+    {
+        public readonly FlatButton Go;
+        readonly string line;
+
+        public EmptyNote(string title, string line, string button, int width)
+        {
+            Text = title;
+            this.line = line;
+            Size = new Size(width - 16, 156);
+            Margin = new Padding(8, 6, 8, 6);
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = title + ". " + line;
+            Go = new FlatButton(button, true);
+            Go.Location = new Point((Width - Go.Width) / 2, 92);
+            Go.Anchor = AnchorStyles.Top;
+            Controls.Add(Go);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Smooth(e.Graphics);
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            {
+                using (var fill = new SolidBrush(Color.FromArgb(200, Theme.Card))) e.Graphics.FillPath(fill, path);
+                using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255)) { DashStyle = DashStyle.Dash }) e.Graphics.DrawPath(pen, path);
+            }
+            Theme.Draw(e.Graphics, Text, Theme.Bold(11.5f), Theme.Text, new Rectangle(0, 24, Width, 28), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Theme.Draw(e.Graphics, line, Theme.Font(9.5f), Theme.Muted, new Rectangle(0, 54, Width, 24), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
     // A section on a solid card (redesign: Settings' sections): its title at the top left, the controls placed in it below.
     class Section : Clear
     {
