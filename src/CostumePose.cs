@@ -1091,6 +1091,19 @@ namespace ExMoreStuff
             return list;
         }
 
+        /// <summary>The global matrices of an .ema's nodes by name, in frame `frame` of the animation called `animation` (the
+        /// first when none is): a stage object's pose (StageRender). Empty when it has no animations.</summary>
+        internal static Dictionary<string, double[]> NodePose(byte[] emaData, string animation, double frame = 0)
+        {
+            var byName = new Dictionary<string, double[]>();
+            var ema = new Ema(emaData);
+            if (ema.AnimationOffsets.Length == 0) return byName;
+            int index = Math.Max(0, Animations(emaData).FindIndex(a => a.Key == animation));
+            var pose = ema.Pose(index, frame);
+            for (int i = 0; i < ema.Names.Count && i < pose.Count; i++) byName[ema.Names[i]] = pose[i];
+            return byName;
+        }
+
         /// <summary>The model's parts in frame `frame` of animation `animation` of the fighter's .obj.ema (0: the fighting
         /// stance), mirrored (`mirror`: 1P, as character select; else 2P), cloth settled (`bsr`, may be null); stray
         /// accessories left out of the triangles.</summary>

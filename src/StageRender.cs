@@ -35,9 +35,9 @@ namespace ExMoreStuff
 
         class Placed
         {
-            public string Name, Model, Materials, Textures;
+            public string Name, Model, Materials, Textures, Animation, Motion;
             public double[] Position = new double[3], Rotation = new double[3], Scale = { 1, 1, 1 };
-            public bool Hidden, Skinned, Held, Animated;
+            public bool Hidden, Held;
         }
 
         class Setup
@@ -77,12 +77,12 @@ namespace ExMoreStuff
                         if (o == null) return null;
                         switch (name)
                         {
-                            case "Object.SetResource": o.Model = StageScript.Name(args, 1); o.Materials = StageScript.Name(args, 2); o.Textures = StageScript.Name(args, 3); o.Animated = StageScript.Name(args, 4) != null; break;
+                            case "Object.SetResource": o.Model = StageScript.Name(args, 1); o.Materials = StageScript.Name(args, 2); o.Textures = StageScript.Name(args, 3); o.Animation = StageScript.Name(args, 4); break;
+                            case "Object.SetMotion": o.Motion = StageScript.Name(args, 1); break;
                             case "Object.SetPosition": o.Position = Three(args, 1); break;
                             case "Object.SetRotate": o.Rotation = Three(args, 1); break;
                             case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
                             case "Object.SetInvisible": o.Hidden = StageScript.Flag(args, 1); break;
-                            case "Object.SetSkinning": o.Skinned = StageScript.Flag(args, 1); break;
                             case "Object.Hold": o.Held = true; break;
                         }
                         return null;
@@ -150,6 +150,8 @@ namespace ExMoreStuff
             };
         }
 
+        static readonly double[] Identity = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+
         static double[] Translation(double[] t) { return new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, t[0], t[1], t[2], 1 }; }
 
         // The draws of one placed model: every vertex buffer of every mesh, moved by its node, the object and the base.
@@ -170,6 +172,13 @@ namespace ExMoreStuff
             var scale = new double[] { placed.Scale[0], 0, 0, 0, 0, placed.Scale[1], 0, 0, 0, 0, placed.Scale[2], 0, 0, 0, 0, 1 };
             double[] objectMatrix = CostumePose.Mul(CostumePose.Mul(CostumePose.Mul(scale, EulerXyz(placed.Rotation)), Translation(placed.Position)), baseMatrix);
             var skeleton = new CostumePose.EmoSkeleton(d);
+            // an animated object stands as its motion's first frame has it; the nodes the animation doesn't know keep their place
+            byte[] ema;
+            var pose = placed.Animation != null && files.TryGetValue(placed.Animation, out ema) ? CostumePose.NodePose(ema, placed.Motion) : new Dictionary<string, double[]>();
+            // and a skinned one (people, animals) bends with it: each bone moves its vertices from where the model has them
+            var skin = new Dictionary<string, double[]>();
+            foreach (var bone in pose)
+                if (skeleton.Bind.ContainsKey(bone.Key)) skin[bone.Key] = CostumePose.Mul(CostumePose.Inverse(skeleton.Bind[bone.Key]), bone.Value);
             int table = BitConverter.ToInt32(d, 0x0C);
             for (int part = 0; part < BitConverter.ToInt16(d, table); part++)
             {
@@ -179,9 +188,11 @@ namespace ExMoreStuff
                     int g = po + BitConverter.ToInt32(d, po + 4 + e * 4);
                     if (Encoding.ASCII.GetString(d, g, 4) != "#EMG") continue;
                     int node = BitConverter.ToUInt16(d, g + 4);
-                    double[] world = node < skeleton.Names.Count ? CostumePose.Mul(skeleton.Bind[skeleton.Names[node]], objectMatrix) : objectMatrix;
+                    double[] nodeMatrix = null;
+                    if (node < skeleton.Names.Count && !pose.TryGetValue(skeleton.Names[node], out nodeMatrix)) nodeMatrix = skeleton.Bind[skeleton.Names[node]];
+                    double[] world = nodeMatrix != null ? CostumePose.Mul(nodeMatrix, objectMatrix) : objectMatrix;
                     for (int r = 0; r < BitConverter.ToUInt16(d, g + 6); r++)
-                        AddRecord(d, g + BitConverter.ToInt32(d, g + 8 + r * 4), world, materials, textures, draws);
+                        AddRecord(d, g + BitConverter.ToInt32(d, g + 8 + r * 4), world, skin.Count > 0 ? skeleton.Names : null, skin, objectMatrix, materials, textures, draws);
                 }
             }
         }
@@ -196,26 +207,53 @@ namespace ExMoreStuff
         }
 
         // One vertex buffer (the EMG record: as CostumePose.ReadEmo reads a costume's, with the stage's vertex layouts)
-        static void AddRecord(byte[] d, int h, double[] world, Dictionary<string, CostumeRender.Material> materials, TextureSet textures, List<Submesh> draws)
+        // names: the model's bones when it's skinned (null: it isn't), skin: their matrices, objectMatrix: where the object is.
+        static void AddRecord(byte[] d, int h, double[] world, List<string> names, Dictionary<string, double[]> skin, double[] objectMatrix,
+                              Dictionary<string, CostumeRender.Material> materials, TextureSet textures, List<Submesh> draws)
         {
             int flags = BitConverter.ToUInt16(d, h), texCount = BitConverter.ToUInt16(d, h + 4), texList = BitConverter.ToInt32(d, h + 12);
             int vCount = BitConverter.ToUInt16(d, h + 16), vSize = BitConverter.ToUInt16(d, h + 18), vOff = BitConverter.ToInt32(d, h + 20);
             int strip = BitConverter.ToUInt16(d, h + 24), subCount = BitConverter.ToUInt16(d, h + 26), subList = BitConverter.ToInt32(d, h + 28);
             // position, normal, UV, second UV, tangent, colour, blend weights, in that order when the flag is set
             int normalAt = 12, uvAt = normalAt + ((flags & 2) != 0 ? 12 : 0), uv2At = uvAt + ((flags & 4) != 0 ? 8 : 0);
-            int colorAt = uv2At + ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x80) != 0 ? 12 : 0);
+            int colorAt = uv2At + ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x80) != 0 ? 12 : 0), blendAt = colorAt + ((flags & 0x40) != 0 ? 4 : 0);
+            // a skinned vertex: four bone numbers into its submesh's bone list, three weights (the fourth what's left)
+            int[][] bones = names != null && (flags & 0x200) != 0 ? new int[vCount][] : null;
+            for (int s = 0; bones != null && s < subCount; s++)
+            {
+                int p = h + BitConverter.ToInt32(d, h + subList + s * 4);
+                int idxCount = BitConverter.ToUInt16(d, p + 18), nodeCount = BitConverter.ToUInt16(d, p + 20);
+                int[] list = Enumerable.Range(0, nodeCount).Select(k => (int)BitConverter.ToUInt16(d, p + 54 + idxCount * 2 + k * 2)).ToArray();
+                for (int k = 0; k < idxCount; k++) { int v = BitConverter.ToUInt16(d, p + 54 + k * 2); if (v < vCount && bones[v] == null) bones[v] = list; }
+            }
             var mesh = new Mesh();
             for (int v = 0; v < vCount; v++)
             {
                 int o = h + vOff + v * vSize;
+                double[] at = world;
+                if (bones != null && bones[v] != null && bones[v].Length > 0)
+                {
+                    var blend = new double[16];
+                    double rest = 1;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double wk = k < 3 ? BitConverter.ToSingle(d, o + blendAt + 4 + k * 4) : rest;
+                        rest -= wk;
+                        int b = bones[v][Math.Min(d[o + blendAt + k], bones[v].Length - 1)];
+                        double[] m;
+                        if (b >= names.Count || !skin.TryGetValue(names[b], out m)) m = Identity;
+                        for (int c = 0; c < 16; c++) blend[c] += Math.Max(0, Math.Min(1, wk)) * m[c];
+                    }
+                    at = CostumePose.Mul(blend, objectMatrix);
+                }
                 double x = BitConverter.ToSingle(d, o), y = BitConverter.ToSingle(d, o + 4), z = BitConverter.ToSingle(d, o + 8);
-                mesh.Pos.Add(x * world[0] + y * world[4] + z * world[8] + world[12]);
-                mesh.Pos.Add(x * world[1] + y * world[5] + z * world[9] + world[13]);
-                mesh.Pos.Add(x * world[2] + y * world[6] + z * world[10] + world[14]);
+                mesh.Pos.Add(x * at[0] + y * at[4] + z * at[8] + at[12]);
+                mesh.Pos.Add(x * at[1] + y * at[5] + z * at[9] + at[13]);
+                mesh.Pos.Add(x * at[2] + y * at[6] + z * at[10] + at[14]);
                 if ((flags & 2) != 0)
                 {
                     double nx = BitConverter.ToSingle(d, o + normalAt), ny = BitConverter.ToSingle(d, o + normalAt + 4), nz = BitConverter.ToSingle(d, o + normalAt + 8);
-                    double[] n = CostumeRender.Norm(new[] { nx * world[0] + ny * world[4] + nz * world[8], nx * world[1] + ny * world[5] + nz * world[9], nx * world[2] + ny * world[6] + nz * world[10] });
+                    double[] n = CostumeRender.Norm(new[] { nx * at[0] + ny * at[4] + nz * at[8], nx * at[1] + ny * at[5] + nz * at[9], nx * at[2] + ny * at[6] + nz * at[10] });
                     mesh.Nrm.AddRange(n);
                 }
                 else mesh.Nrm.AddRange(new[] { 0.0, 1, 0 });
@@ -345,7 +383,7 @@ namespace ExMoreStuff
             var sets = new Dictionary<string, TextureSet>(StringComparer.OrdinalIgnoreCase);
             var draws = new List<Submesh>();
             foreach (Placed p in setup.Objects)
-                if (!p.Hidden && !p.Held && !p.Skinned && !p.Animated)   // ponytail: animated ones stand in their bind pose, often in the camera's way
+                if (!p.Hidden && !p.Held)
                     AddModel(p, files, texFiles, sets, baseMatrix, draws);
 
             double aspect = (double)width / height;
