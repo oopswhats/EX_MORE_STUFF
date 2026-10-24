@@ -37,7 +37,9 @@ namespace ExMoreStuff
         {
             public string Name, Model, Materials, Textures, Animation, Motion;
             public double[] Position = new double[3], Rotation = new double[3], Scale = { 1, 1, 1 };
-            public bool Hidden, Held, Reflection;
+            public bool Hidden, Reflection;
+            public Placed HeldBy;   // Object.Hold: it stands on a node of another object
+            public string HoldNode;
         }
 
         class Setup
@@ -81,7 +83,7 @@ namespace ExMoreStuff
                     case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
                     case "Object.SetInvisible": o.Hidden = StageScript.Flag(args, 1); break;
                     case "Object.SetReflect": o.Reflection = StageScript.Flag(args, 1); break;   // drawn upside down into the floor's reflection
-                    case "Object.Hold": o.Held = true; break;
+                    case "Object.Hold": o.HeldBy = args.Length > 1 ? args[1] as Placed : null; o.HoldNode = StageScript.Name(args, 2); break;
                 }
                 return null;
             };
@@ -159,9 +161,43 @@ namespace ExMoreStuff
 
         static double[] Translation(double[] t) { return new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, t[0], t[1], t[2], 1 }; }
 
-        // The draws of one placed model: every vertex buffer of every mesh, moved by its node, the object and the base.
-        static void AddModel(Placed placed, Dictionary<string, byte[]> files, Dictionary<string, byte[]> texFiles, Dictionary<string, TextureSet> sets,
-                             double[] baseMatrix, List<Submesh> draws)
+        // Where an object stands: its skeleton, posed as its motion's first frame has it (the nodes the animation doesn't
+        // know keep their place), and its matrix, on the stage or on the node of the object holding it.
+        class Stand
+        {
+            public CostumePose.EmoSkeleton Skeleton;
+            public Dictionary<string, double[]> Pose;
+            public double[] Matrix;
+
+            public double[] Node(string name)
+            {
+                double[] m;
+                if (name != null && Pose.TryGetValue(name, out m)) return m;
+                return name != null && Skeleton != null && Skeleton.Bind.TryGetValue(name, out m) ? m : null;
+            }
+        }
+
+        static Stand Place(Placed placed, Dictionary<string, byte[]> files, double[] baseMatrix, Dictionary<Placed, Stand> stands, int depth = 0)
+        {
+            Stand stand;
+            if (stands.TryGetValue(placed, out stand)) return stand;
+            stand = new Stand();
+            byte[] d, ema;
+            if (placed.Model != null && files.TryGetValue(placed.Model, out d) && d.Length >= 0x20 && Encoding.ASCII.GetString(d, 0, 4) == "#EMO") stand.Skeleton = new CostumePose.EmoSkeleton(d);
+            stand.Pose = placed.Animation != null && files.TryGetValue(placed.Animation, out ema) ? CostumePose.NodePose(ema, placed.Motion) : new Dictionary<string, double[]>();
+            double[] on = baseMatrix;
+            if (placed.HeldBy != null && depth < 8)   // (a script holding objects in a ring would never end)
+            {
+                Stand holder = Place(placed.HeldBy, files, baseMatrix, stands, depth + 1);
+                on = CostumePose.Mul(holder.Node(placed.HoldNode) ?? Identity, holder.Matrix);
+            }
+            var scale = new double[] { placed.Scale[0], 0, 0, 0, 0, placed.Scale[1], 0, 0, 0, 0, placed.Scale[2], 0, 0, 0, 0, 1 };
+            stand.Matrix = CostumePose.Mul(CostumePose.Mul(CostumePose.Mul(scale, EulerXyz(placed.Rotation)), Translation(placed.Position)), on);
+            return stands[placed] = stand;
+        }
+
+        // The draws of one placed model: every vertex buffer of every mesh, moved by its node and where the object stands.
+        static void AddModel(Placed placed, Stand stand, Dictionary<string, byte[]> files, Dictionary<string, byte[]> texFiles, Dictionary<string, TextureSet> sets, List<Submesh> draws)
         {
             byte[] d;
             if (placed.Model == null || !files.TryGetValue(placed.Model, out d) || d.Length < 0x20 || Encoding.ASCII.GetString(d, 0, 4) != "#EMO") return;
@@ -174,13 +210,10 @@ namespace ExMoreStuff
                 textures = new TextureSet(placed.Textures != null && texFiles.TryGetValue(placed.Textures, out emb) ? GameArt.ReadContainer(emb).Select(t => t.Value).ToList() : new List<byte[]>());
                 if (placed.Textures != null) sets[placed.Textures] = textures;
             }
-            var scale = new double[] { placed.Scale[0], 0, 0, 0, 0, placed.Scale[1], 0, 0, 0, 0, placed.Scale[2], 0, 0, 0, 0, 1 };
-            double[] objectMatrix = CostumePose.Mul(CostumePose.Mul(CostumePose.Mul(scale, EulerXyz(placed.Rotation)), Translation(placed.Position)), baseMatrix);
-            var skeleton = new CostumePose.EmoSkeleton(d);
-            // an animated object stands as its motion's first frame has it; the nodes the animation doesn't know keep their place
-            byte[] ema;
-            var pose = placed.Animation != null && files.TryGetValue(placed.Animation, out ema) ? CostumePose.NodePose(ema, placed.Motion) : new Dictionary<string, double[]>();
-            // and a skinned one (people, animals) bends with it: each bone moves its vertices from where the model has them
+            double[] objectMatrix = stand.Matrix;
+            var skeleton = stand.Skeleton;
+            var pose = stand.Pose;
+            // a skinned one (people, animals) bends with it: each bone moves its vertices from where the model has them
             var skin = new Dictionary<string, double[]>();
             foreach (var bone in pose)
                 if (skeleton.Bind.ContainsKey(bone.Key)) skin[bone.Key] = CostumePose.Mul(CostumePose.Inverse(skeleton.Bind[bone.Key]), bone.Value);
@@ -387,9 +420,10 @@ namespace ExMoreStuff
 
             var sets = new Dictionary<string, TextureSet>(StringComparer.OrdinalIgnoreCase);
             var draws = new List<Submesh>();
+            var stands = new Dictionary<Placed, Stand>();
             foreach (Placed p in setup.Objects)
-                if (!p.Hidden && !p.Held && !p.Reflection)
-                    AddModel(p, files, texFiles, sets, baseMatrix, draws);
+                if (!p.Hidden && !p.Reflection)
+                    AddModel(p, Place(p, files, baseMatrix, stands), files, texFiles, sets, draws);
 
             double aspect = (double)width / height;
             // the game's camera is left-handed, x to the right: the picture is the right-handed one mirrored
