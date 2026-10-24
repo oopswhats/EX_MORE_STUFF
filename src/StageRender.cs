@@ -37,7 +37,7 @@ namespace ExMoreStuff
         {
             public string Name, Model, Materials, Textures, Animation, Motion;
             public double[] Position = new double[3], Rotation = new double[3], Scale = { 1, 1, 1 };
-            public bool Hidden, Held;
+            public bool Hidden, Held, Reflection;
         }
 
         class Setup
@@ -80,6 +80,7 @@ namespace ExMoreStuff
                     case "Object.SetRotate": o.Rotation = Three(args, 1); break;
                     case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
                     case "Object.SetInvisible": o.Hidden = StageScript.Flag(args, 1); break;
+                    case "Object.SetReflect": o.Reflection = StageScript.Flag(args, 1); break;   // drawn upside down into the floor's reflection
                     case "Object.Hold": o.Held = true; break;
                 }
                 return null;
@@ -278,7 +279,7 @@ namespace ExMoreStuff
                 CostumeRender.Material m;
                 if (!materials.TryGetValue(materialName, out m)) m = new CostumeRender.Material();
                 string shader = m.Shader;
-                if (shader.Contains("VFX") || shader.Contains("LIGHT_RAY") || shader.StartsWith("Plane")) continue;   // effects, light shafts, water mirrors
+                if (shader.Contains("VFX") || shader.Contains("LIGHT_RAY") || shader.Contains("Shimmer") || shader.StartsWith("Plane")) continue;   // effects, light shafts, heat haze, water mirrors
                 // the texture entry: per layer a byte, the texture's index, two bytes, the u and v scale
                 int at = entry < texCount ? h + BitConverter.ToInt32(d, h + texList + entry * 4) : -1;
                 int layerCount = at >= 0 ? Math.Min(BitConverter.ToInt32(d, at), 4) : 0;
@@ -387,7 +388,7 @@ namespace ExMoreStuff
             var sets = new Dictionary<string, TextureSet>(StringComparer.OrdinalIgnoreCase);
             var draws = new List<Submesh>();
             foreach (Placed p in setup.Objects)
-                if (!p.Hidden && !p.Held)
+                if (!p.Hidden && !p.Held && !p.Reflection)
                     AddModel(p, files, texFiles, sets, baseMatrix, draws);
 
             double aspect = (double)width / height;
