@@ -662,20 +662,27 @@ namespace ExMoreStuff
         }
     }
 
-    // A costume or stage from the catalog (or a player's own): picture, name, details, and its on/off switch.
+    // A costume or stage from the catalog (or a player's own): picture, then its name with its on/off switch, details, and
+    // small buttons along the bottom (the redesign's card).
     class ItemCard : Clear
     {
         public Image Picture;
         public string Title, Detail, Note;
         public string Badge;                 // a green tag on the picture ("Update to 1.1")
-        public readonly Toggle Use = new Toggle("Use");
-        // A link at the bottom right ("Rename", "Forget"), hidden until ShowLink.
-        public readonly LinkLabel Link = new LinkLabel { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(9f), Visible = false,
-                                                         LinkColor = Theme.Accent, ActiveLinkColor = Theme.AccentHover, LinkBehavior = LinkBehavior.HoverUnderline };
+        public bool Selected;                // shown in the fighter page's preview: a full orange edge
+        public readonly Toggle Use = new Toggle("On");
+        // A button at the bottom ("Rename", "Forget"), hidden until ShowLink.
+        public readonly FlatButton Link = Small("");
 
-        // A mod from GameBanana or DeviantArt: a link to its card on Browse Mods, left of the other link.
-        public readonly LinkLabel Browse = new LinkLabel { Text = "Browse Mods", AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(9f), Visible = false,
-                                                           LinkColor = Theme.Accent, ActiveLinkColor = Theme.AccentHover, LinkBehavior = LinkBehavior.HoverUnderline };
+        // A mod from GameBanana or DeviantArt: a button to its card on Browse Mods, left of the other one.
+        public readonly FlatButton Browse = Small("Browse Mods");
+
+        static FlatButton Small(string text)
+        {
+            var b = new FlatButton(text) { Font = Theme.Font(9f), Visible = false };
+            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + 22, 30);
+            return b;
+        }
 
         // A package that can be deleted for good: a trash can at the bottom right, the links to its left.
         public readonly TrashButton Trash = new TrashButton { Visible = false };
@@ -723,7 +730,7 @@ namespace ExMoreStuff
         public ItemCard()
         {
             Size = new Size(286, 262);
-            Use.Location = new Point(14, Height - 36);
+            Use.Location = new Point(Width - 12 - Use.Width, 155);
             Warning.Location = new Point(Width - 38, 12);
             Controls.Add(Warning);
             Incomplete.Location = new Point(Width - 38 + (Warning.Width - Incomplete.Width) / 2, Warning.Bottom + 4);
@@ -735,17 +742,23 @@ namespace ExMoreStuff
             Controls.Add(Page);
         }
 
-        public void ShowLink(string text) { Link.Text = text; Link.Visible = true; Arrange(); }
+        public void ShowLink(string text)
+        {
+            Link.Text = text;
+            Link.Width = TextRenderer.MeasureText(text, Link.Font).Width + 22;
+            Link.Visible = true;
+            Arrange();
+        }
         public void ShowBrowse() { Browse.Visible = true; Arrange(); }
         public void ShowTrash() { Trash.Visible = true; Arrange(); }
 
-        // right to left: the trash can, the link, Browse Mods
+        // the buttons from the left, the trash can at the right end
         void Arrange()
         {
-            int right = Width - 14;
-            if (Trash.Visible) { Trash.Location = new Point(right - Trash.Width, Height - 34); right = Trash.Left - 8; }
-            if (Link.Visible) { Link.Location = new Point(right - Link.PreferredWidth, Height - 31); right = Link.Left - 12; }
-            if (Browse.Visible) Browse.Location = new Point(right - Browse.PreferredWidth, Height - 31);
+            int left = 12, top = Height - 42;
+            if (Link.Visible) { Link.Location = new Point(left, top); left = Link.Right + 8; }
+            if (Browse.Visible) Browse.Location = new Point(left, top);
+            if (Trash.Visible) Trash.Location = new Point(Width - 12 - Trash.Width, top + (30 - Trash.Height) / 2);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -753,7 +766,7 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             Smooth(g);
             var r = new RectangleF(1, 1, Width - 3, Height - 3);
-            using (var path = Theme.Rounded(r, 10))
+            using (var path = Theme.Rounded(r, 12))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 g.SetClip(path);
@@ -761,7 +774,9 @@ namespace ExMoreStuff
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 if (Picture != null) Theme.Fit(g, Picture, picture, false);
                 g.ResetClip();
-                using (var pen = new Pen(Use.Checked ? Color.FromArgb(150, Theme.Accent) : Theme.Line)) g.DrawPath(pen, path);
+                // picked for the preview: full orange; on: a soft orange edge; off: none
+                if (Selected || Use.Checked)
+                    using (var pen = new Pen(Selected ? Theme.Accent : Color.FromArgb(120, Theme.Accent), Selected ? 2f : 1f)) g.DrawPath(pen, path);
             }
             if (!string.IsNullOrEmpty(Badge))
             {
@@ -774,7 +789,7 @@ namespace ExMoreStuff
                 }
                 Theme.Draw(g, Badge, font, Color.White, Rectangle.Round(pill), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
-            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(14, 158, Width - 28, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(14, 158, Use.Left - 22, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (creator != null) Theme.Draw(g, "by", Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 181, 30, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             else Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 181, Width - 28, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (!string.IsNullOrEmpty(Note))

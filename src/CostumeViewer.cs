@@ -332,6 +332,115 @@ namespace ExMoreStuff
         }
     }
 
+    // The fighter page's preview (redesign): the picked costume as character select has it, drawn (CostumeRender) in the
+    // color picked; View... opens every stance and turn (CostumeViewer). A costume that can't be drawn (not on this PC) shows
+    // its card's picture. Only the last costume and color asked are drawn.
+    class CostumePreview : Clear
+    {
+        public const int PaneWidth = 380;
+        const int Gap = 20, Pad = 16, DrawWidth = 450, DrawHeight = 600;
+        readonly Label name = new Label { AutoEllipsis = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(11f) };
+        readonly Label info = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9f) };
+        readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well };
+        readonly FlatButton[] colorButtons = new FlatButton[PerfTest.ColorCount];
+        readonly FlatButton view = new FlatButton("View...");
+        string game, stem, title;
+        Func<CostumeRender.Costume> open;
+        CostumeRender.Costume costume;
+        Image still;
+        int color = 1, asked;   // asked: which Show the drawing in flight is for
+
+        public CostumePreview()
+        {
+            picture.AccessibleName = "Preview";
+            Controls.AddRange(new Control[] { name, info, picture, view });
+            for (int i = 0; i < colorButtons.Length; i++)
+            {
+                int c = i + 1;
+                var b = new FlatButton(c.ToString()) { AccessibleName = "Color " + c };
+                b.Click += (s, e) => { color = c; Draw(); };
+                colorButtons[i] = b;
+                Controls.Add(b);
+            }
+            view.Click += (s, e) =>
+            {
+                if (open == null) return;
+                using (var viewer = new CostumeViewer(game, stem, title, open)) viewer.ShowDialog(FindForm());
+            };
+            Width = PaneWidth;
+        }
+
+        /// <summary>A costume to show: drawn by `open` (null: only `picture`, the card's).</summary>
+        public void Show(string game, string stem, string title, Func<CostumeRender.Costume> open, Image picture)
+        {
+            this.game = game; this.stem = stem; this.title = title; this.open = open;
+            costume = null;
+            still = picture;
+            color = 1;
+            name.Text = title;
+            asked++;
+            Draw();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (colorButtons[colorButtons.Length - 1] == null) return;   // still being made
+            int x = Gap + Pad, w = Width - x - Pad, y = Pad;
+            name.Bounds = new Rectangle(x, y, w - 70, 26);
+            info.Bounds = new Rectangle(x + w - 70, y + 4, 70, 22);
+            info.TextAlign = ContentAlignment.MiddleRight;
+            int cell = (w - 5 * 6) / 6, below = 2 * 42 + 12 + 36 + Pad;
+            picture.Bounds = new Rectangle(x, y + 36, w, Math.Max(120, Height - Gap - y - 36 - below - 12));
+            for (int i = 0; i < colorButtons.Length; i++)
+                colorButtons[i].Bounds = new Rectangle(x + i % 6 * (cell + 6), picture.Bottom + 12 + i / 6 * 42, cell, 36);
+            view.Location = new Point(x, picture.Bottom + 12 + 2 * 42 + 6);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Smooth(e.Graphics);
+            using (var path = Theme.Rounded(new RectangleF(Gap, 0, Width - Gap - 1, Height - Gap), 12))
+            using (var fill = new SolidBrush(Theme.Card)) e.Graphics.FillPath(fill, path);
+        }
+
+        void Sync()
+        {
+            for (int i = 0; i < colorButtons.Length; i++) { colorButtons[i].Primary = i + 1 == color; colorButtons[i].Enabled = open != null; colorButtons[i].Invalidate(); }
+            view.Enabled = open != null;
+            info.Text = open != null ? "color " + color : "";
+        }
+
+        void Draw()
+        {
+            Sync();
+            if (open == null) { Picture(still, false); return; }
+            int mine = asked, c = color;
+            Func<CostumeRender.Costume> opening = costume == null ? open : null;
+            Task.Run(() =>
+            {
+                var drawing = opening != null ? opening() : costume;
+                return Tuple.Create(drawing, drawing.Draw(c, DrawWidth, DrawHeight, (int)CostumeRender.YawDegrees));
+            }).ContinueWith(t =>
+            {
+                bool current = !IsDisposed && mine == asked && c == color;
+                if (t.Status != TaskStatus.RanToCompletion) { if (current) Picture(still, false); return; }
+                if (!IsDisposed && mine == asked) costume = t.Result.Item1;
+                if (current && t.Result.Item2 != null) Picture(t.Result.Item2, true);
+                else if (t.Result.Item2 != null) t.Result.Item2.Dispose();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        bool owned;   // the picture shown was drawn here (disposed when replaced), not the card's
+        void Picture(Image image, bool drawn)
+        {
+            Image old = picture.Image;
+            picture.Image = image;
+            if (old != null && owned && old != image) old.Dispose();
+            owned = drawn;
+        }
+    }
+
     // A slider in the app's colors (Windows' TrackBar can't take them): a track, the part up to the value in the accent,
     // a round thumb. Click or drag sets it; the arrow keys step it (Step), Home and End go to the ends.
     class ValueSlider : Clear

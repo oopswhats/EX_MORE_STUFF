@@ -55,6 +55,7 @@ namespace ExMoreStuff
         readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text };
         readonly Label costumeSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
         readonly ScrollList costumeCards = new ScrollList { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
+        readonly CostumePreview preview = new CostumePreview { Dock = DockStyle.Right, Visible = false };   // the picked costume, drawn
         readonly ScrollList stagesPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };
         // Music: a tab of its own, coming soon (user 2026-10-12); the music tools are in Advanced > Music meanwhile
         readonly MusicTab musicTabPage = new MusicTab { Dock = DockStyle.Fill, Visible = false };   // the Music tab (Advanced > Music is the song editor)
@@ -207,6 +208,7 @@ namespace ExMoreStuff
             var bar = new Clear { Dock = DockStyle.Top, Height = 58 };
             bar.Controls.AddRange(new Control[] { back, costumeTitle, costumeSays });
             costumePage.Controls.Add(costumeCards);
+            costumePage.Controls.Add(preview);   // under the bar, right of the cards
             costumePage.Controls.Add(bar);
             var rosterBar = new Clear { Dock = DockStyle.Top, Height = 58 };
             var rosterTitle = new Label { Text = "Costumes", AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(4, 6) };
@@ -1101,9 +1103,19 @@ namespace ExMoreStuff
             openFighter = code;
             costumeTitle.Text = Fighters.Name(code);
             ShowFolder();
-            var cards = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).Select(Card).ToList();
-            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
+            var mine = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).ToList();
+            var cards = mine.Select(Card).ToList();
+            preview.Visible = mine.Count > 0;
+            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16 - (mine.Count > 0 ? CostumePreview.PaneWidth : 0);   // (Visible reads false while the page is hidden)
             int own = cards.Count;
+            // a click on a costume's card shows it in the preview, the first to begin with
+            for (int i = 0; i < mine.Count; i++)
+            {
+                Item item = mine[i];
+                var card = (ItemCard)cards[i];
+                card.Click += async (s, e) => await Preview(item, card);
+            }
+            if (mine.Count > 0) { var ignored = Preview(mine[0], (ItemCard)cards[0]); }
             costumeSays.Text = own == 0 ? "no custom costumes yet" : own + " custom costume" + (own == 1 ? "" : "s");
             if (own == 0)
             {
@@ -1176,6 +1188,17 @@ namespace ExMoreStuff
             Fill(costumeCards, cards);
             rosterPage.Visible = false;
             costumePage.Visible = costumesTab.Selected;
+        }
+
+        async Task Preview(Item item, ItemCard card)
+        {
+            foreach (var c in costumeCards.Controls.OfType<ItemCard>().Concat(new[] { card })) { c.Selected = c == card; c.Invalidate(); }
+            Installed record = installed.FirstOrDefault(r => r.Item.Key == item.Key), own = record ?? RemovedRecord(item.Key);
+            // drawn from the game's files when it's in, else from its zip (switched off, or docked)
+            string g = game, docked = own != null && (record == null || own.Source == Docked.Source) && File.Exists(own.Package) ? own.Package : null;
+            Func<CostumeRender.Costume> open = null;
+            if (Game.IsGameFolder(g) && (record != null || docked != null)) open = () => PerfTest.Costume(g, item, docked);
+            preview.Show(g, item.Fighter + "_" + item.Slot.ToString("D2"), CardName(item, own), open, open == null ? await ReadPicture(item) : null);
         }
 
         void BuildStages()
@@ -1425,12 +1448,12 @@ namespace ExMoreStuff
             if (record != null)
             {
                 card.ShowLink("Rename");
-                card.Link.LinkClicked += (s, e) => RenameItem(item, card);
+                card.Link.Click += (s, e) => RenameItem(item, card);
             }
             else if (off != null)
             {
                 card.ShowLink("Forget");
-                card.Link.LinkClicked += (s, e) => ForgetItem(item);
+                card.Link.Click += (s, e) => ForgetItem(item);
             }
             // a package of the player's (their own, or built from a GameBanana mod): deleted for good from its card
             Installed own = record ?? off;
@@ -1446,7 +1469,7 @@ namespace ExMoreStuff
             {
                 card.ShowBrowse();
                 string key = mod.Groups[1].Value;
-                card.Browse.LinkClicked += (s, e) => { ShowTab(communityTab); communityPage.Highlight(key); };
+                card.Browse.Click += (s, e) => { ShowTab(communityTab); communityPage.Highlight(key); };
             }
             tips.SetToolTip(card, off != null ? "Switch it on to add it again from " + off.Package
                                               : string.IsNullOrEmpty(item.Description) ? item.Title : item.Description);
@@ -1495,7 +1518,7 @@ namespace ExMoreStuff
             if (colors.Any(c => recordOf(c) != null))
             {
                 card.ShowLink("Rename");
-                card.Link.LinkClicked += (s, e) => RenamePack(colors, card);
+                card.Link.Click += (s, e) => RenamePack(colors, card);
             }
             if (colors.Select(c => recordOf(c) ?? RemovedRecord(c.Key)).Any(r => r != null && r.Source == "file"))
             {
