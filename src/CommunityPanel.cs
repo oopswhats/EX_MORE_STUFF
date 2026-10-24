@@ -50,10 +50,10 @@ namespace ExMoreStuff
         readonly ToolTip tips = new ToolTip { InitialDelay = 1000 };
 
         // the top of the page stays while the cards change, so the search box keeps its place as you type
-        Heading heading;
-        ShadowLabel note;
+        PageTitle heading;
         readonly Clear tools = new Clear { Height = 40, Margin = new Padding(8, 2, 8, 2) };
-        readonly TextBox search = new TextBox { Width = 150, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f) };
+        readonly SearchBox searchBox = new SearchBox("Search mods", 240);
+        TextBox search { get { return searchBox.Box; } }
         readonly FlatButton stagesButton = new FlatButton("Stages"), characterButton = new FlatButton("Costumes  ▾");
         readonly FlatButton musicButton = new FlatButton("Music");   // song mods only (user 2026-10-16)
         // only what isn't installed, on top of any other pick (user 2026-10-16: "another search option ... for mods that
@@ -147,7 +147,6 @@ namespace ExMoreStuff
                     closedOnButton = characterButton.ClientRectangle.Contains(characterButton.PointToClient(Cursor.Position));
                 };
             };
-            search.HandleCreated += (s, e) => SendMessage(search.Handle, 0x1501, (IntPtr)1, "Search mods");   // EM_SETCUEBANNER: the grey hint
             search.TextChanged += (s, e) => { if (!quiet) { typing.Stop(); typing.Start(); } };
             typing.Tick += (s, e) => { typing.Stop(); Refilter(); };
             // two sort buttons: the other one switches to it; the one in use turns around (Newest <-> Oldest, Most <-> Least Downloaded)
@@ -193,7 +192,7 @@ namespace ExMoreStuff
                 if (working || loading) { settled.Interval = 3000; settled.Start(); }
                 else if (Visible) Fill(); else { stale = true; Recount(); }   // the tab's dot told too
             };
-            tools.Controls.AddRange(new Control[] { search, refreshButton, stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, byDate, byCount });
+            tools.Controls.AddRange(new Control[] { searchBox, refreshButton, stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, byDate, byCount });
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -508,11 +507,11 @@ namespace ExMoreStuff
         {
             if (heading == null || topWidth != width)
             {
-                if (heading != null) { heading.Dispose(); note.Dispose(); }
+                if (heading != null) heading.Dispose();
                 topWidth = width;
-                heading = new Heading("Browse Mods", width) { Height = 30, Margin = new Padding(6, 0, 6, 2) };   // compact: no empty space above it (user 2026-10-14)
-                // the user's own words, exactly (2026-10-13: "Exactly this nothing more")
-                note = ShadowLabel.Note("Players who use the same stages and costumes will see each other's mods in rollback games.", width);   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
+                heading = new PageTitle("Browse Mods", width);
+                // the user's own words, exactly (2026-10-13: "Exactly this nothing more"), as the title's line
+                heading.Says.Text = "Players who use the same stages and costumes will see each other's mods in rollback games.";   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
                 tools.Width = width - 16;
                 status.Width = width - 16;
             }
@@ -549,29 +548,32 @@ namespace ExMoreStuff
             collectionsButton.Fill = collectionsButton.Primary ? (Color?)null : Theme.Packs;   // soft green; orange while it's the one shown
             foreach (FlatButton b in new[] { stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, updateAll }) { b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + 30; b.Invalidate(); }
             refreshButton.Width = TextRenderer.MeasureText("Refreshing...", refreshButton.Font).Width + 30;   // its widest: nothing moves while it works
-            // two rows, each centered (user 2026-10-16): Refresh, the search, Costumes, Stages, Music, Mod Packs; then Newest,
-            // Most Downloaded, Creators, Updates, Notifications. A row too wide for the page goes on over another line.
+            // two rows from the left (redesign: Browse Mods' one toolbar): the search and what kind; then the sort, and on the
+            // right Creators, Updates, Notifications and Refresh. A row too wide for the page goes on over another line.
             int y = 2;
-            foreach (Control[] row in new[]
+            var rows = new[]
             {
-                new Control[] { refreshButton, search, characterButton, stagesButton, musicButton, notInstalledButton, collectionsButton },
-                new Control[] { byDate, byCount, creatorsButton, updatesButton, notificationsButton },
-            })
+                new Control[] { searchBox, characterButton, stagesButton, musicButton, collectionsButton, notInstalledButton },
+                new Control[] { byDate, byCount },
+            };
+            var right = new Control[] { creatorsButton, updatesButton, notificationsButton, refreshButton }
+                .Where(c => c != updatesButton || outdated.Count > 0 || chaining).ToList();
+            for (int r = 0; r < rows.Length; r++)
             {
-                var line = new List<Control>();
-                Action center = () =>
+                int x = 0;
+                foreach (Control c in rows[r].Where(c => c != collectionsButton || packsShown))
                 {
-                    int x = (tools.Width - (line.Sum(c => c.Width) + 6 * (line.Count - 1))) / 2;
-                    foreach (Control c in line) { c.Location = new Point(Math.Max(0, x), y + (c is FlatButton ? 0 : (36 - c.Height) / 2)); x += c.Width + 6; }
-                    y += 42;
-                    line.Clear();
-                };
-                foreach (Control c in row.Where(c => c == updatesButton ? outdated.Count > 0 || chaining : c != collectionsButton || packsShown))
-                {
-                    if (line.Count > 0 && line.Sum(b => b.Width + 6) + c.Width > tools.Width) center();
-                    line.Add(c);
+                    if (x > 0 && x + c.Width > tools.Width) { x = 0; y += 42; }
+                    c.Location = new Point(x, y + (c is FlatButton ? 0 : (36 - c.Height) / 2));
+                    x += c.Width + 6;
                 }
-                if (line.Count > 0) center();
+                if (r == 1)
+                {
+                    int at = tools.Width - (right.Sum(c => c.Width + 6) - 6);
+                    if (at < x + 12) { y += 42; at = 0; }
+                    foreach (Control c in right) { c.Location = new Point(at, y); at += c.Width + 6; }
+                }
+                y += 42;
             }
             tools.Height = y - 4;
         }
@@ -585,7 +587,7 @@ namespace ExMoreStuff
             if (pick == "notifications" && Creators.Unseen(news)) { Creators.Seen(news); installed = Recount(); }   // opened: the tab's heart goes
             if (pick == "updates" && outdated.Count == 0 && !chaining) pick = null;
             LayOutTop(width);
-            var top = pick == "updates" || (chaining && !collectionChain && !notifyChain) ? new Control[] { heading, note, tools, updateAll, status } : new Control[] { heading, note, tools, status };
+            var top = pick == "updates" || (chaining && !collectionChain && !notifyChain) ? new Control[] { heading, tools, updateAll, status } : new Control[] { heading, tools, status };
             // Notifications: Install all over its cards while some aren't in (Stop while it goes)
             int notified = pick == "notifications" ? NotifiedTodo().Count : 0;
             if (pick == "notifications" && (notified > 0 || notifyChain))
@@ -593,7 +595,7 @@ namespace ExMoreStuff
                 notifyAction.Text = notifyChain ? (stopChain ? "Stopping..." : "Stop") : "Install all (" + notified + ")";
                 notifyAction.Width = TextRenderer.MeasureText(notifyAction.Text, notifyAction.Font).Width + 36;
                 notifyAction.Invalidate();
-                top = new Control[] { heading, note, tools, notifyAction, status };
+                top = new Control[] { heading, tools, notifyAction, status };
             }
             if (Array.IndexOf(top, notifyAction) < 0 && notifyAction.Parent == list) list.Controls.Remove(notifyAction);
             // a picked collection: what it is, and Install all / New Mods / All installed
@@ -605,7 +607,7 @@ namespace ExMoreStuff
                 if (collectionNote != null) collectionNote.Dispose();
                 collectionNote = ShadowLabel.Note(collection.Name + " by " + collection.Owner + ": " + count + (count == 1 ? " mod." : " mods."), width);
                 PackButton(collectionAction, collection, installed);
-                top = new Control[] { heading, note, tools, collectionNote, collectionAction, status };
+                top = new Control[] { heading, tools, collectionNote, collectionAction, status };
             }
             if (Array.IndexOf(top, updateAll) < 0 && updateAll.Parent == list) list.Controls.Remove(updateAll);
             if (Array.IndexOf(top, collectionAction) < 0 && collectionAction.Parent == list) list.Controls.Remove(collectionAction);
