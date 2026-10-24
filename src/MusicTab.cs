@@ -21,9 +21,8 @@ namespace ExMoreStuff
         static bool fighters { get { return view == 1; } }
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
         readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
-        readonly BigToggle stagesButton = new BigToggle("STAGES"), fightersButton = new BigToggle("CHARACTERS"), manageButton = new BigToggle("MANAGE MUSIC");
-        // STAGES and CHARACTERS on the left, MANAGE MUSIC on the far right (user 2026-10-16)
-        readonly Clear toggles = new Clear { Height = 54, Margin = new Padding(6, 4, 6, 10) };
+        // Stages, Fighters or Your songs (was STAGES / CHARACTERS / MANAGE MUSIC, user 2026-10-16), in the title row's right side
+        readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { Font = Theme.Bold(9.5f), Height = 38, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         // MANAGE MUSIC's order (user 2026-11-17: "a sorting toggle newest/a-z. no need for oldest"), kept while EX More Stuff is open
         static bool byName;
         readonly FlatButton newestButton = new FlatButton("Newest"), nameButton = new FlatButton("A-Z");
@@ -49,10 +48,7 @@ namespace ExMoreStuff
         {
             Controls.Add(list);
             Controls.Add(bar);
-            toggles.Controls.AddRange(new Control[] { stagesButton, fightersButton, manageButton });
-            stagesButton.Click += (s, e) => ShowView(0);
-            fightersButton.Click += (s, e) => ShowView(1);
-            manageButton.Click += (s, e) => ShowView(2);
+            views.Changed += () => ShowView(views.Selected);
             sortRow.Controls.AddRange(new Control[] { newestButton, nameButton });
             newestButton.Click += (s, e) => SortBy(false);
             nameButton.Click += (s, e) => SortBy(true);
@@ -206,22 +202,13 @@ namespace ExMoreStuff
             Dictionary<string, InstalledSong> installed;
             try { installed = Game.IsGameFolder(game) ? MusicBank.Load(game) : new Dictionary<string, InstalledSong>(); }
             catch (Exception ex) { installed = new Dictionary<string, InstalledSong>(); Say(ex.Message, true); }
-            stagesButton.Selected = view == 0;
-            fightersButton.Selected = view == 1;
-            manageButton.Selected = view == 2;
-            toggles.Width = width - 12;
-            stagesButton.Location = Point.Empty;
-            fightersButton.Location = new Point(stagesButton.Right + 8, 0);
-            manageButton.Location = new Point(toggles.Width - manageButton.Width, 0);
-            foreach (var b in new[] { stagesButton, fightersButton, manageButton }) b.Invalidate();
+            views.Selected = view;
             status.Width = width - 16;
-            var controls = new List<Control>
-            {
-                new Heading("Music", width),
-                ShadowLabel.Note("Pick a stage or a fighter, then the song it plays. Songs come from the game's stages and fighters, the stages you installed, and song mods.", width),
-                toggles,
-                status,
-            };
+            var title = new PageTitle("Music", width);
+            title.Says.Text = view == 2 ? "the songs you put in" : "pick a " + (view == 0 ? "stage" : "fighter") + ", then the song it plays";
+            views.Location = new Point(title.Width - views.Width, 6);
+            title.Controls.Add(views);   // (moved out of the last title row, which goes)
+            var controls = new List<Control> { title, status };
             var cards = new List<SlotCard>();
             int cardWidth = (width - 2 * 12) / 2;
             if (view == 2) controls.AddRange(ManageRows(width));
@@ -248,7 +235,7 @@ namespace ExMoreStuff
                 }
             }
             list.SuspendLayout();
-            foreach (Control c in list.Controls.Cast<Control>().ToList()) if (c != status && c != toggles && c != sortRow) c.Dispose();
+            foreach (Control c in list.Controls.Cast<Control>().ToList()) if (c != status && c != sortRow) c.Dispose();
             list.Controls.Clear();
             foreach (Control c in controls) { list.Controls.Add(c); if (!(c is SlotCard)) list.SetFlowBreak(c, true); }
             list.ResumeLayout();
@@ -587,34 +574,6 @@ namespace ExMoreStuff
             if (thumbnail != null) { SongRow.DrawThumbnail(g, thumbnail, new Rectangle(10, (Height - 40) / 2, 71, 40)); left = 92; }
             Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(left, 6, right - left, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(left, 30, right - left, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        }
-    }
-
-    // STAGES / CHARACTERS: big, the one shown in our orange (the user's mockup)
-    class BigToggle : Clear
-    {
-        public bool Selected;
-        bool hover;
-
-        public BigToggle(string text)
-        {
-            Text = text;
-            Font = Theme.Bold(22f);
-            Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 28, 54);
-            Margin = new Padding(0, 0, 8, 0);
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 6))
-            using (var fill = new SolidBrush(Selected ? Theme.Accent : hover ? Theme.ButtonHover : Theme.Button)) g.FillPath(fill, path);
-            Theme.Draw(g, Text, Font, Selected ? Theme.OnAccent : Theme.Text, ClientRectangle, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 
