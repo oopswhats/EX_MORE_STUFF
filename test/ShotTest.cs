@@ -66,7 +66,7 @@ static class ShotTest
                     Save("stages_scrolled");
                     Call("ShowTab", Field("musicTab"));
                     Save("music_tab");
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     break;
                 case 5:
                     Save("advanced");
@@ -88,11 +88,11 @@ static class ShotTest
                         }
                     advanced.AutoScrollPosition = Point.Empty;
                     SetField("openTool", "music");
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     break;
-                case 6: Save("music"); SetField("openTool", "packages"); Call("ShowTab", Field("advancedTab")); break;
-                case 7: Save("packages"); SetField("openTool", "storage"); Call("ShowTab", Field("advancedTab")); break;
-                case 8: Save("storage"); SetField("openTool", "freecodes"); Call("ShowTab", Field("advancedTab")); break;
+                case 6: Save("music"); SetField("openTool", "packages"); Call("ShowTab", Field("createTab")); break;
+                case 7: Save("packages"); SetField("openTool", "storage"); Call("ShowTab", Field("createTab")); break;
+                case 8: Save("storage"); SetField("openTool", "freecodes"); Call("ShowTab", Field("createTab")); break;
                 case 9:
                 {
                     Save("freecodes");
@@ -101,13 +101,13 @@ static class ShotTest
                     ((Control)Inner(page9, "stage")).Text = "B01";
                     break;
                 }
-                case 10: Save("freecodes_check"); SetField("openTool", "oldmods"); Call("ShowTab", Field("advancedTab")); break;
+                case 10: Save("freecodes_check"); SetField("openTool", "oldmods"); Call("ShowTab", Field("createTab")); break;
                 case 11:
                     Save("oldmods");
                     SetField("openTool", "creation");
                     var creation = Field("creationPage");   // as its card does: the game folder first
                     creation.GetType().GetMethod("SetGame").Invoke(creation, new[] { Field("game") });
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     break;
                 case 12:
                     Save("creation");
@@ -120,7 +120,7 @@ static class ShotTest
                     Save("creation_picked");
                     // Share a mod: the guide, top and bottom
                     SetField("openTool", "guide");
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     Save("guide");
                     var guideList = (ScrollableControl)Inner(Field("guidePage"), "list");
                     guideList.AutoScrollPosition = new Point(0, 3000);
@@ -209,7 +209,7 @@ static class ShotTest
                     var shot = new Bitmap(creators.Width, creators.Height);
                     creators.DrawToBitmap(shot, new Rectangle(0, 0, creators.Width, creators.Height));
                     shot.Save(Path.Combine(folder, "creator_picker.png"), ImageFormat.Png);
-                    Call("ShowTab", Field("aboutTab"));
+                    Call("ShowTab", Field("settingsTab"));
                     break;
                 }
                 case 22:

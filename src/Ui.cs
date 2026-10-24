@@ -243,11 +243,12 @@ namespace ExMoreStuff
     class Strip : Clear
     {
         public bool LineOnTop;
+        public bool Accent;   // the line in orange (the changes-waiting bar)
 
         protected override void OnPaint(PaintEventArgs e)
         {
             using (var fill = new SolidBrush(Theme.Strip)) e.Graphics.FillRectangle(fill, ClientRectangle);
-            using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, 0, LineOnTop ? 0 : Height - 1, Width, LineOnTop ? 0 : Height - 1);
+            using (var pen = new Pen(Accent ? Theme.Accent : Theme.Line, Accent ? 2 : 1)) e.Graphics.DrawLine(pen, 0, LineOnTop ? 0 : Height - 1, Width, LineOnTop ? 0 : Height - 1);
         }
     }
 
@@ -404,7 +405,9 @@ namespace ExMoreStuff
             Text = text;
             Font = Theme.Bold(11f);
             Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 18, 44);
+            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 32, 60);
+            AccessibleRole = AccessibleRole.PageTab;
+            AccessibleName = text;
             pulse.Tick += (s, e) => Invalidate();
         }
 
@@ -419,9 +422,8 @@ namespace ExMoreStuff
             Theme.Draw(e.Graphics, Text, Font, selected || hover ? Theme.Text : Theme.Muted,
                 new Rectangle(0, 0, Width, Height - 6), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (selected)
-                using (var path = Theme.Rounded(new RectangleF(12, Height - 5, Width - 24, 3), 1.5f))
                 using (var brush = new SolidBrush(Theme.Accent))
-                    e.Graphics.FillPath(brush, path);
+                    e.Graphics.FillRectangle(brush, 0, Height - 3, Width, 3);
             Size word = TextRenderer.MeasureText(Text, Font);
             if (heart)
             {
@@ -1915,6 +1917,31 @@ namespace ExMoreStuff
 
     // The About page's credits: the EX MORE STUFF lettering, version, a button to support its development on Ko-fi, and
     // a link to USF4's mods on GameBanana (hovered, it says why the program only uses GameBanana).
+    // A section on a solid card (redesign: Settings' sections): its title at the top left, the controls placed in it below.
+    class Section : Clear
+    {
+        public const int Inset = 24, Below = 58;   // controls go from (Inset, Below)
+
+        public Section(string title, Size size)
+        {
+            Text = title;
+            Size = size;
+            AccessibleRole = AccessibleRole.Grouping;
+            AccessibleName = title;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Smooth(e.Graphics);
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12))
+            {
+                using (var fill = new SolidBrush(Theme.Strip)) e.Graphics.FillPath(fill, path);
+                using (var pen = new Pen(Theme.Line)) e.Graphics.DrawPath(pen, path);
+            }
+            Theme.Draw(e.Graphics, Text, Theme.Bold(12f), Theme.Text, new Rectangle(Inset, 18, Width - 2 * Inset, 28), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+    }
+
     class AboutCard : Clear
     {
         public const string GameBananaPage = "https://gamebanana.com/games/6971", SupportPage = "https://ko-fi.com/oops_whats";

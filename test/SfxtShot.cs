@@ -41,7 +41,7 @@ static class SfxtShot
             {
                 case 1:
                     form.GetType().GetField("openTool", All).SetValue(form, "music");
-                    form.GetType().GetMethod("ShowTab", All).Invoke(form, new[] { field("advancedTab") });
+                    form.GetType().GetMethod("ShowTab", All).Invoke(form, new[] { field("createTab") });
                     break;
                 case 2:
                     timer.Stop();
