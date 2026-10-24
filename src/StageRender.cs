@@ -14,16 +14,16 @@ namespace ExMoreStuff
     // drawn without the game (CostumeRender, whose textures, rasteriser and filters this uses). What the game does, read
     // from SSFIV.exe and its shaders (archive\shader\*BgShader.emz, setting_technique.emz):
     // - <code>_SetupObj.lua places the stage's models (StageScript runs it): the base (GetStageBase) and the objects,
-    //   each moved, turned and scaled; the whole stage moved by SetBaseTrans / SetBaseRotate (the inverse of that
-    //   matrix, Stage::Unit::rebuildBaseMatrix 0x59c280). Each mesh hangs from a node of its model's skeleton;
+    //   each moved, turned and scaled or held on another object's node; the whole stage moved by SetBaseTrans /
+    //   SetBaseRotate (Stage::Unit::rebuildBaseMatrix 0x59c280). Each mesh hangs from a node of its model's skeleton,
+    //   posed as the first frame of the object's motion (.ema) has it. The other control scripts run their first frame;
     // - the stage shaders are mostly unlit, the light baked into the textures: T1 the texture, T2 two textures
     //   multiplied (the second tiled finer, or on the second UV set for MUV), T3 a third blended in by the vertex alpha,
     //   _C times the vertex colour; _DYN lit by the stage light and the hemisphere ambient; then fog (EmShaderGlobals::
     //   applyFog 0x6c2570) and the colour filter (<code>_SetupParam.lua);
     // - the battle camera at round start (Camera::Unit::computeGameCamera 0x571ed0, fighters 2.5 or less apart): 4 back
     //   from the middle, at 1.0 and looking 0.25 up to 1.25 over the floor, 40 degrees across the height at 16:9.
-    // Not drawn: the people and animals (skinned, posed by animations), anything an animation moves or another object
-    // holds, effects and particles, specular highlights, shadows, glare.
+    // Not drawn: effects and particles, heat haze, reflections, specular highlights, shadows, glare.
     static class StageRender
     {
         public const int PictureWidth = 640, PictureHeight = 360;   // the size of the built-in stage pictures
@@ -415,7 +415,9 @@ namespace ExMoreStuff
                 ?? files.Keys.Where(k => k.EndsWith("_BAS.emo", StringComparison.OrdinalIgnoreCase)).Select(k => k.Substring(0, k.Length - "_BAS.emo".Length)).FirstOrDefault();
             if (code == null) throw new InvalidOperationException("not a stage file (no <code>_SetupObj.lua or <code>_BAS.emo in it)");
             Setup setup = RunScripts(files, code);
-            // ponytail: translate then rotate fits CHN and CNX; BLD looks turned the other way (see the notes)
+            // ponytail: the game hands objects the inverse of translate * rotate (Object::calcTransform 0x5a2b90 with the
+            // matrix rebuildBaseMatrix inverts), but translate * rotate as it is matches the shots of CHN, CNX, RVR, SCO
+            // and ELV; BLD and MAD look as the inverse would have them. Not understood yet.
             double[] baseMatrix = CostumePose.Mul(Translation(setup.BaseTrans), EulerXyz(setup.BaseRotate));
 
             var sets = new Dictionary<string, TextureSet>(StringComparer.OrdinalIgnoreCase);
