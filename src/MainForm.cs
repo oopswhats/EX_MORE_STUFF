@@ -46,6 +46,11 @@ namespace ExMoreStuff
                            createTab = new TabButton("Create"), settingsTab = new TabButton("Settings");
         readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(14, 12, 14, 12) };
         readonly Clear rosterPage = new Clear { Dock = DockStyle.Fill };
+        // Costumes (redesign: the Costumes board): the title row with Find a fighter and All / With custom costumes, the tiles under it
+        readonly Clear rosterGrid = new Clear { Dock = DockStyle.Fill };
+        readonly Label rosterSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
+        readonly SearchBox findFighter = new SearchBox("Find a fighter", 240);
+        readonly Choice rosterShows = new Choice("All", "With custom costumes") { Font = Theme.Bold(9.5f), Height = 38 };
         readonly Clear costumePage = new Clear { Dock = DockStyle.Fill, Visible = false };
         readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(15f), ForeColor = Theme.Text };
         readonly ScrollList costumeCards = new ScrollList { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
@@ -196,7 +201,20 @@ namespace ExMoreStuff
             bar.Controls.Add(costumeTitle);
             costumePage.Controls.Add(costumeCards);
             costumePage.Controls.Add(bar);
-            rosterPage.Resize += (s, e) => LayOutRoster();
+            var rosterBar = new Clear { Dock = DockStyle.Top, Height = 58 };
+            var rosterTitle = new Label { Text = "Costumes", AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(4, 6) };
+            rosterBar.Controls.AddRange(new Control[] { rosterTitle, rosterSays, findFighter, rosterShows });
+            rosterBar.Resize += (s, e) =>
+            {
+                rosterSays.Location = new Point(rosterTitle.Right + 12, 16);
+                rosterShows.Location = new Point(rosterBar.Width - rosterShows.Width - 4, 6);
+                findFighter.Location = new Point(rosterShows.Left - findFighter.Width - 10, 6);
+            };
+            findFighter.Changed += LayOutRoster;
+            rosterShows.Changed += LayOutRoster;
+            rosterPage.Controls.Add(rosterGrid);
+            rosterPage.Controls.Add(rosterBar);
+            rosterGrid.Resize += (s, e) => LayOutRoster();
 
             // The Advanced tools (from the page's cards), each with the way back to it.
             foreach (var view in new[] { Tuple.Create(musicView, (Control)musicPage), Tuple.Create(packagesView, (Control)packagesPage), Tuple.Create(storageView, (Control)storagePage), Tuple.Create(freeCodesView, (Control)freeCodesPage),
@@ -993,8 +1011,8 @@ namespace ExMoreStuff
                 }
                 return;
             }
-            rosterPage.SuspendLayout();
-            rosterPage.Controls.Clear();
+            rosterGrid.SuspendLayout();
+            rosterGrid.Controls.Clear();
             tiles.Clear();
             foreach (int id in Fighters.DisplayOrder)
             {
@@ -1003,19 +1021,30 @@ namespace ExMoreStuff
                 Count(tile, code);
                 tiles[code] = tile;
                 tile.Click += (s, e) => ShowCostumes(code);
-                rosterPage.Controls.Add(tile);
+                rosterGrid.Controls.Add(tile);
                 var ignored = LoadPortrait(code, tile);
             }
             LayOutRoster();
-            rosterPage.ResumeLayout();
+            rosterGrid.ResumeLayout();
         }
 
+        // The tiles in the 11 x 4 places of the whole roster at the page's size; Find a fighter and With custom costumes leave
+        // out the others, the rest moving up into the first places (same size, so the page doesn't jump while typing).
         void LayOutRoster()
         {
-            Rectangle area = rosterPage.ClientRectangle;
-            int width = area.Width / RosterColumns, height = area.Height / RosterRows;
-            for (int i = 0; i < rosterPage.Controls.Count; i++)
-                rosterPage.Controls[i].Bounds = new Rectangle(i % RosterColumns * width + 3, i / RosterColumns * height + 3, width - 6, height - 6);
+            Rectangle area = rosterGrid.ClientRectangle;
+            int width = area.Width / RosterColumns, height = area.Height / RosterRows, place = 0;
+            string find = findFighter.Text.Trim();
+            foreach (FighterTile tile in rosterGrid.Controls)
+            {
+                tile.Visible = (find.Length == 0 || tile.FighterName.IndexOf(find, StringComparison.OrdinalIgnoreCase) >= 0) &&
+                               (rosterShows.Selected == 0 || tile.Active + tile.Own + tile.Inactive + tile.Colors > 0);
+                if (!tile.Visible) continue;
+                tile.Bounds = new Rectangle(place % RosterColumns * width + 3, place / RosterColumns * height + 3, width - 6, height - 6);
+                place++;
+            }
+            int custom = installed.Count(r => r.Item.IsCostume);
+            rosterSays.Text = Fighters.DisplayOrder.Length + " fighters  ·  " + (custom == 0 ? "no custom costumes yet" : custom + " custom costume" + (custom == 1 ? "" : "s") + " installed");
         }
 
         async Task LoadPortrait(string code, FighterTile tile)

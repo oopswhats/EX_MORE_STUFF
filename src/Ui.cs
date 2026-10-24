@@ -1917,6 +1917,78 @@ namespace ExMoreStuff
 
     // The About page's credits: the EX MORE STUFF lettering, version, a button to support its development on Ko-fi, and
     // a link to USF4's mods on GameBanana (hovered, it says why the program only uses GameBanana).
+    // The search box every page uses (redesign: Costumes' Find a fighter): a magnifier, the text with its hint while empty,
+    // and a clear button once something is typed. Changed fires as the text changes.
+    class SearchBox : Clear
+    {
+        static readonly Color Fill = Color.FromArgb(27, 29, 35);   // Theme.Card without its see-through (a TextBox can't have that)
+        public readonly TextBox Box = new TextBox { BorderStyle = BorderStyle.None, BackColor = Fill, ForeColor = Theme.Text, Font = Theme.Font(10f) };
+        public event Action Changed;
+        bool overClear;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
+
+        public SearchBox(string hint, int width)
+        {
+            Size = new Size(width, 38);
+            Box.AccessibleName = hint;
+            Controls.Add(Box);
+            Box.HandleCreated += (s, e) => SendMessage(Box.Handle, 0x1501, (IntPtr)1, hint);   // EM_SETCUEBANNER: the hint, shown while empty
+            Box.TextChanged += (s, e) => { Invalidate(); if (Changed != null) Changed(); };
+            Box.GotFocus += (s, e) => Invalidate();
+            Box.LostFocus += (s, e) => Invalidate();
+            Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape && Box.TextLength > 0) { Box.Clear(); e.SuppressKeyPress = true; } };
+            Cursor = Cursors.IBeam;
+            Click += (s, e) => Box.Focus();
+        }
+
+        public override string Text { get { return Box.Text; } set { Box.Text = value; } }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            Box.Bounds = new Rectangle(34, (Height - Box.PreferredHeight) / 2 + 1, Math.Max(10, Width - 34 - 30), Box.PreferredHeight);
+            base.OnLayout(e);
+        }
+
+        Rectangle ClearSpot { get { return new Rectangle(Width - 28, (Height - 20) / 2, 20, 20); } }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            bool over = Box.TextLength > 0 && ClearSpot.Contains(e.Location);
+            if (over != overClear) { overClear = over; Cursor = over ? Cursors.Hand : Cursors.IBeam; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (Box.TextLength > 0 && ClearSpot.Contains(e.Location)) { Box.Clear(); Box.Focus(); }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Smooth(g);
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 8))
+            {
+                using (var fill = new SolidBrush(Fill)) g.FillPath(fill, path);
+                using (var pen = new Pen(Box.Focused ? Theme.Accent : Theme.Line)) g.DrawPath(pen, path);
+            }
+            using (var pen = new Pen(Theme.Muted, 1.8f))
+            {
+                float cy = Height / 2f;
+                g.DrawEllipse(pen, 12, cy - 7, 11, 11);
+                g.DrawLine(pen, 21, cy + 2, 25, cy + 6);
+                if (Box.TextLength == 0) return;
+                Rectangle x = ClearSpot;
+                if (overClear) using (var b = new SolidBrush(Theme.ButtonHover)) g.FillEllipse(b, x);
+                g.DrawLine(pen, x.X + 6, x.Y + 6, x.Right - 6, x.Bottom - 6);
+                g.DrawLine(pen, x.Right - 6, x.Y + 6, x.X + 6, x.Bottom - 6);
+            }
+        }
+    }
+
     // A section on a solid card (redesign: Settings' sections): its title at the top left, the controls placed in it below.
     class Section : Clear
     {

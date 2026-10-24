@@ -1447,9 +1447,31 @@ namespace ExMoreStuff
             Font = Theme.Bold(8.5f);
             Cursor = Cursors.Hand;
             edges = new int[options.Length + 1];
-            for (int i = 0; i < options.Length; i++) edges[i + 1] = edges[i] + Math.Max(30, TextRenderer.MeasureText(options[i], Font).Width + 14);
-            Size = new Size(edges[options.Length] + 1, 28);
+            Measure();
+            Height = 28;
+            SetStyle(ControlStyles.Selectable, true);   // the arrow keys move it once it has focus
+            TabStop = true;
+            AccessibleRole = AccessibleRole.PageTabList;
         }
+
+        // each option as wide as its word, in the font it has (a bigger one: wider)
+        void Measure()
+        {
+            for (int i = 0; i < options.Length; i++) edges[i + 1] = edges[i] + Math.Max(30, TextRenderer.MeasureText(options[i], Font).Width + 14 + (Height > 30 ? 14 : 0));
+            Width = edges[options.Length] + 1;
+        }
+
+        protected override void OnFontChanged(EventArgs e) { if (edges != null) Measure(); Invalidate(); base.OnFontChanged(e); }
+
+        protected override bool IsInputKey(Keys key) { return key == Keys.Left || key == Keys.Right || base.IsInputKey(key); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Left) Selected--;
+            if (e.KeyCode == Keys.Right) Selected++;
+            base.OnKeyDown(e);
+        }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
         public int Selected
         {
@@ -1461,12 +1483,13 @@ namespace ExMoreStuff
 
         protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.X); if (h != hover) { hover = h; Invalidate(); } base.OnMouseMove(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.X); if (i >= 0 && Enabled) Selected = i; base.OnMouseDown(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.X); if (i >= 0 && Enabled) { Focus(); Selected = i; } base.OnMouseDown(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
+            AccessibleName = options[selected];
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             using (var path = Theme.Rounded(r, 7))
             {
@@ -1481,7 +1504,7 @@ namespace ExMoreStuff
                     Theme.Draw(g, options[i], Font, i == selected ? Theme.OnAccent : Theme.Text, cell, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }
                 g.ResetClip();
-                using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
+                using (var pen = new Pen(Focused && ShowFocusCues ? Theme.Accent : Theme.Line, Focused && ShowFocusCues ? 2 : 1)) g.DrawPath(pen, path);
             }
         }
     }
