@@ -23,6 +23,9 @@ namespace ExMoreStuff
     //                                        beside it ("... - fixed"; refused when that's in the game's folder): locators
     //                                        set to the stand-in's, materials put right, missing parts from the game;
     //                                        then checked again. Never over the costume itself or into the game's folder
+    //   --stage-pictures [<folder, zip or stage code> ...] [--out "<folder>"]   stages drawn from their files
+    //                                        (StageRender), STG_<code>.png each in --out (default: here); default the
+    //                                        game's own 28 stages
     // and before the command:
     //   --data "<folder>"    EX More Stuff's own files (docked list, GameBanana list, built zips) there, not beside the
     //                        program, so these runs don't show in the player's EX More Stuff
@@ -45,7 +48,7 @@ namespace ExMoreStuff
             int code;
             try
             {
-                string data = null, game = null, command = null, reportFile = null;
+                string data = null, game = null, command = null, reportFile = null, outFolder = null;
                 var rest = new List<string>();
                 for (int i = 0; i < args.Length; i++)
                 {
@@ -55,10 +58,11 @@ namespace ExMoreStuff
                     else if (a == "--game") game = next();
                     else if (a == "--result") resultFile = next();
                     else if (a == "--report") reportFile = next();
+                    else if (a == "--out") outFolder = next();
                     else if (command == null && a.StartsWith("--")) command = a;
                     else rest.Add(a);
                 }
-                if (command == null) throw new Usage("no command (--dock, --free-codes, --set-code, --color-pictures, --check-costumes, --fix-costume)");
+                if (command == null) throw new Usage("no command (--dock, --free-codes, --set-code, --color-pictures, --check-costumes, --fix-costume, --stage-pictures)");
                 game = game ?? Settings.GameFolder;   // the player's settings, read before --data moves EX More Stuff's files
                 if (data != null)
                 {
@@ -82,6 +86,7 @@ namespace ExMoreStuff
                         Need(rest, 1, "--fix-costume \"<folder or zip>\" [\"<fixed copy's folder or .zip>\"]");
                         FixCostume(NeedGame(game), rest[0], rest.Count > 1 ? rest[1] : null, reportFile, answer);
                         break;
+                    case "--stage-pictures": StagePictures(NeedGame(game), rest, outFolder ?? ".", say, answer); break;
                     default: throw new Usage("unknown command " + command);
                 }
                 answer.Insert(0, "ok");
@@ -165,6 +170,31 @@ namespace ExMoreStuff
             var results = CostumeCheck.Find(fixedCopy).SelectMany(s => CostumeCheck.Check(game, s)).ToList();
             foreach (var r in results) answer.Add(r.Name + "=" + r.Verdict.ToString().ToUpperInvariant());
             if (reportFile != null) { File.WriteAllText(reportFile, CostumeCheck.Report(game, results)); answer.Add("report=" + Path.GetFullPath(reportFile)); }
+        }
+
+        // stages drawn from their files: a line per stage (code=picture, how long it took)
+        static void StagePictures(string game, List<string> sources, string outFolder, Action<string> say, List<string> answer)
+        {
+            var stages = new List<Tuple<string, byte[], byte[]>>();
+            if (sources.Count == 0) sources = Stages.Codes.ToList();
+            foreach (string source in sources)
+            {
+                if (Directory.Exists(source) || File.Exists(source)) { stages.AddRange(StageRender.Find(game, Path.GetFullPath(source))); continue; }
+                string code = source.ToUpperInvariant(), model = StagePack.GameFile(game, code, ".emz", Array.IndexOf(Stages.Codes, code) >= 0);
+                if (model == null) throw new FileNotFoundException("no stage " + source + " (a folder, a zip or a stage code the game has)");
+                string tex = StagePack.GameFile(game, code, ".tex.emz", Array.IndexOf(Stages.Codes, code) >= 0);
+                stages.Add(Tuple.Create(code, File.ReadAllBytes(model), tex != null ? File.ReadAllBytes(tex) : null));
+            }
+            if (stages.Count == 0) throw new InvalidOperationException("no stage files (STG_<code>.emz) there");
+            Directory.CreateDirectory(outFolder);
+            foreach (var stage in stages)
+            {
+                say("Stage " + stage.Item1 + ": drawing it...");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                string png = Path.GetFullPath(Path.Combine(outFolder, "STG_" + stage.Item1 + ".png"));
+                using (var picture = StageRender.Draw(stage.Item2, stage.Item3)) picture.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                answer.Add(stage.Item1 + "=" + png + " " + clock.ElapsedMilliseconds + " ms");
+            }
         }
 
         // Advanced > Free codes: the shared slots no GameBanana mod holds

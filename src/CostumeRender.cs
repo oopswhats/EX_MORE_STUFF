@@ -35,7 +35,7 @@ namespace ExMoreStuff
 
         // ---------- the training stage (STG_TRN.emz TRN_SetupParam.lua) ----------
 
-        static double[] LightDir(double x, double y, double z)
+        internal static double[] LightDir(double x, double y, double z)
         {
             double a = x * Math.PI / 180, b = y * Math.PI / 180, c = z * Math.PI / 180;
             double sx = Math.Sin(a), cx = Math.Cos(a), sy = Math.Sin(b), cy = Math.Cos(b), sz = Math.Sin(c), cz = Math.Cos(c);
@@ -101,7 +101,7 @@ namespace ExMoreStuff
 
         // ---------- textures ----------
 
-        class Texture
+        internal class Texture
         {
             readonly List<float[]> levels = new List<float[]>();   // R, G, B, A in 0..1, mip 0 first
             readonly List<int> widths = new List<int>(), heights = new List<int>();
@@ -167,7 +167,7 @@ namespace ExMoreStuff
             }
         }
 
-        static Texture Decode(byte[] dds, bool mips = true)
+        internal static Texture Decode(byte[] dds, bool mips = true)
         {
             int w, h;
             byte[] px = GameArt.DecodePixels(dds, out w, out h);
@@ -260,7 +260,7 @@ namespace ExMoreStuff
 
         // ---------- materials (.obj.emm) ----------
 
-        class Material
+        internal class Material
         {
             public double Cut;
             public bool Blend;
@@ -274,7 +274,7 @@ namespace ExMoreStuff
             }
         }
 
-        static Dictionary<string, Material> ReadEmm(byte[] d)
+        internal static Dictionary<string, Material> ReadEmm(byte[] d)
         {
             // the game finds materials whatever the case
             var materials = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
@@ -408,19 +408,19 @@ namespace ExMoreStuff
             public double[][] Game;   // color 12: per part, game screen x, y and w per vertex
         }
 
-        static double[] MulPoint(double[] m, double x, double y, double z)   // column-vector 4x4 times (x, y, z, 1)
+        internal static double[] MulPoint(double[] m, double x, double y, double z)   // column-vector 4x4 times (x, y, z, 1)
         {
             return new[] { m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11], m[12] * x + m[13] * y + m[14] * z + m[15] };
         }
 
-        static double[] MatMul(double[] a, double[] b)   // column-vector convention, row-major storage
+        internal static double[] MatMul(double[] a, double[] b)   // column-vector convention, row-major storage
         {
             var m = new double[16];
             for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) m[r * 4 + c] += a[r * 4 + k] * b[k * 4 + c];
             return m;
         }
 
-        static double[] LookAt(double[] eye, double[] target)
+        internal static double[] LookAt(double[] eye, double[] target)
         {
             double[] f = Norm(Sub(target, eye)), right = Norm(Cross(f, new[] { 0.0, 1, 0 })), up = Cross(right, f);
             return new[]
@@ -432,17 +432,17 @@ namespace ExMoreStuff
             };
         }
 
-        static double[] Perspective(double fov, double aspect, double near, double far)
+        internal static double[] Perspective(double fov, double aspect, double near, double far)
         {
             double f = 1 / Math.Tan(fov * Math.PI / 360);
             return new[] { f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), 2 * far * near / (near - far), 0, 0, -1, 0 };
         }
 
-        static double Dot(double[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-        static double[] Sub(double[] a, double[] b) { return new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] }; }
-        static double[] Cross(double[] a, double[] b) { return new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] }; }
-        static double[] Norm(double[] v) { double n = Math.Sqrt(Dot(v, v)); return new[] { v[0] / n, v[1] / n, v[2] / n }; }
-        static double Sat(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+        internal static double Dot(double[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+        internal static double[] Sub(double[] a, double[] b) { return new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] }; }
+        internal static double[] Cross(double[] a, double[] b) { return new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] }; }
+        internal static double[] Norm(double[] v) { double n = Math.Sqrt(Dot(v, v)); return new[] { v[0] / n, v[1] / n, v[2] / n }; }
+        internal static double Sat(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
         static void Normalize(double[] v) { double n = Math.Sqrt(Dot(v, v)); v[0] /= n; v[1] /= n; v[2] /= n; }
         static void CrossInto(double[] a, double[] b, double[] o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
 
@@ -647,7 +647,7 @@ namespace ExMoreStuff
         // Triangles into a w x h target in bands of rows at once (each band draws every triangle in order, so blending
         // keeps the order). pixel(draw, x, y, depth 0..1, perspective-correct barycentrics, triangle) for each covered
         // pixel centre. cull: per draw, back faces left out (front = counter-clockwise on screen).
-        static void Rasterize(int w, int h, int drawCount, Func<int, double[]> clipOf, Func<int, int[]> trianglesOf,
+        internal static void Rasterize(int w, int h, int drawCount, Func<int, double[]> clipOf, Func<int, int[]> trianglesOf,
                               Action<int, int, int, double, double[], int> pixel, bool[] cull = null, Action<int, int> setup = null)
         {
             const int band = 32;
@@ -940,52 +940,52 @@ namespace ExMoreStuff
                 return b0 * t0 + b1 * t1 + b2 * t2 + b3 * t3;
             }
 
-            // log2 of texels per pixel along the longer screen axis, shortened up to 16 times by anisotropic filtering
-            // (ponytail: once per triangle, at its centre; triangles are a few pixels across at this size)
-            static double Lod(Texture tex, double[] steps)
-            {
-                if (steps == null) return 0;
-                double dux = steps[0] * tex.Width, dvx = steps[1] * tex.Height, duy = steps[2] * tex.Width, dvy = steps[3] * tex.Height;
-                double px = Math.Sqrt(dux * dux + dvx * dvx), py = Math.Sqrt(duy * duy + dvy * dvy);
-                double max = Math.Max(px, py), min = Math.Min(px, py);
-                if (max <= 0) return 0;
-                double ratio = Math.Min(Math.Ceiling(max / Math.Max(min, 1e-12)), 16);
-                return Math.Log(max / ratio, 2);
-            }
-
-            // the uv steps one pixel right and one pixel down from the triangle's centre (perspective-correct)
-            static double[] UvSteps(double[] clip, float[] uvs, int i0, int i1, int i2, int w, int h)
-            {
-                double x = 0, y = 0;
-                foreach (int i in new[] { i0, i1, i2 }) { x += (clip[i * 4] / clip[i * 4 + 3] * 0.5 + 0.5) * w / 3; y += (0.5 - clip[i * 4 + 1] / clip[i * 4 + 3] * 0.5) * h / 3; }
-                double[] a = UvAt(clip, uvs, i0, i1, i2, x, y, w, h), bx = UvAt(clip, uvs, i0, i1, i2, x + 1, y, w, h), by = UvAt(clip, uvs, i0, i1, i2, x, y + 1, w, h);
-                if (a == null || bx == null || by == null) return null;
-                return new[] { bx[0] - a[0], bx[1] - a[1], by[0] - a[0], by[1] - a[1] };
-            }
-
-            // the perspective-correct uv at a window position (also outside the triangle)
-            static double[] UvAt(double[] clip, float[] uvs, int i0, int i1, int i2, double px, double py, int w, int h)
-            {
-                double w0 = clip[i0 * 4 + 3], w1 = clip[i1 * 4 + 3], w2 = clip[i2 * 4 + 3];
-                double x0 = (clip[i0 * 4] / w0 * 0.5 + 0.5) * w, y0 = (0.5 - clip[i0 * 4 + 1] / w0 * 0.5) * h;
-                double x1 = (clip[i1 * 4] / w1 * 0.5 + 0.5) * w, y1 = (0.5 - clip[i1 * 4 + 1] / w1 * 0.5) * h;
-                double x2 = (clip[i2 * 4] / w2 * 0.5 + 0.5) * w, y2 = (0.5 - clip[i2 * 4 + 1] / w2 * 0.5) * h;
-                double area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
-                if (area == 0) return null;
-                double e0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area, e1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area, e2 = 1 - e0 - e1;
-                double p0 = e0 / w0, p1 = e1 / w1, p2 = e2 / w2, s = p0 + p1 + p2;
-                if (s == 0) return null;
-                return new[] { (p0 * uvs[i0 * 2] + p1 * uvs[i1 * 2] + p2 * uvs[i2 * 2]) / s, (p0 * uvs[i0 * 2 + 1] + p1 * uvs[i1 * 2 + 1] + p2 * uvs[i2 * 2 + 1]) / s };
-            }
-
             static double[] Add(double[] a, double[] b) { return new[] { a[0] + b[0], a[1] + b[1], a[2] + b[2] }; }
             static double[] Scale(double[] a, double s) { return new[] { a[0] * s, a[1] * s, a[2] * s }; }
+        }
+
+        // log2 of texels per pixel along the longer screen axis, shortened up to 16 times by anisotropic filtering
+        // (ponytail: once per triangle, at its centre; triangles are a few pixels across at this size)
+        internal static double Lod(Texture tex, double[] steps)
+        {
+            if (steps == null) return 0;
+            double dux = steps[0] * tex.Width, dvx = steps[1] * tex.Height, duy = steps[2] * tex.Width, dvy = steps[3] * tex.Height;
+            double px = Math.Sqrt(dux * dux + dvx * dvx), py = Math.Sqrt(duy * duy + dvy * dvy);
+            double max = Math.Max(px, py), min = Math.Min(px, py);
+            if (max <= 0) return 0;
+            double ratio = Math.Min(Math.Ceiling(max / Math.Max(min, 1e-12)), 16);
+            return Math.Log(max / ratio, 2);
+        }
+
+        // the uv steps one pixel right and one pixel down from the triangle's centre (perspective-correct)
+        internal static double[] UvSteps(double[] clip, float[] uvs, int i0, int i1, int i2, int w, int h)
+        {
+            double x = 0, y = 0;
+            foreach (int i in new[] { i0, i1, i2 }) { x += (clip[i * 4] / clip[i * 4 + 3] * 0.5 + 0.5) * w / 3; y += (0.5 - clip[i * 4 + 1] / clip[i * 4 + 3] * 0.5) * h / 3; }
+            double[] a = UvAt(clip, uvs, i0, i1, i2, x, y, w, h), bx = UvAt(clip, uvs, i0, i1, i2, x + 1, y, w, h), by = UvAt(clip, uvs, i0, i1, i2, x, y + 1, w, h);
+            if (a == null || bx == null || by == null) return null;
+            return new[] { bx[0] - a[0], bx[1] - a[1], by[0] - a[0], by[1] - a[1] };
+        }
+
+        // the perspective-correct uv at a window position (also outside the triangle)
+        static double[] UvAt(double[] clip, float[] uvs, int i0, int i1, int i2, double px, double py, int w, int h)
+        {
+            double w0 = clip[i0 * 4 + 3], w1 = clip[i1 * 4 + 3], w2 = clip[i2 * 4 + 3];
+            double x0 = (clip[i0 * 4] / w0 * 0.5 + 0.5) * w, y0 = (0.5 - clip[i0 * 4 + 1] / w0 * 0.5) * h;
+            double x1 = (clip[i1 * 4] / w1 * 0.5 + 0.5) * w, y1 = (0.5 - clip[i1 * 4 + 1] / w1 * 0.5) * h;
+            double x2 = (clip[i2 * 4] / w2 * 0.5 + 0.5) * w, y2 = (0.5 - clip[i2 * 4 + 1] / w2 * 0.5) * h;
+            double area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+            if (area == 0) return null;
+            double e0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area, e1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area, e2 = 1 - e0 - e1;
+            double p0 = e0 / w0, p1 = e1 / w1, p2 = e2 / w2, s = p0 + p1 + p2;
+            if (s == 0) return null;
+            return new[] { (p0 * uvs[i0 * 2] + p1 * uvs[i1 * 2] + p2 * uvs[i2 * 2]) / s, (p0 * uvs[i0 * 2 + 1] + p1 * uvs[i1 * 2 + 1] + p2 * uvs[i2 * 2 + 1]) / s };
         }
 
         // ---------- after drawing ----------
 
         // premultiplied Lanczos-3 down to the picture's size (no dark fringes at the edges), as Pillow's resize
-        static float[] Downscale(float[] src, int sw, int sh, int w, int h)
+        internal static float[] Downscale(float[] src, int sw, int sh, int w, int h)
         {
             var pre = new float[src.Length];
             for (int i = 0; i < sw * sh; i++) { float a = src[i * 4 + 3]; pre[i * 4] = src[i * 4] * a; pre[i * 4 + 1] = src[i * 4 + 1] * a; pre[i * 4 + 2] = src[i * 4 + 2] * a; pre[i * 4 + 3] = a; }
@@ -1031,7 +1031,7 @@ namespace ExMoreStuff
             return dst;
         }
 
-        static float[] BoxDown(float[] src, int sw, int sh, int w, int h)
+        internal static float[] BoxDown(float[] src, int sw, int sh, int w, int h)
         {
             int f = sw / w;
             var dst = new float[w * h * 4];
@@ -1071,7 +1071,7 @@ namespace ExMoreStuff
         // The stage's glare (RenderPass::buildPostEffects 0x5289d0), at the 1280x720 back buffer's scale: the glare MRT with
         // a = r + g + b at a quarter size, four blur levels (four bilinear taps each, halving), summed back, doubled and
         // added to the picture. fraction: the picture's height over the game screen's.
-        static float[] AddGlare(float[] image, float[] glareImage, int w, int h, double fraction)
+        internal static float[] AddGlare(float[] image, float[] glareImage, int w, int h, double fraction)
         {
             var origin = new double[w * h * 4];
             bool any = false;
@@ -1123,7 +1123,7 @@ namespace ExMoreStuff
             return o;
         }
 
-        static Bitmap ToBitmap(float[] rgba, int w, int h)
+        internal static Bitmap ToBitmap(float[] rgba, int w, int h)
         {
             var px = new byte[w * h * 4];
             for (int i = 0; i < w * h; i++)

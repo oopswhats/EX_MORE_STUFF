@@ -261,7 +261,7 @@ namespace ExMoreStuff
         }
 
         // the model's own skeleton: names, parent indices (-1 for none), local matrices
-        class EmoSkeleton
+        internal class EmoSkeleton
         {
             public List<string> Names = new List<string>();
             public int[] Parents = new int[0];
