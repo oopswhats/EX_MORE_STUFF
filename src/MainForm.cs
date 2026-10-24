@@ -153,16 +153,18 @@ namespace ExMoreStuff
             communityTab.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowAll(); };
             createTab.Click += (s, e) => { openTool = null; ShowTab(createTab); };
             settingsTab.Click += (s, e) => ShowTab(settingsTab);
-            // the right side, from the right edge in: the folder button, then the status (or the update link) with its progress bar
-            folderButton.Anchor = progress.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            folderButton.Location = new Point(ClientSize.Width - folderButton.Width - 14, (header.Height - folderButton.Height) / 2);
-            progress.Bounds = new Rectangle(folderButton.Left - 132, 36, 120, 4);
+            // the right side, from the right edge in: the folder button, Warnings, the EX update (when there is one), then the status with its
+            // progress bar in what's left after the tabs (LayOutHeader)
+            tabsEnd = left;
             status.TextAlign = ContentAlignment.MiddleRight;
             status.ForeColor = Theme.Muted;
             status.Font = Theme.Font(9f);
-            status.Bounds = new Rectangle(left + 16, 12, folderButton.Left - left - 28, 22);
-            header.Controls.AddRange(new Control[] { logo, title, costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab, status, progress, folderButton });
+            header.Controls.AddRange(new Control[] { logo, title, costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab, status, progress, lockedCostumes, folderButton });
+            lockedCostumes.Click += (s, e) => ShowLockedCostumes();
+            // laid out now and at every new width (the header may already be as wide as it gets, with no Resize to come)
+            header.Resize += (s, e) => LayOutHeader();
+            Load += (s, e) => LayOutHeader();
+            LayOutHeader();
 
             // Changes waiting (redesign: the bar under Costumes): only while there are some, with Undo and Put in the game.
             pendingBar.Dock = DockStyle.Bottom;
@@ -179,8 +181,6 @@ namespace ExMoreStuff
             pendingBar.Controls.AddRange(new Control[] { pendingTitle, pendingWhat, undo, apply });
             undo.Click += (s, e) => { if (!locked) Reload(); };
             apply.Click += async (s, e) => await Apply();
-            header.Controls.Add(lockedCostumes);
-            lockedCostumes.Click += (s, e) => ShowLockedCostumes();
             refresh.Click += async (s, e) => await RefreshAll();
             communityPage.RefreshAll = RefreshAll;   // Browse Mods' own Refresh does the same
             disableAll.Click += async (s, e) => { if (Previous() != null) await RestorePrevious(); else DisableEverything(); };   // or Restore previous
@@ -541,15 +541,47 @@ namespace ExMoreStuff
         void ShowProgramUpdate()
         {
             if (Catalog.ProgramVersion == null || Catalog.ProgramVersion <= typeof(MainForm).Assembly.GetName().Version) return;
-            var link = new FlatButton(Catalog.ProgramVersion + " is out · update") { Fill = Color.FromArgb(38, 104, 70), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            link.Size = new Size(TextRenderer.MeasureText(link.Text, link.Font).Width + 32, 36);
-            link.Location = new Point(folderButton.Left - link.Width - 12, (header.Height - link.Height) / 2);
-            status.Width = link.Left - status.Left - 12;
-            progress.Left = link.Left - progress.Width - 12;
-            link.Click += async (s, e) => await UpdateProgram();
+            updateLink = new FlatButton("") { Fill = Color.FromArgb(38, 104, 70), AccessibleName = "Update to EX More Stuff " + Catalog.ProgramVersion };
+            updateLink.Click += async (s, e) => await UpdateProgram();
             string news = Catalog.ProgramNews;   // what it brings, from the catalog (user 2026-10-18)
-            tips.SetToolTip(link, (string.IsNullOrEmpty(news) ? "" : news + "\n\n") + "Get the new EX More Stuff: " + Catalog.ProgramPage);
-            header.Controls.Add(link);
+            tips.SetToolTip(updateLink, (string.IsNullOrEmpty(news) ? "" : news + "\n\n") + "Get the new EX More Stuff: " + Catalog.ProgramPage);
+            header.Controls.Add(updateLink);
+            LayOutHeader();
+        }
+
+        FlatButton updateLink;
+        int lockedCount;   // the Warnings button's number
+        int tabsEnd;   // the header's tabs end here
+
+        // The header's right side at the window's width: the folder button at the edge, Warnings left of it, the update button ("Update to
+        // 0.98" or just "Update" when the tabs leave less room), the status and its progress bar in the rest.
+        void LayOutHeader()
+        {
+            int right = header.Width - 14;
+            folderButton.Location = new Point(right - folderButton.Width, (header.Height - folderButton.Height) / 2);
+            right = folderButton.Left - 12;
+            // "⚠ Warnings (3)", or just "⚠ 3" when the tabs need the room (as the update button does)
+            foreach (string text in new[] { "⚠ Warnings (" + lockedCount + ")", "⚠ " + lockedCount })
+            {
+                lockedCostumes.Text = text;
+                lockedCostumes.Size = new Size(TextRenderer.MeasureText(text, lockedCostumes.Font).Width + 24, 36);
+                if (right - lockedCostumes.Width >= tabsEnd + 8) break;
+            }
+            lockedCostumes.Location = new Point(right - lockedCostumes.Width, (header.Height - lockedCostumes.Height) / 2);
+            right = lockedCostumes.Left - 12;
+            if (updateLink != null)
+            {
+                foreach (string text in new[] { "Update to " + Catalog.ProgramVersion, "Update" })
+                {
+                    updateLink.Text = text;
+                    updateLink.Size = new Size(TextRenderer.MeasureText(text, updateLink.Font).Width + 28, 36);
+                    if (right - updateLink.Width >= tabsEnd + 8) break;
+                }
+                updateLink.Location = new Point(right - updateLink.Width, (header.Height - updateLink.Height) / 2);
+                right = updateLink.Left - 12;
+            }
+            status.Bounds = new Rectangle(tabsEnd + 12, 12, Math.Max(0, right - tabsEnd - 12), 22);
+            progress.Bounds = new Rectangle(right - 120, 36, 120, 4);
         }
 
         // The update link: asked first. On Yes, once nothing is working (an install, Apply, a download ... finishes first,
@@ -1892,16 +1924,6 @@ namespace ExMoreStuff
 
         bool locked;
 
-        // the header's right side: the folder button at the edge, Warnings (the locked costumes) left of it, the status and
-        // its progress bar in the rest
-        void PlaceWarnings()
-        {
-            lockedCostumes.Size = new Size(TextRenderer.MeasureText(lockedCostumes.Text, lockedCostumes.Font).Width + 24, 36);
-            lockedCostumes.Location = new Point(folderButton.Left - lockedCostumes.Width - 12, (header.Height - lockedCostumes.Height) / 2);
-            status.Width = Math.Max(0, lockedCostumes.Left - status.Left - 12);
-            progress.Left = lockedCostumes.Left - progress.Width - 12;
-        }
-
         // Every mod of this PC that's switched off and can't be switched on, with why, as its card's "!" says it (user
         // 2026-10-27: Samus, pulled, wasn't in the list): a costume the check found problems in that can't be fixed, a mod
         // pulled for now (Catalog.Pulled: only one that's here, installed or switched off), one that failed its test
@@ -1926,13 +1948,13 @@ namespace ExMoreStuff
         void ShowLockedButton()
         {
             int count = LockedMods().Count;
-            string text = "⚠ Warnings (" + count + ")";
-            if (lockedCostumes.Visible && lockedCostumes.Text == text) return;
-            lockedCostumes.Text = text;
+            if (lockedCostumes.Visible && lockedCount == count) return;
+            lockedCount = count;
+            lockedCostumes.AccessibleName = "Warnings (" + count + ")";
             lockedCostumes.Visible = true;
             tips.SetToolTip(lockedCostumes, count == 0 ? "Nothing is switched off." :
                 count + (count == 1 ? " mod is" : " mods are") + " switched off and can't be switched on. Click to see why.");
-            PlaceWarnings();
+            LayOutHeader();
         }
 
         void ShowLockedCostumes()

@@ -405,7 +405,7 @@ namespace ExMoreStuff
             Text = text;
             Font = Theme.Bold(11f);
             Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 32, 60);
+            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 26, 60);
             AccessibleRole = AccessibleRole.PageTab;
             AccessibleName = text;
             pulse.Tick += (s, e) => Invalidate();
