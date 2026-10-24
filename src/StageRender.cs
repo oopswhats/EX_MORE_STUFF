@@ -58,37 +58,41 @@ namespace ExMoreStuff
             var setup = new Setup();
             Placed stageBase = null;
             byte[] script;
-            if (files.TryGetValue(code + "_SetupObj.lua", out script))
-                try
+            Func<string, object[], object> objects = (name, args) =>
+            {
+                var o = args.Length > 0 ? args[0] as Placed : null;
+                switch (name)
                 {
-                    new StageScript(script, (name, args) =>
-                    {
-                        var o = args.Length > 0 ? args[0] as Placed : null;
-                        switch (name)
-                        {
-                            case "Setup.SetBaseTrans": setup.BaseTrans = Three(args, 0); return null;
-                            case "Setup.SetBaseRotate": setup.BaseRotate = Three(args, 0); return null;
-                            case "Object.GetStageBase":
-                                if (stageBase == null) setup.Objects.Add(stageBase = new Placed { Name = "BASE" });
-                                return stageBase;
-                            case "Object.NewObject": { var p = new Placed { Name = StageScript.Name(args, 0) }; setup.Objects.Add(p); return p; }
-                            case "Object.Search": return setup.Objects.LastOrDefault(p => p.Name == StageScript.Name(args, 0));
-                        }
-                        if (o == null) return null;
-                        switch (name)
-                        {
-                            case "Object.SetResource": o.Model = StageScript.Name(args, 1); o.Materials = StageScript.Name(args, 2); o.Textures = StageScript.Name(args, 3); o.Animation = StageScript.Name(args, 4); break;
-                            case "Object.SetMotion": o.Motion = StageScript.Name(args, 1); break;
-                            case "Object.SetPosition": o.Position = Three(args, 1); break;
-                            case "Object.SetRotate": o.Rotation = Three(args, 1); break;
-                            case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
-                            case "Object.SetInvisible": o.Hidden = StageScript.Flag(args, 1); break;
-                            case "Object.Hold": o.Held = true; break;
-                        }
-                        return null;
-                    }).Run();
+                    case "Setup.SetBaseTrans": setup.BaseTrans = Three(args, 0); return null;
+                    case "Setup.SetBaseRotate": setup.BaseRotate = Three(args, 0); return null;
+                    case "Object.GetStageBase":
+                        if (stageBase == null) setup.Objects.Add(stageBase = new Placed { Name = "BASE" });
+                        return stageBase;
+                    case "Object.NewObject": { var p = new Placed { Name = StageScript.Name(args, 0) }; setup.Objects.Add(p); return p; }
+                    case "Object.Search": return setup.Objects.LastOrDefault(p => p.Name == StageScript.Name(args, 0));
                 }
+                if (o == null) return null;
+                switch (name)
+                {
+                    case "Object.SetResource": o.Model = StageScript.Name(args, 1); o.Materials = StageScript.Name(args, 2); o.Textures = StageScript.Name(args, 3); o.Animation = StageScript.Name(args, 4); break;
+                    case "Object.SetMotion": o.Motion = StageScript.Name(args, 1); break;
+                    case "Object.SetPosition": o.Position = Three(args, 1); break;
+                    case "Object.SetRotate": o.Rotation = Three(args, 1); break;
+                    case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
+                    case "Object.SetInvisible": o.Hidden = StageScript.Flag(args, 1); break;
+                    case "Object.Hold": o.Held = true; break;
+                }
+                return null;
+            };
+            if (files.TryGetValue(code + "_SetupObj.lua", out script))
+                try { new StageScript(script, objects).Run(); }
                 catch (Exception) { }   // ponytail: what it placed before it failed is drawn
+            // The stage's other control scripts (VIE_ShipCtrl.lua ...) move objects every frame from where SetupObj left
+            // them (VIE's second ship to the horizon): their first frames, the loops cut short. Hits and effects aren't run.
+            foreach (var other in files.Where(f => f.Key.StartsWith(code + "_") && f.Key.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)
+                                                   && !Regex.IsMatch(f.Key, @"_(SetupObj|SetupParam|Effect|Reaction\w*)\.lua$", RegexOptions.IgnoreCase)))
+                try { new StageScript(other.Value, objects).Run(20000); }
+                catch (Exception) { }
             if (!setup.Objects.Any(p => p.Model != null))   // no script (or it failed early): the base model by its usual names
                 setup.Objects.Add(new Placed { Model = code + "_BAS.emo", Materials = code + "_BAS.emm", Textures = code + "_BAS.emb" });
             if (files.TryGetValue(code + "_SetupParam.lua", out script))
