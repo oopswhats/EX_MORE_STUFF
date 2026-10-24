@@ -293,6 +293,19 @@ namespace ExMoreStuff
             Opacity = 0;
             Task.Run(() => { foreach (string code in Stages.Codes) try { Stages.Picture(code); } catch (Exception) { } });
             Shown += (s, e) => FadeIn();
+            // a new window size: the pages made at one width (stages, a fighter's, Create's tools) made again once it settles
+            var relayout = new Timer { Interval = 250 };
+            int builtWidth = 0;
+            relayout.Tick += (s, e) =>
+            {
+                relayout.Stop();
+                if (game == null || content.Width == builtWidth) return;
+                builtWidth = content.Width;
+                BuildStages();
+                BuildAdvanced();
+                if (openFighter != null) ShowCostumes(openFighter);
+            };
+            content.SizeChanged += (s, e) => { if (builtWidth == 0) builtWidth = content.Width; else { relayout.Stop(); relayout.Start(); } };
             Load += async (s, e) => await Start();
             FormClosing += (s, e) =>
             {
@@ -1087,7 +1100,7 @@ namespace ExMoreStuff
             if (own == 0)
             {
                 var empty = new EmptyNote("No custom costumes for " + Fighters.Name(code) + " yet", "Find one on Browse Mods, or add a zip you have with Create > Add Mod From File.", "Browse " + Fighters.Name(code) + " costumes", width);
-                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowFighter(code); };
+                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick(code); };
                 cards.Add(empty);
             }
             // the game's costumes, to have one play as the Original or one of the player's (only on this PC)
@@ -1160,12 +1173,22 @@ namespace ExMoreStuff
         void BuildStages()
         {
             int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            var cards = new List<Control> { new Heading("Custom stages", width) };
             var custom = AllItems().Where(i => i.IsStage).OrderBy(i => i.Code).ToList();
-            if (custom.Count == 0) cards.Add(ShadowLabel.Note("No custom stages yet.", width));
+            var title = new PageTitle("Stages", width, "Find more stages");
+            int swapped = wantedReplaced.Count;
+            title.Says.Text = (custom.Count == 0 ? "no custom stages yet" : custom.Count + " custom stage" + (custom.Count == 1 ? "" : "s")) +
+                              (swapped > 0 ? "  ·  " + swapped + " game stage" + (swapped == 1 ? "" : "s") + " replaced on your PC" : "");
+            title.Button.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick("stages"); };
+            var cards = new List<Control> { title, new Heading("Custom stages", width) };
+            if (custom.Count == 0)
+            {
+                var empty = new EmptyNote("No custom stages yet", "Find one on Browse Mods, or add a zip you have with Create > Add Mod From File.", "Browse stages", width);
+                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick("stages"); };
+                cards.Add(empty);
+            }
             cards.AddRange(custom.Select(Card));
             cards.Add(new Heading("The game's stages", width));
-            cards.Add(ShadowLabel.Note("Click a stage to replace it with another one. Only you see it, online too. A mod stage brings its own music with it.", width));
+            cards.Add(ShadowLabel.Note("Pick one to show another stage in its place. Only you see it, online too. A mod stage brings its own music with it.", width));
             var grid = new StageGrid(width) { Margin = new Padding(6, 0, 6, 16) };
             grid.ReplacedBy = code => { string source = Replacement(wantedReplaced, code); return source == null ? null : StageName(source); };
             grid.StageClicked += ChooseReplacement;

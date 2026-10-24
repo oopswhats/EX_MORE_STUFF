@@ -1989,6 +1989,28 @@ namespace ExMoreStuff
         }
     }
 
+    // A page's title row (redesign: every page's top): its name, a muted line of what's there, and on the right an optional
+    // button; as wide as the page's cards.
+    class PageTitle : Clear
+    {
+        public readonly Label Says = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
+        public readonly FlatButton Button;
+
+        public PageTitle(string title, int width, string button = null)
+        {
+            Size = new Size(width - 16, 52);
+            Margin = new Padding(8, 0, 8, 4);
+            var name = new Label { Text = title, AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(0, 6) };
+            Controls.Add(name);
+            Says.Location = new Point(name.PreferredWidth + 10, 16);
+            Controls.Add(Says);
+            if (button == null) return;
+            Button = new FlatButton(button) { Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            Button.Location = new Point(Width - Button.Width, 6);
+            Controls.Add(Button);
+        }
+    }
+
     // Nothing here yet (redesign: the States board's Empty): a dashed box, what's missing, one line on how to get some, and
     // the button that does it.
     class EmptyNote : Clear

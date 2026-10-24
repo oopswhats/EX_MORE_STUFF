@@ -1265,11 +1265,11 @@ namespace ExMoreStuff
             list.AutoScrollPosition = Point.Empty;
         }
 
-        /// <summary>One fighter's costumes (a fighter's page with none yet: its Browse button).</summary>
-        public void ShowFighter(string code)
+        /// <summary>Only one kind: a fighter's code (a fighter's page with none yet), or "stages" (Stages' Find more stages).</summary>
+        public void ShowPick(string what)
         {
             ShowAll();
-            pick = code;
+            pick = what;
             if (loaded) Refilter();
         }
 
