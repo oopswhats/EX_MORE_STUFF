@@ -1091,14 +1091,16 @@ namespace ExMoreStuff
             return list;
         }
 
-        /// <summary>The global matrices of an .ema's nodes by name, in frame `frame` of the animation called `animation` (the
-        /// first when none is): a stage object's pose (StageRender). Empty when it has no animations.</summary>
+        /// <summary>The global matrices of an .ema's nodes by name, in frame `frame` of the animation called `animation` ("#3":
+        /// the fourth; the first when there's none by that): a stage object's pose (StageRender). Empty when it has no animations.</summary>
         internal static Dictionary<string, double[]> NodePose(byte[] emaData, string animation, double frame = 0)
         {
             var byName = new Dictionary<string, double[]>();
             var ema = new Ema(emaData);
             if (ema.AnimationOffsets.Length == 0) return byName;
-            int index = Math.Max(0, Animations(emaData).FindIndex(a => a.Key == animation));
+            int index = Animations(emaData).FindIndex(a => a.Key == animation);
+            if (index < 0 && animation != null && animation.StartsWith("#")) int.TryParse(animation.Substring(1), out index);
+            if (index < 0 || index >= ema.AnimationOffsets.Length) index = 0;
             var pose = ema.Pose(index, frame);
             for (int i = 0; i < ema.Names.Count && i < pose.Count; i++) byName[ema.Names[i]] = pose[i];
             return byName;

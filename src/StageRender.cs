@@ -77,7 +77,7 @@ namespace ExMoreStuff
                 switch (name)
                 {
                     case "Object.SetResource": o.Model = StageScript.Name(args, 1); o.Materials = StageScript.Name(args, 2); o.Textures = StageScript.Name(args, 3); o.Animation = StageScript.Name(args, 4); break;
-                    case "Object.SetMotion": o.Motion = StageScript.Name(args, 1); break;
+                    case "Object.SetMotion": o.Motion = args.Length > 1 && args[1] is double ? "#" + (int)(double)args[1] : StageScript.Name(args, 1); break;   // by name or number
                     case "Object.SetPosition": o.Position = Three(args, 1); break;
                     case "Object.SetRotate": o.Rotation = Three(args, 1); break;
                     case "Object.SetScale": o.Scale = args.Length > 3 ? Three(args, 1) : new[] { StageScript.Arg(args, 1), StageScript.Arg(args, 1), StageScript.Arg(args, 1) }; break;
@@ -162,7 +162,7 @@ namespace ExMoreStuff
         static double[] Translation(double[] t) { return new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, t[0], t[1], t[2], 1 }; }
 
         // Where an object stands: its skeleton, posed as its motion's first frame has it (the nodes the animation doesn't
-        // know keep their place), and its matrix, on the stage or on the node of the object holding it.
+        // know ride on their parent), and its matrix, on the stage or on the node of the object holding it.
         class Stand
         {
             public CostumePose.EmoSkeleton Skeleton;
@@ -185,6 +185,19 @@ namespace ExMoreStuff
             byte[] d, ema;
             if (placed.Model != null && files.TryGetValue(placed.Model, out d) && d.Length >= 0x20 && Encoding.ASCII.GetString(d, 0, 4) == "#EMO") stand.Skeleton = new CostumePose.EmoSkeleton(d);
             stand.Pose = placed.Animation != null && files.TryGetValue(placed.Animation, out ema) ? CostumePose.NodePose(ema, placed.Motion) : new Dictionary<string, double[]>();
+            // the model's nodes the animation doesn't know ride on their parent (a car's body on the TRS node that drives it)
+            var skeleton = stand.Skeleton;
+            if (skeleton != null && stand.Pose.Count > 0)
+            {
+                Func<int, double[]> posed = null;
+                posed = i =>
+                {
+                    double[] m;
+                    if (stand.Pose.TryGetValue(skeleton.Names[i], out m)) return m;
+                    return stand.Pose[skeleton.Names[i]] = skeleton.Parents[i] < 0 ? skeleton.Local[i] : CostumePose.Mul(skeleton.Local[i], posed(skeleton.Parents[i]));
+                };
+                for (int i = 0; i < skeleton.Names.Count; i++) posed(i);
+            }
             double[] on = baseMatrix;
             if (placed.HeldBy != null && depth < 8)   // (a script holding objects in a ring would never end)
             {
