@@ -59,7 +59,7 @@ namespace ExMoreStuff
         // Music: a tab of its own, coming soon (user 2026-10-12); the music tools are in Advanced > Music meanwhile
         readonly MusicTab musicTabPage = new MusicTab { Dock = DockStyle.Fill, Visible = false };   // the Music tab (Advanced > Music is the song editor)
         // About: the credits in a small card at the top, leaving the background art in full view.
-        readonly Clear aboutPage = new Clear { Dock = DockStyle.Fill, Visible = false };
+        readonly ScrollList aboutPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };   // Settings: the game, your mods, warnings, About
         // Advanced: tools most players never need, each behind a card (each opens with a way back).
         readonly CommunityPanel communityPage = new CommunityPanel { Dock = DockStyle.Fill, Visible = false };
         readonly ScrollList advancedPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };
@@ -77,7 +77,13 @@ namespace ExMoreStuff
         readonly CreationPanel creationPage = new CreationPanel { Dock = DockStyle.Fill };
         readonly Clear guideView = new Clear { Dock = DockStyle.Fill, Visible = false };
         readonly GuidePanel guidePage = new GuidePanel { Dock = DockStyle.Fill };
-        string openTool;   // the Advanced tool open: null (its cards), "music", "packages" or "storage"
+        Section gameCard;
+        AboutCard credits;
+        string openTool;   // the tool open: null (the tab's own page), "music" (Music's song editor), "storage", "oldmods" (Settings') or Create's
+
+        // the tab a tool opens in (redesign: Advanced split up): the song editor in Music, Disk space and mods put in by hand in
+        // Settings, the maker tools in Create
+        TabButton ToolTab(string tool) { return tool == "music" ? musicTab : tool == "storage" || tool == "oldmods" ? settingsTab : createTab; }
         // Settings > Game: the game folder, and what's done to the game as a whole
         readonly Label gameLabel = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9f), AutoEllipsis = true };
         readonly FlatButton change = new FlatButton("Change..."), openGame = new FlatButton("Open folder");
@@ -153,12 +159,12 @@ namespace ExMoreStuff
             // A tab always opens its main page (user): all fighters, the Create tools, all mods, and a page from its top.
             costumesTab.Click += (s, e) => { ShowRoster(); ShowTab(costumesTab); };
             stagesTab.Click += (s, e) => { ShowTab(stagesTab); stagesPage.AutoScrollPosition = Point.Empty; };
-            musicTab.Click += (s, e) => ShowTab(musicTab);
+            musicTab.Click += (s, e) => { openTool = null; ShowTab(musicTab); };
             // all mods, even with something new from a favorite creator (user 2026-10-14: "don't make the browse mod take you to
             // notifications anymore"; the Notifications button is pink instead)
             communityTab.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowAll(); };
             createTab.Click += (s, e) => { openTool = null; ShowTab(createTab); };
-            settingsTab.Click += (s, e) => ShowTab(settingsTab);
+            settingsTab.Click += (s, e) => { openTool = null; ShowTab(settingsTab); };
             // the right side, from the right edge in: the folder button, Warnings, the EX update (when there is one), then the status with its
             // progress bar in what's left after the tabs (LayOutHeader)
             tabsEnd = left;
@@ -217,14 +223,16 @@ namespace ExMoreStuff
             rosterPage.Controls.Add(rosterBar);
             rosterGrid.Resize += (s, e) => LayOutRoster();
 
-            // The Advanced tools (from the page's cards), each with the way back to it.
-            foreach (var view in new[] { Tuple.Create(musicView, (Control)musicPage), Tuple.Create(packagesView, (Control)packagesPage), Tuple.Create(storageView, (Control)storagePage), Tuple.Create(freeCodesView, (Control)freeCodesPage),
-                                       Tuple.Create(oldModsView, (Control)oldModsPage), Tuple.Create(creationView, (Control)creationPage), Tuple.Create(guideView, (Control)guidePage) })
+            // The tools (from Create's, Settings' and Music's pages), each with the way back to its tab.
+            foreach (var view in new[] { Tuple.Create(musicView, (Control)musicPage, "music"), Tuple.Create(packagesView, (Control)packagesPage, "packages"), Tuple.Create(storageView, (Control)storagePage, "storage"),
+                                       Tuple.Create(freeCodesView, (Control)freeCodesPage, "freecodes"), Tuple.Create(oldModsView, (Control)oldModsPage, "oldmods"),
+                                       Tuple.Create(creationView, (Control)creationPage, "creation"), Tuple.Create(guideView, (Control)guidePage, "guide") })
             {
-                var toAdvanced = new FlatButton("< Create") { Location = new Point(6, 2) };
+                TabButton home = ToolTab(view.Item3);
+                var toAdvanced = new FlatButton("\u2039  " + home.Text) { Location = new Point(4, 6) };
                 backButtons.Add(toAdvanced);
-                toAdvanced.Click += (s, e) => { openTool = null; ShowTab(createTab); };
-                var toolBar = new Clear { Dock = DockStyle.Top, Height = 46 };
+                toAdvanced.Click += (s, e) => { openTool = null; ShowTab(home); };
+                var toolBar = new Clear { Dock = DockStyle.Top, Height = 54 };
                 toolBar.Controls.Add(toAdvanced);
                 view.Item1.Controls.Add(view.Item2);
                 view.Item1.Controls.Add(toolBar);
@@ -246,6 +254,7 @@ namespace ExMoreStuff
             musicPage.Working += PageWorking;
             musicPage.Saved += () => musicTabPage.SetGame(game);   // a song saved on Advanced > Music: in Your songs on the Music tab at once (user 2026-10-17)
             musicTabPage.Working += PageWorking;
+            musicTabPage.OpenEditor += () => { openTool = "music"; ShowTab(musicTab); };   // the song editor (was Advanced > Music)
             musicTabPage.Changed += () => { musicPage.SetGame(game); storagePage.SetGame(game); communityPage.SetGame(game); };   // a song set or uninstalled on the Music tab (a song mod: Browse Mods offers it again)
             oldModsPage.Working += PageWorking;
             creationPage.Working += PageWorking;
@@ -276,13 +285,9 @@ namespace ExMoreStuff
             nsfw.CheckedChanged += (s, e) => { Settings.HideNsfw = nsfw.Checked; communityPage.NsfwChanged(); };
             gameCard.Controls.AddRange(new Control[] { gameLabel, openGame, change, refresh, disableAll, nsfw });
             var credits = new AboutCard(wordmark, typeof(MainForm).Assembly.GetName().Version.ToString());
-            aboutPage.Controls.Add(gameCard);
-            aboutPage.Controls.Add(credits);
-            aboutPage.Resize += (s, e) =>
-            {
-                gameCard.Location = new Point((aboutPage.Width - gameCard.Width) / 2, 8);
-                credits.Location = new Point((aboutPage.Width - credits.Width) / 2, gameCard.Bottom + 16);
-            };
+            gameCard.Margin = credits.Margin = new Padding(8, 6, 8, 10);
+            this.gameCard = gameCard;
+            this.credits = credits;   // both put on Settings' page by BuildAdvanced
 
             content.Controls.AddRange(new Control[] { rosterPage, costumePage, stagesPage, musicTabPage, communityPage, advancedPage, musicView, packagesView, storageView, freeCodesView, oldModsView, creationView, guideView, aboutPage });
             Controls.Add(content);
@@ -703,23 +708,24 @@ namespace ExMoreStuff
             createTab.Selected = tab == createTab;
             settingsTab.Selected = tab == settingsTab;
             Invalidate(true);   // the background: blue on the Music tab
-            advancedPage.Visible = tab == createTab && openTool == null;
+            bool inTool = openTool != null && tab == ToolTab(openTool);
+            advancedPage.Visible = tab == createTab && !inTool;
             // the Music page's list made again each time it opens: stages docked or added since show (user 2026-10-14: the stage
             // docked, then added, wasn't on it; it was made only at start); the song open and the row picked stay
-            bool musicOpening = !musicView.Visible && tab == createTab && openTool == "music";
-            musicView.Visible = tab == createTab && openTool == "music";
+            bool musicOpening = !musicView.Visible && inTool && openTool == "music";
+            musicView.Visible = inTool && openTool == "music";
             if (musicOpening) musicPage.SetGame(game);
-            packagesView.Visible = tab == createTab && openTool == "packages";
-            storageView.Visible = tab == createTab && openTool == "storage";
-            freeCodesView.Visible = tab == createTab && openTool == "freecodes";
-            oldModsView.Visible = tab == createTab && openTool == "oldmods";
-            creationView.Visible = tab == createTab && openTool == "creation";
-            guideView.Visible = tab == createTab && openTool == "guide";
+            packagesView.Visible = inTool && openTool == "packages";
+            storageView.Visible = inTool && openTool == "storage";
+            freeCodesView.Visible = inTool && openTool == "freecodes";
+            oldModsView.Visible = inTool && openTool == "oldmods";
+            creationView.Visible = inTool && openTool == "creation";
+            guideView.Visible = inTool && openTool == "guide";
             if (!musicView.Visible) musicPage.StopPlaying();
             stagesPage.Visible = tab == stagesTab;
-            musicTabPage.Visible = tab == musicTab;
+            musicTabPage.Visible = tab == musicTab && !inTool;
             communityPage.Visible = tab == communityTab;
-            aboutPage.Visible = tab == settingsTab;
+            aboutPage.Visible = tab == settingsTab && !inTool;
             rosterPage.Visible = tab == costumesTab && openFighter == null;
             costumePage.Visible = tab == costumesTab && openFighter != null;
             ShowFolder();
@@ -732,8 +738,10 @@ namespace ExMoreStuff
             bool haveGame = Game.IsGameFolder(game);
             if (costumesTab.Selected) path = openFighter != null ? AppFolders.FighterPackages(openFighter) : Path.Combine(AppFolders.Mods, "Characters");
             else if (stagesTab.Selected) path = AppFolders.StagePackages;
-            else if (musicTab.Selected) path = AppFolders.Music;
+            else if (musicTab.Selected) path = AppFolders.Music;   // (its song editor's too)
             else if (communityTab.Selected) path = AppFolders.Mods;
+            else if (settingsTab.Selected && openTool == "storage") path = haveGame ? Game.PatchFolder(game) : null;
+            else if (settingsTab.Selected && openTool == "oldmods") { path = haveGame ? game : null; name = "Game folder"; }
             else if (settingsTab.Selected) path = AppFolders.Root;
             else if (createTab.Selected)
             {
@@ -1202,13 +1210,6 @@ namespace ExMoreStuff
             // the Music tab lists docked stages too (user 2026-11-18): read again when next shown, a file docked or removed
             if (game != null) musicTabPage.SetGame(game);
             int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            var music = new ToolCard
-            {
-                Symbol = "♫", Title = "Music",
-                Detail = "Put your own songs on any stage's or fighter's theme: set where they loop, match the game's volume, and give the game's music back any time.",
-                Margin = new Padding(6),
-            };
-            music.Click += (s, e) => { openTool = "music"; ShowTab(createTab); };
             var codes = new ToolCard
             {
                 Symbol = "⇄", Title = "Package codes",
@@ -1216,14 +1217,13 @@ namespace ExMoreStuff
                 Margin = new Padding(6),
             };
             codes.Click += (s, e) => { openTool = "packages"; ShowTab(createTab); };
-            var note = ShadowLabel.Note("Tools for going further. Nothing here is needed to play custom costumes and stages.", width);
             var space = new ToolCard
             {
                 Symbol = "▤", Title = "Disk space",
                 Detail = "How much room your costumes, stages and songs take altogether and each, biggest first.",
                 Margin = new Padding(6),
             };
-            space.Click += (s, e) => { openTool = "storage"; storagePage.SetGame(game); ShowTab(createTab); };
+            space.Click += (s, e) => { openTool = "storage"; storagePage.SetGame(game); ShowTab(settingsTab); };
             var codesFree = new ToolCard
             {
                 Symbol = "✓", Title = "Free codes",
@@ -1240,11 +1240,11 @@ namespace ExMoreStuff
             fromFile.Click += async (s, e) => await AddFromFile();
             var oldMods = new ToolCard
             {
-                Symbol = "⤓", Title = "Import Your Legacy Mods",   // user 2026-10-14 (was "Old mods")
+                Symbol = "⤓", Title = "Mods put in by hand",   // (was "Import Your Legacy Mods", user 2026-10-14; "Old mods" before that)
                 Detail = "Mods that you previously put in the game's folders: let EX More Stuff manage them?",
                 Margin = new Padding(6),
             };
-            oldMods.Click += (s, e) => { openTool = "oldmods"; oldModsPage.SetGame(game); ShowTab(createTab); };
+            oldMods.Click += (s, e) => { openTool = "oldmods"; oldModsPage.SetGame(game); ShowTab(settingsTab); };
             var creation = new ToolCard
             {
                 Symbol = "✎", Title = "Costume creation",
@@ -1284,12 +1284,18 @@ namespace ExMoreStuff
             costumeLine.MakeFixed();
             stageLine.AlignWith(costumeLine);
             // the tool cards two to a row, each half the page (user: "a lot of empty space on the right")
-            foreach (ToolCard card in new[] { fromFile, oldMods, music, codes, space, codesFree, creation, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
-            var page = new List<Control> { new Heading("Advanced", width), note };
+            foreach (ToolCard card in new[] { fromFile, oldMods, codes, space, codesFree, creation, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
+            // Create: the maker tools (the song editor is Music's now: its title row's Song editor)
+            var page = new List<Control> { new PageTitle("Create", width) };
+            ((PageTitle)page[0]).Says.Text = "for making and sharing your own costumes and stages";
             page.AddRange(docked);
-            page.AddRange(new Control[] { fromFile, oldMods, music, codes, space, codesFree, creation, guide,
-                                          new Heading("Performance warnings", width), warnNote, pcNote, stageLine, costumeLine });
+            page.AddRange(new Control[] { fromFile, codes, codesFree, creation, guide });
             Fill(advancedPage, page);
+            // Settings: the game, your mods (disk space, mods put in by hand), the performance warnings, About
+            gameCard.Width = width - 16;
+            var settings = new List<Control> { new PageTitle("Settings", width), gameCard, new Heading("Your mods", width), space, oldMods,
+                                               new Heading("Performance warnings", width), warnNote, pcNote, stageLine, costumeLine, new Heading("About", width), credits };
+            Fill(aboutPage, settings);
         }
 
         // A warning line changed: the cards' "!" marks follow, once the number stops moving.

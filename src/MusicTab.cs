@@ -22,6 +22,8 @@ namespace ExMoreStuff
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
         readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
         // Stages, Fighters or Your songs (was STAGES / CHARACTERS / MANAGE MUSIC, user 2026-10-16), in the title row's right side
+        readonly FlatButton editor = new FlatButton("Song editor") { Anchor = AnchorStyles.Top | AnchorStyles.Right };   // the song editor (MusicPanel)
+        public event Action OpenEditor;
         readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { Font = Theme.Bold(9.5f), Height = 38, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         // MANAGE MUSIC's order (user 2026-11-17: "a sorting toggle newest/a-z. no need for oldest"), kept while EX More Stuff is open
         static bool byName;
@@ -52,6 +54,7 @@ namespace ExMoreStuff
             sortRow.Controls.AddRange(new Control[] { newestButton, nameButton });
             newestButton.Click += (s, e) => SortBy(false);
             nameButton.Click += (s, e) => SortBy(true);
+            editor.Click += (s, e) => { if (OpenEditor != null) OpenEditor(); };
             player.Volume = (float)bar.Volume.Value;
             bar.Volume.Moved += () => player.Volume = (float)bar.Volume.Value;
             bar.Toggle.Click += (s, e) => Toggle();
@@ -206,8 +209,10 @@ namespace ExMoreStuff
             status.Width = width - 16;
             var title = new PageTitle("Music", width);
             title.Says.Text = view == 2 ? "the songs you put in" : "pick a " + (view == 0 ? "stage" : "fighter") + ", then the song it plays";
-            views.Location = new Point(title.Width - views.Width, 6);
+            editor.Location = new Point(title.Width - editor.Width, 7);
+            views.Location = new Point(editor.Left - views.Width - 10, 6);
             title.Controls.Add(views);   // (moved out of the last title row, which goes)
+            title.Controls.Add(editor);
             var controls = new List<Control> { title, status };
             var cards = new List<SlotCard>();
             int cardWidth = (width - 2 * 12) / 2;
