@@ -1130,6 +1130,9 @@ namespace ExMoreStuff
             {
                 px[i * 4] = (byte)(Sat(rgba[i * 4 + 2]) * 255 + 0.5); px[i * 4 + 1] = (byte)(Sat(rgba[i * 4 + 1]) * 255 + 0.5);
                 px[i * 4 + 2] = (byte)(Sat(rgba[i * 4]) * 255 + 0.5); px[i * 4 + 3] = (byte)(Sat(rgba[i * 4 + 3]) * 255 + 0.5);
+                // a glare too faint to show (AddGlare: its color made whole, its alpha under half a step) is nothing: a
+                // picture shown without its alpha (a PNG viewer) drew it as a big solid halo
+                if (px[i * 4 + 3] == 0) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 0;
             }
             var bitmap = new Bitmap(w, h, PixelFormat.Format32bppArgb);
             BitmapData data = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
