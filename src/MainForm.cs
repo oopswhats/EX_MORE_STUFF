@@ -415,10 +415,12 @@ namespace ExMoreStuff
             if (pulled.Count == 0) return;
             string g = game;
             var said = new List<string>();
+            var stuck = new List<string>();
             foreach (Installed r in pulled)
                 try { await Task.Run(() => Installer.Remove(g, r.Item.Key)); said.Add(Weight.Name(r) + " is switched off for now: " + Catalog.PulledWhy(r.Item)); }
-                catch (Exception) { }
+                catch (Exception ex) { stuck.Add(Weight.Name(r) + ": " + ex.Message); }   // still in the game, so the player has to know
             ReloadKeeping(null);
+            if (stuck.Count > 0) errorNote.Say("Couldn't switch off what was pulled for desyncs online", string.Join("\n", stuck));
             if (said.Count > 0) Dialog.Tell(this, said.Count == 1 ? "A mod is switched off for now" : "Some mods are switched off for now", string.Join("\n\n", said.Distinct()), true);
         }
 
