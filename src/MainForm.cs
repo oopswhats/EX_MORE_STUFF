@@ -318,8 +318,7 @@ namespace ExMoreStuff
             Load += async (s, e) => await Start();
             FormClosing += (s, e) =>
             {
-                if (!closingToUpdate && Pending() > 0 && MessageBox.Show(this, "You have changes that aren't applied yet. Close anyway?", Text,
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) e.Cancel = true;
+                if (!closingToUpdate && Pending() > 0 && !Dialog.Ask(this, "Close anyway?", "You have changes that aren't applied yet.", "Close", "Keep open")) e.Cancel = true;
             };
         }
 
@@ -388,7 +387,7 @@ namespace ExMoreStuff
             // half-written files a crash left (SafeFile: the real ones were never touched): cleared
             SafeFile.CleanUp(Game.PatchFolder(game));
             SafeFile.CleanUp(AppFolders.Root);
-            if (unfinished != null) MessageBox.Show(this, unfinished, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (unfinished != null) errorNote.Say("The last test didn't finish", unfinished);
             await AdoptPackages();
             await ForgetMissingPackages();
             Reload();   // what's installed, right away: the catalog's items join when it comes
@@ -420,7 +419,7 @@ namespace ExMoreStuff
                 try { await Task.Run(() => Installer.Remove(g, r.Item.Key)); said.Add(Weight.Name(r) + " is switched off for now: " + Catalog.PulledWhy(r.Item)); }
                 catch (Exception) { }
             ReloadKeeping(null);
-            if (said.Count > 0) MessageBox.Show(this, string.Join("\n\n", said.Distinct()), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (said.Count > 0) Dialog.Tell(this, said.Count == 1 ? "A mod is switched off for now" : "Some mods are switched off for now", string.Join("\n\n", said.Distinct()), true);
         }
 
         // The player's own costumes that came in before the costume check (user 2026-10-27: "check installed"): each one's
@@ -510,7 +509,7 @@ namespace ExMoreStuff
             if (!Game.IsGameFolder(game)) return;
             string g = game;
             try { await Task.Run(() => { Installer.AdoptPackages(g); Installer.MergeColorZips(g); }); }   // a pack's colors in one zip (0.92)
-            catch (Exception ex) { MessageBox.Show(this, "Some packages couldn't be put in " + AppFolders.Mods + ": " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("Some packages couldn't be put in " + AppFolders.Mods, ex.Message); }
         }
 
         // Refresh: the game folder and the Mods folder looked at again, as when the program starts (zips sorted into Mods\,
@@ -541,11 +540,12 @@ namespace ExMoreStuff
             bool one = gone.Count == 1;
             string names = string.Join("\n", gone.Take(10).Select(r => "    " + (r.Item.IsStage ? "" : Fighters.Name(r.Item.Fighter) + " ") + r.Item.TitleNamed(r.Shown ?? r.Item.Name))) +
                            (gone.Count > 10 ? "\n    and " + (gone.Count - 10) + " more" : "");
-            var answer = MessageBox.Show(this, (one ? "This package's zip is" : "These " + gone.Count + " packages' zips are") + " gone from your Mods folder:\n\n" + names +
-                    "\n\nDelete " + (one ? "it" : "them") + " from EX More Stuff too? " + (one ? "Its" : "Their") + " files come out of the game, as with the trash can on " + (one ? "its card" : "their cards") + "." +
-                    "\n\nNo: " + (one ? "it stays" : "they stay") + " in the game, and you won't be asked about " + (one ? "it" : "them") + " again.",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer == DialogResult.No)
+            bool delete = Dialog.Ask(this, "Delete " + (one ? "it" : "them") + " from EX More Stuff too?",
+                    (one ? "This package's zip is" : "These " + gone.Count + " packages' zips are") + " gone from your Mods folder:\n\n" + names +
+                    "\n\n" + (one ? "Its" : "Their") + " files come out of the game, as with the trash can on " + (one ? "its card" : "their cards") + "." +
+                    "\n\nKeep: " + (one ? "it stays" : "they stay") + " in the game, and you won't be asked about " + (one ? "it" : "them") + " again.",
+                    "Delete", "Keep", true);
+            if (!delete)
             {
                 Settings.KeptWithoutZip = kept.Concat(gone.Select(r => r.Item.Key)).Distinct().ToList();
                 return;
@@ -560,7 +560,7 @@ namespace ExMoreStuff
                     catch (Exception ex) { lock (problems) problems.Add(r.Item.TitleNamed(r.Shown ?? r.Item.Name) + ": " + ex.Message); }
             });
             if (problems.Count > 0)
-                MessageBox.Show(this, "Some couldn't be deleted:\n\n" + string.Join("\n", problems), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some couldn't be deleted", string.Join("\n", problems));
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -639,12 +639,12 @@ namespace ExMoreStuff
             if (updating) return;
             int pending = Pending();
             string exe = Application.ExecutablePath;
-            if (MessageBox.Show(this, "Update to EX More Stuff " + Catalog.ProgramVersion + "?\n\n" +
+            if (!Dialog.Ask(this, "Update to EX More Stuff " + Catalog.ProgramVersion + "?",
                     "EX More Stuff closes" + (locked ? " once what it's doing now is finished" : "") + ", its folder opens with EXMoreStuff.exe selected, " +
                     "and the new version starts downloading in your browser.\n\nOpen the zip and put its EXMoreStuff.exe in place of this one. " +
                     "Your mods, songs and settings stay as they are." +
                     (pending > 0 ? "\n\nYour " + pending + " change" + (pending > 1 ? "s" : "") + " waiting for Apply won't be applied." : ""),
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+                    "Update", "Not now")) return;
             updating = true;
             if (locked) SetStatus("Updating: EX More Stuff closes when what it's doing is finished...");
             var zipUp = Catalog.Reachable(Catalog.ProgramDownload);   // checked meanwhile
@@ -671,7 +671,7 @@ namespace ExMoreStuff
                         Reload();
                         return true;
                     }
-                    MessageBox.Show(this, "That folder has no SSFIV.exe. Choose the game's own folder.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Dialog.Tell(this, "That folder has no SSFIV.exe", "Choose the game's own folder.", true);
                 }
             }
             return Game.IsGameFolder(game);
@@ -834,8 +834,7 @@ namespace ExMoreStuff
             sources.AddRange(AllItems().Where(i => i.IsCostume && i.Fighter == fighter && IsInstalled(i.Key)).OrderBy(i => i.Slot).Select(i => CostumeSwaps.Key(fighter, i.Slot)));
             if (sources.Count == 0)
             {
-                MessageBox.Show(this, "Only a costume you installed can play as " + Fighters.Name(fighter) + "'s Original: install one of " + Fighters.Name(fighter) + "'s first.",
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                errorNote.Say("Only a costume you installed can play as " + Fighters.Name(fighter) + "'s Original", "Install one of " + Fighters.Name(fighter) + "'s first.");
                 return;
             }
             string folder = game, target = CostumeSwaps.Key(fighter, costume), name = CostumeLabel(fighter, costume);
@@ -858,12 +857,12 @@ namespace ExMoreStuff
         }
 
         // A custom stage or costume flagged for its size (Weight), picked to stand in for one of the game's: asked once
-        // more. Yes (the default) goes ahead; nothing is ever stopped by its size alone.
+        // more (the safe choice is not to); nothing is ever stopped by its size alone.
         bool StandInAnyway(Item item)
         {
             Installed record = item == null ? null : installed.FirstOrDefault(r => r.Item.Key == item.Key);
             string warning = record == null ? null : Weight.InGame(game, item, Weight.Name(record));
-            return warning == null || MessageBox.Show(this, warning + "\n\nPut it in anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            return warning == null || Dialog.Ask(this, "Put it in anyway?", warning, "Put it in");
         }
 
         // Renames of items that stay installed.
@@ -1614,11 +1613,11 @@ namespace ExMoreStuff
                     }
                 });
             }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(records.Select(r => r.Item.Key).ToArray());
             UpdateStatus(title + " is deleted");
-            if (notes.Count > 0) MessageBox.Show(this, string.Join("\n\n", notes.Distinct()), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (notes.Count > 0) Dialog.Tell(this, title + " is deleted", string.Join("\n\n", notes.Distinct()));
         }
 
         // An effects mod's card: on means it's its fighter's effects (the others go off); Apply puts it in
@@ -1664,7 +1663,7 @@ namespace ExMoreStuff
             string g = game;
             PageWorking(true);
             try { await Task.Run(() => Effects.Uninstall(g, effect.Id)); }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(null);
             UpdateStatus(effect.Name + " is deleted");
@@ -1729,7 +1728,7 @@ namespace ExMoreStuff
         async Task ListenTo(Item item, Installed record)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string name = Weight.Name(record), g = game, problem = null;
             Busy(true);
             SetStatus("Playing " + name + " in the game with its music for " + PerfTest.ListenSeconds + " seconds...");
@@ -1737,7 +1736,7 @@ namespace ExMoreStuff
             catch (Exception ex) { problem = ex.Message; }
             finally { Busy(false); }
             UpdateStatus();
-            if (problem != null) MessageBox.Show(this, "Listen to stage didn't finish: " + problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (problem != null) errorNote.Say("Listen to stage didn't finish", problem);
         }
 
         static string Wrapped(string text, int width)
@@ -1759,7 +1758,7 @@ namespace ExMoreStuff
         async Task Test(Item item, Installed record)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string name = Weight.Name(record), g = game, problem = null, didntLoad = null;
             bool flagged = Weight.Lockable(game, item);   // past the lower of its warning lines: failing locks it (user)
             PerfTest.Result result = null;
@@ -1783,17 +1782,18 @@ namespace ExMoreStuff
                 catch (Exception ex) { removing = ex.Message; }
                 string round = RoundMusicMod();   // its round music may have been the last
                 ReloadKeeping(item.Key);
-                MessageBox.Show(this, (result != null ? PerfTest.Describe(name, result) + "\n\n" : name + " didn't load in the game's test on this PC: " + didntLoad + ".\n\n") +
+                Dialog.Tell(this, name + (removing == null ? " is switched off on this PC" : " failed the test"),
+                                (result != null ? PerfTest.Describe(name, result) + "\n\n" : name + " didn't load in the game's test on this PC: " + didntLoad + ".\n\n") +
                                 (removing == null ? "It had a size warning, so it's switched off and can't be switched on on this PC: it could crash the game in a match. A new version of it can be tried again."
                                                   : "It had a size warning and failed, but it couldn't be taken out of the game: " + removing) +
-                                (round != null ? "\n\nNote: " + round + "." : ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                (round != null ? "\n\nNote: " + round + "." : ""), true);
                 return;
             }
             BuildStages();   // the marks' last test
             if (openFighter != null) ShowCostumes(openFighter);
-            if (didntLoad != null) MessageBox.Show(this, name + " didn't load in the game's test on this PC: " + didntLoad + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else if (problem != null) MessageBox.Show(this, "The test didn't finish: " + problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else MessageBox.Show(this, PerfTest.Describe(name, result), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (didntLoad != null) errorNote.Say(name + " didn't load in the game's test on this PC", didntLoad + ".");
+            else if (problem != null) errorNote.Say("The test didn't finish", problem);
+            else Dialog.Tell(this, name + " is tested", PerfTest.Describe(name, result));
         }
 
         // The PC check (user: "the first time the user loads anything or applies anything"): Hugo vs Poison on Blast
@@ -1805,9 +1805,9 @@ namespace ExMoreStuff
         {
             if (pcAsked || PerfTest.PcResult() != null || PerfTest.Blocked() != null) return;
             pcAsked = true;
-            if (MessageBox.Show(this, "First, a quick check of how this PC runs the game: Hugo vs Poison on Blast Furnace, the game's heaviest stage, in the game's own " +
+            if (!Dialog.Ask(this, "First, a quick check of how this PC runs the game", "Hugo vs Poison on Blast Furnace, the game's heaviest stage, in the game's own " +
                     "benchmark. The game opens for about 12 seconds and closes by itself, then EX More Stuff goes on.\n\nCustom stages you test are compared with it.",
-                    Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+                    "Check", "Not now")) return;
             string g = game, problem = null;
             Busy(true);
             try { await Task.Run(() => PerfTest.CheckPc(g, text => BeginInvoke((Action)(() => SetStatus(text))))); }
@@ -1816,7 +1816,7 @@ namespace ExMoreStuff
             BuildAdvanced();   // its line on where this PC stands, and the stages' warning line it set
             RemarkCards(null, EventArgs.Empty);
             if (problem != null)
-                MessageBox.Show(this, "The check didn't finish: " + problem + ". EX More Stuff goes on; it checks again next time.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("The check didn't finish", problem + ". EX More Stuff goes on; it checks again next time.");
         }
 
         static string PcText()
@@ -1871,7 +1871,7 @@ namespace ExMoreStuff
             finally { PageWorking(false); }
             ReloadKeeping(null);
             UpdateStatus(name + " is uninstalled");
-            if (notes.Count > 0) MessageBox.Show(this, string.Join("\n", notes), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (notes.Count > 0) Dialog.Tell(this, name, string.Join("\n", notes));
             return true;
         }
 
@@ -1889,22 +1889,21 @@ namespace ExMoreStuff
                 note = await Task.Run(() => PackagesPanel.PurgeForGood(g, record));
                 if (recycle) PackagesPanel.RecycleZip(record.Package);
             }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(item.Key);
             UpdateStatus(Describe(item) + " is deleted");
-            if (note != null) MessageBox.Show(this, note, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (note != null) Dialog.Tell(this, Describe(item) + " is deleted", note);
         }
 
         // A removed package of the player's off the list (its zip stays where it is).
         void ForgetItem(Item item)
         {
-            if (MessageBox.Show(this, "Take " + Describe(item) + " off the list? Its zip stays where it is; Add from file brings it back.", Text,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Take " + Describe(item) + " off the list?", "Its zip stays where it is; Add from file brings it back.", "Take it off")) return;
             try { Installer.Forget(game, item.Key); }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "It wasn't taken off: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("It wasn't taken off", ex.Message);
                 return;
             }
             removed = Installer.Removed(game);
@@ -2089,7 +2088,7 @@ namespace ExMoreStuff
         bool GameClosed()
         {
             if (!Game.IsRunning()) return true;
-            MessageBox.Show(this, "Street Fighter IV is running. Close the game, then try again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            errorNote.Say("Street Fighter IV is running", "Close the game, then try again.");
             return false;
         }
 
@@ -2107,7 +2106,7 @@ namespace ExMoreStuff
                 string warning = string.IsNullOrEmpty(off.Package) ? null : Weight.InZip(off.Package, item, Weight.Name(off));
                 if (warning == null) continue;
                 before.Add(item.Key);
-                if (MessageBox.Show(this, warning + "\n\nPut it in anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) continue;
+                if (Dialog.Ask(this, "Put it in anyway?", warning, "Put it in")) continue;
                 changes.Remove(item);
                 wanted.Remove(item.Key);
             }
@@ -2223,12 +2222,12 @@ namespace ExMoreStuff
             if (problems.Count > 0)
             {
                 BugReport.Noted("Some changes didn't go through: " + string.Join("; ", problems));
-                MessageBox.Show(this, "Some changes didn't go through:\n\n" + string.Join("\n", problems) + (noted != null ? "\n\n" + noted : ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some changes didn't go through", string.Join("\n", problems) + (noted != null ? "\n\n" + noted : ""));
             }
             else
             {
                 UpdateStatus("Done");
-                if (noted != null) MessageBox.Show(this, noted, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (noted != null) Dialog.Tell(this, "Your changes are in the game", noted);
             }
             await TestUntested();
         }
@@ -2252,9 +2251,9 @@ namespace ExMoreStuff
                 bool one = untested.Count == 1;
                 string which = one ? Weight.Name(untested[0]) + " has a size warning and hasn't been tested on this PC."
                                    : "These have a size warning and haven't been tested on this PC:\n    " + string.Join("\n    ", untested.Select(Weight.Name));
-                if (MessageBox.Show(this, which + "\n\nTest " + (one ? "it" : "them") + " now? The game opens for a few seconds" + (one ? "" : " each") + " and closes by itself. " +
+                if (!Dialog.Ask(this, "Test " + (one ? "it" : "them") + " now?", which + "\n\nThe game opens for a few seconds" + (one ? "" : " each") + " and closes by itself. " +
                         (one ? "If it doesn't load or doesn't keep full speed, it's" : "One that doesn't load or doesn't keep full speed is") + " switched off and can't be " +
-                        "switched on on this PC.\n\nNo: " + (one ? "it stays" : "they stay") + " in, untested.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        "switched on on this PC.\n\nNot now: " + (one ? "it stays" : "they stay") + " in, untested.", "Test", "Not now"))
                 {
                     foreach (Installed r in untested) testDeclined.Add(r.Item.Key);
                     return;
@@ -2350,16 +2349,16 @@ namespace ExMoreStuff
                     // Any slot or code: it only stops at files of that slot EX More Stuff didn't put there (InstallPackage).
                     string warning = Seats.Warning(item);   // the game's, taken on GameBanana, or not free: the player's call
                     if (warning != null && bulk != null) { notAdded.Add(file + ": " + warning); continue; }
-                    if (warning != null && MessageBox.Show(this, file + ": " + warning + ". Add it anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                    if (warning != null && !Dialog.Ask(this, "Add it anyway?", file + ": " + warning + ".", "Add it", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     // a new color of a custom costume shows once that costume is in the game
                     string costume = item.Fighter + "_" + item.Slot.ToString("D2");
                     if (item.IsColor && bulk == null && item.Slot >= Catalog.FirstCustomCostume && !File.Exists(Path.Combine(Game.FolderFor(game, item), costume + ".obj.emo")) &&
-                        MessageBox.Show(this, file + ": " + Fighters.Name(item.Fighter) + " " + item.Slot.ToString("D2") + " isn't in the game, so this color won't show until it is. Add it anyway?",
-                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                        !Dialog.Ask(this, "Add it anyway?", file + ": " + Fighters.Name(item.Fighter) + " " + item.Slot.ToString("D2") + " isn't in the game, so this color won't show until it is.",
+                            "Add it", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     Item there = items.FirstOrDefault(i => installed.Concat(removed).Any(r => r.Item.Key == i.Key));
                     if (there != null && bulk != null) { already.Add(file + "  (" + Describe(there) + ")"); continue; }
-                    if (there != null && MessageBox.Show(this, file + ": " + Describe(there) + (items.Count > 1 ? " and others in it are" : " is") + " already installed. Replace " +
-                            (items.Count > 1 ? "them" : "it") + " with this one?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                    if (there != null && !Dialog.Ask(this, "Replace " + (items.Count > 1 ? "them" : "it") + " with this one?",
+                            file + ": " + Describe(there) + (items.Count > 1 ? " and others in it are" : " is") + " already installed.", "Replace", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     // a copy in Mods\, so the player's file may move; one picked from inside Mods\ is used as it is, and stays theirs
                     string kept = AppFolders.KeepPackage(path, item);
                     bool theirs = string.Equals(Path.GetFullPath(kept), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
@@ -2410,7 +2409,7 @@ namespace ExMoreStuff
                                 (round != null ? "\n\nNote: " + round + "." : "") +
                                 (notes.Count > 0 ? "\n\nNote: " + string.Join("\n\n", notes) : "");
                 if (notAdded.Count > 0) BugReport.Noted("Add Mod From File, not added: " + string.Join("; ", notAdded));
-                MessageBox.Show(this, report, Text, MessageBoxButtons.OK, notAdded.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, added.Count == 0 ? "Nothing added" : added.Count + (added.Count == 1 ? " file" : " files") + " added", report, notAdded.Count > 0);
             }
             if (added.Count > 0) UpdateStatus(added.Count == 1 && lastDone != null ? lastDone : "Added " + added.Count);
         }
@@ -2459,9 +2458,8 @@ namespace ExMoreStuff
             ShowTab(createTab);
             advancedPage.AutoScrollPosition = Point.Empty;
             if (notDocked.Count > 0 || docked.Any(d => d.Contains(" are now ") || d.Contains("fixed: ") || d.Contains("couldn't be fixed")))   // a color pack renumbered (RenumberColors), a costume fixed: said
-                MessageBox.Show(this, (docked.Count > 0 ? "Docked (" + docked.Count + "):\n    " + string.Join("\n    ", docked) : "Nothing docked.") +
-                                (notDocked.Count > 0 ? "\n\nNot docked (" + notDocked.Count + "):\n    " + string.Join("\n    ", notDocked) : ""), Text, MessageBoxButtons.OK,
-                                notDocked.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, notDocked.Count > 0 ? "Not all docked" : "Docked", (docked.Count > 0 ? "Docked (" + docked.Count + "):\n    " + string.Join("\n    ", docked) : "Nothing docked.") +
+                                (notDocked.Count > 0 ? "\n\nNot docked (" + notDocked.Count + "):\n    " + string.Join("\n    ", notDocked) : ""), notDocked.Count > 0);
             if (docked.Count > 0) UpdateStatus("Docked " + docked.Count + " for edits");
         }
 
@@ -2492,7 +2490,7 @@ namespace ExMoreStuff
             Func<string, bool> setPicture = shot =>
             {
                 try { PerfTest.UseAsStagePicture(file.Package, item, shot); }
-                catch (Exception ex) { MessageBox.Show(this, "The stage picture wasn't set: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+                catch (Exception ex) { ErrorNote.Show(Form.ActiveForm ?? (Control)row, "The stage picture wasn't set", ex.Message); return false; }
                 byte[] bytes = Installer.PackagePicture(file.Package, item);
                 if (bytes != null) { row.Picture = Pictures.Read(bytes); row.Invalidate(); }
                 UpdateStatus(row.Title + ": stage picture set");
@@ -2583,7 +2581,7 @@ namespace ExMoreStuff
         async Task PreviewStage(Installed file, DockedRow row)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string g = game, problem = null;
             row.Preview.Enabled = false;
             UpdateStatus("The game opens, pans across the stage and closes by itself...");
@@ -2596,7 +2594,7 @@ namespace ExMoreStuff
             {
                 UpdateStatus("The preview didn't finish: " + problem);
                 BugReport.Noted("Stage preview: " + problem);
-                MessageBox.Show(this, "The preview didn't finish: " + problem + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("The preview didn't finish", problem + ".");
             }
             else UpdateStatus("Preview done: " + row.Title);
         }
@@ -2693,16 +2691,15 @@ namespace ExMoreStuff
             int lowest = Catalog.FirstColor(colors[0].Item.Slot);
             if (start < lowest || last + shift > Catalog.LastColor)
             {
-                MessageBox.Show(this, "Can't change it: its colors would go past " + lowest + "-" + Catalog.LastColor + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Can't change it", "Its colors would go past " + lowest + "-" + Catalog.LastColor + ".");
                 return;
             }
             string to = "colors " + start + "-" + (last + shift);
-            if (MessageBox.Show(this, "Move " + row.Title + " to " + to + "?\n\nIts zip is rewritten with the new numbers (" + Path.GetFileName(colors[0].Package) + ").",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Move " + row.Title + " to " + to + "?", "Its zip is rewritten with the new numbers (" + Path.GetFileName(colors[0].Package) + ").", "Move")) return;
             // moving up: the highest first, down: the lowest first, so each lands on a number that's free by then
             var order = shift > 0 ? colors.AsEnumerable().Reverse().ToList() : colors;
             try { await Task.Run(() => { foreach (Installed f in order) CodeChange.MoveDocked(f, null, f.Item.Color + shift); }); }
-            catch (Exception ex) { MessageBox.Show(this, "It didn't all move: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It didn't all move", ex.Message); }
             BuildAdvanced();
             UpdateStatus(row.Title + " is now " + to);
         }
@@ -2712,16 +2709,16 @@ namespace ExMoreStuff
             Item item = file.Item;
             string code = row.Code.Text.Trim().ToUpperInvariant();
             int slot = 0;
-            if (!item.IsStage && !int.TryParse(code, out slot)) { MessageBox.Show(this, item.IsColor ? "A color is a number." : "A costume slot is a number.", Text); return; }
+            if (!item.IsStage && !int.TryParse(code, out slot)) { errorNote.Say(item.IsColor ? "A color is a number" : "A costume slot is a number"); return; }
             string problem = CodeChange.DockedProblem(file, code, slot);
-            if (problem != null) { MessageBox.Show(this, "Can't change it: " + problem + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (problem != null) { errorNote.Say("Can't change it", problem + "."); return; }
             string to = item.IsStage ? code : item.IsColor ? "color " + slot : "slot " + slot;
             // the game's, taken on GameBanana, or not free: a warning, the player's call
             string warning = Seats.Warning(new Item { Id = item.Id, Type = item.Type, Fighter = item.Fighter, Slot = item.IsStage ? 0 : slot, Code = item.IsStage ? code : "" });
-            if (MessageBox.Show(this, (warning != null ? warning + ". Use it anyway?\n\n" : "") + "Move " + row.Title + " to " + to + "?\n\nIts zip is rewritten with the new " +
-                    (item.IsStage ? "code" : item.IsColor ? "number" : "slot") + " (" + Path.GetFileName(file.Package) + ").", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Move " + row.Title + " to " + to + "?", (warning != null ? warning + ". Use it anyway?\n\n" : "") + "Its zip is rewritten with the new " +
+                    (item.IsStage ? "code" : item.IsColor ? "number" : "slot") + " (" + Path.GetFileName(file.Package) + ").", "Move")) return;
             try { await Task.Run(() => CodeChange.MoveDocked(file, code, slot)); }
-            catch (Exception ex) { MessageBox.Show(this, "It didn't move: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            catch (Exception ex) { errorNote.Say("It didn't move", ex.Message); return; }
             BuildAdvanced();
             UpdateStatus(row.Title + " is now " + to);
         }
@@ -2743,8 +2740,7 @@ namespace ExMoreStuff
                           (installed.Count > 0 && replaced.Count > 0 ? " and put back " : replaced.Count > 0 ? "Put back " : "") +
                           (replaced.Count > 0 ? "the " + replaced.Count + " game stage" + (replaced.Count > 1 ? "s" : "") + " it replaced" : "");
             if (swapped.Count > 0) what += (what.Length > 0 ? " and put back " : "Put back ") + "the " + swapped.Count + " game costume" + (swapped.Count > 1 ? "s" : "") + " it replaced";
-            if (MessageBox.Show(this, what + "? Their files leave the game, but they stay listed, so you can switch them back on. The game's own files are not touched.",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, what + "?", "Their files leave the game, but they stay listed, so you can switch them back on. The game's own files are not touched.", "Switch off")) return;
             SaveEverything();   // what was on, for Restore previous
             var problems = new List<string>();
             foreach (Installed record in installed.ToList())
@@ -2776,7 +2772,7 @@ namespace ExMoreStuff
             if (round != null) problems.Add(round);
             Reload();
             if (problems.Count > 0)
-                MessageBox.Show(this, "Some couldn't be switched off:\n\n" + string.Join("\n", problems), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some couldn't be switched off", string.Join("\n", problems));
         }
 
         // Restore previous (user 2026-10-16: "we need the inverse of that button ... restore previous"): what Disable

@@ -2090,7 +2090,7 @@ namespace ExMoreStuff
             close.Location = new Point(Width - close.Width - Inset, (Height - close.Height) / 2);
         }
 
-        public void Say(string title, string text)
+        public void Say(string title, string text = null)
         {
             Text = title;
             var lines = (text ?? "").Split('\n');
