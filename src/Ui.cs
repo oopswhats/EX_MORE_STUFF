@@ -2083,6 +2083,7 @@ namespace ExMoreStuff
         // as tall as its text at the width it's given
         void Fit()
         {
+            if (Parent != null) Width = Parent.ClientSize.Width;   // before it's laid out: the width it gets docked
             if (Width <= 0) return;
             int tall = TextRenderer.MeasureText(Text, Theme.Bold(10f), new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height +
                        (line.Length == 0 ? 0 : TextRenderer.MeasureText(line, Font, new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height + 4);
@@ -2096,8 +2097,8 @@ namespace ExMoreStuff
             var lines = (text ?? "").Split('\n');
             line = lines.Length <= MaxLines ? text ?? "" : string.Join("\n", lines.Take(MaxLines)) + "\nand " + (lines.Length - MaxLines) + " more";
             AccessibleName = title + ". " + line;
-            Visible = true;
             Fit();
+            Visible = true;
             Invalidate();
             AccessibilityNotifyClients(AccessibleEvents.SystemAlert, -1);
         }
@@ -2111,7 +2112,14 @@ namespace ExMoreStuff
             else Dialog.Tell(near, title, text, true);
         }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Fit(); }
+        // a new window width: its new height docked once the window's layout is done
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            int was = Height;
+            Fit();
+            if (Height != was && Parent != null && IsHandleCreated) BeginInvoke((Action)Parent.PerformLayout);
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -2344,7 +2352,7 @@ namespace ExMoreStuff
             get
             {
                 CreateParams p = base.CreateParams;
-                p.ExStyle |= 0x80 | 0x08000000;   // WS_EX_TOOLWINDOW (not in Alt+Tab), WS_EX_NOACTIVATE
+                p.ExStyle |= 0x80 | 0x08000000 | 0x20;   // WS_EX_TOOLWINDOW (not in Alt+Tab), WS_EX_NOACTIVATE, WS_EX_TRANSPARENT (clicks go through to the buttons under it)
                 return p;
             }
         }

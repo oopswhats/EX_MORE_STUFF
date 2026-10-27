@@ -65,7 +65,7 @@ namespace ExMoreStuff
             // the focus ring around the focused choice (FlatButton draws none of its own)
             row.Paint += (s, e) =>
             {
-                Control focused = buttons.FirstOrDefault(b => b.Focused);
+                Control focused = buttons.FirstOrDefault(b => b == ActiveControl);
                 if (focused == null) return;
                 Rectangle r = focused.Bounds;
                 r.Inflate(3, 3);
@@ -77,7 +77,7 @@ namespace ExMoreStuff
             if (about != null) layout.Controls.Add(about);
             layout.Controls.Add(row);
             Controls.Add(layout);
-            Shown += (s, e) => buttons[0].Focus();
+            ActiveControl = buttons[0];
         }
 
         void Pick(int index) { picked = index; DialogResult = DialogResult.OK; }
@@ -86,16 +86,16 @@ namespace ExMoreStuff
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keys)
         {
-            int focused = Array.FindIndex(buttons, b => b.Focused);
+            int focused = Array.IndexOf(buttons, ActiveControl);
             switch (keys)
             {
                 case Keys.Escape: Pick(0); return true;
                 case Keys.Enter:
                 case Keys.Space: Pick(Math.Max(0, focused)); return true;
                 case Keys.Left:
-                case Keys.Up: buttons[Math.Max(0, focused - 1)].Focus(); return true;
+                case Keys.Up: ActiveControl = buttons[Math.Max(0, focused - 1)]; return true;
                 case Keys.Right:
-                case Keys.Down: buttons[Math.Min(buttons.Length - 1, focused + 1)].Focus(); return true;
+                case Keys.Down: ActiveControl = buttons[Math.Min(buttons.Length - 1, focused + 1)]; return true;
             }
             return base.ProcessCmdKey(ref msg, keys);
         }
