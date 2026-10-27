@@ -974,9 +974,8 @@ namespace ExMoreStuff
             if (Game.IsRunning()) { Say("Close the game first, then put the song in", true); return; }
             if (MusicBank.GameFile(game, target.TemplateFile) == null) { Say("The game has no music to build " + target.Name + " on", true); return; }
             string owner = MusicBank.PackageOwning(game, target);
-            if (owner != null && MessageBox.Show(FindForm(), target.File + " is the music of " + owner + ", from its package.\n\nPut this song in anyway? " +
-                    "If the stage is updated, switched off or deleted, this song comes off again (it stays in your songs folder).",
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (owner != null && !Dialog.Ask(this, "Put this song in anyway?", target.File + " is the music of " + owner + ", from its package.\n\n" +
+                    "If the stage is updated, switched off or deleted, this song comes off again (it stays in your songs folder).", "Put it in")) return;
             player.Stop();
             var pcm = Preview(false);
             int ls = wave.LoopStart, le = wave.LoopEnd, layerIndex = Layer, ultra = ultraMode.Selected, low = lowMode.Selected;

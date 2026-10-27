@@ -274,8 +274,8 @@ namespace ExMoreStuff
             if (DockedZip(record) == null && Game.IsRunning()) { Say("Can't make them now: close the game first", true); return; }
             string name = Weight.Name(record), g = game, problem = null;
             string which = colors.Count == PerfTest.ColorCount ? "each color" : colors.Count == 1 ? "color " + colors[0] : "colors " + string.Join(", ", colors);
-            if (MessageBox.Show(FindForm(), "EX More Stuff draws " + name + " standing in " + which + ", a second or two each. " + (colors.Count == 1 ? "It goes" : "They go") + " into its package for rollback games' character select.", "EX More Stuff",   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
-                    MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+            if (!Dialog.Ask(this, "Make the pictures?", "EX More Stuff draws " + name + " standing in " + which + ", a second or two each. " + (colors.Count == 1 ? "It goes" : "They go") + " into its package for rollback games' character select.",   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
+                    "Make them")) return;
             bool gimmicks = Gimmicks(record);
             SortedDictionary<int, Bitmap> made = null;
             bool stopped = false;
@@ -337,8 +337,8 @@ namespace ExMoreStuff
             if (picked.Any(p => DockedZip(p) == null) && Game.IsRunning()) { Say("Can't make them now: close the game first", true); return; }
             string name = PackName(packs[0]), g = game, problem = null;
             string which = picked.Count == 1 ? "color " + picked[0].Item.Color : "colors " + string.Join(", ", picked.Select(p => p.Item.Color));
-            if (MessageBox.Show(FindForm(), "EX More Stuff draws " + Fighters.Name(packs[0].Item.Fighter) + " standing in " + which + ", a second or two each. " + (picked.Count == 1 ? "It goes into the color's package and shows" : "They go into each color's package and show") + " on the Costumes page.", "EX More Stuff",
-                    MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+            if (!Dialog.Ask(this, "Make the pictures?", "EX More Stuff draws " + Fighters.Name(packs[0].Item.Fighter) + " standing in " + which + ", a second or two each. " + (picked.Count == 1 ? "It goes into the color's package and shows" : "They go into each color's package and show") + " on the Costumes page.",
+                    "Make them")) return;
             SortedDictionary<int, Bitmap> made = null;
             bool stopped = false;
             SetWorking(true);
@@ -416,9 +416,8 @@ namespace ExMoreStuff
             bool inGame = DockedZip(record) == null;
             if (inGame && Game.IsRunning()) { Say("Can't change it now: close the game first", true); return; }
             string name = Weight.Name(record), g = game, problem = null;
-            if (MessageBox.Show(FindForm(), "Make color " + color + " of " + name + " a debug color? One of EX More Stuff's patterns takes the place of its textures, in its package" +
-                    (inGame ? " and in the game" : "") + ". Its own color " + color + " can only come back by installing the mod again.", "EX More Stuff",
-                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (!Dialog.Ask(this, "Make color " + color + " of " + name + " a debug color?", "One of EX More Stuff's patterns takes the place of its textures, in its package" +
+                    (inGame ? " and in the game" : "") + ". Its own color " + color + " can only come back by installing the mod again.", "Make it", "Cancel", true)) return;
             SetWorking(true);
             try
             {

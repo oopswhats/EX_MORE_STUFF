@@ -278,10 +278,9 @@ namespace ExMoreStuff
             var notes = Weight.New(g, before);   // size warnings for what came in: they inform, nothing was stopped
             string noted = notes.Count > 0 ? "\n\nNote: " + string.Join("\n\n", notes) : "";
             if (problems.Count > 0)
-                MessageBox.Show(FindForm(), (done.Count > 0 ? done.Count + " imported.\n\n" : "") + "Some couldn't be imported:\n\n" + string.Join("\n", problems) + noted,
-                    "EX More Stuff", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ErrorNote.Show(this, "Some couldn't be imported", string.Join("\n", problems) + noted);
             else if (notes.Count > 0)
-                MessageBox.Show(FindForm(), done.Count + " imported." + noted, "EX More Stuff", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Dialog.Tell(this, done.Count + " imported", noted.TrimStart('\n'));
             Say(done.Count + " imported" + (keep ? ", showing where they were" : "") + (problems.Count > 0 ? "; " + problems.Count + " couldn't be" : ""), problems.Count > 0);
         }
 
@@ -289,8 +288,7 @@ namespace ExMoreStuff
         async Task PutBack(Installed record, string name)
         {
             if (Game.IsRunning()) { Say("Close the game first", true); return; }
-            if (MessageBox.Show(FindForm(), "Put back " + name + "? Its package is deleted from EX More Stuff, and its original files go back into the game folder where they were.",
-                                "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!Dialog.Ask(this, "Put back " + name + "?", "Its package is deleted from EX More Stuff, and its original files go back into the game folder where they were.", "Put back")) return;
             string g = game, note = null;
             bool done = false;
             Busy(true);

@@ -285,8 +285,7 @@ namespace ExMoreStuff
 
         void Uninstall(MusicLibrary.Owner song)
         {
-            if (MessageBox.Show(FindForm(), "Uninstall " + song.Name + "? Its files go to the Recycle Bin. A stage or fighter playing it now keeps it until you pick another song.",
-                                "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!Dialog.Ask(this, "Uninstall " + song.Name + "?", "Its files go to the Recycle Bin. A stage or fighter playing it now keeps it until you pick another song.", "Uninstall", "Keep it", true)) return;
             try { MusicLibrary.Uninstall(song); Say(song.Name + " is uninstalled"); }
             catch (Exception ex) { Say(song.Name + " wasn't uninstalled: " + ex.Message, true); }
             int scrolled = -list.AutoScrollPosition.Y;

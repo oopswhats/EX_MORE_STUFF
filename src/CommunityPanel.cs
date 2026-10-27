@@ -1029,8 +1029,7 @@ namespace ExMoreStuff
             if (target == null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there: there's no free seat to move yours to; uninstall one of yours to make room", true); return false; }
             string problem = CodeChange.Problem(game, other, code, slot);
             if (problem != null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there; it can't move: " + problem, true); return false; }
-            if (MessageBox.Show(FindForm(), seat + " is where " + mod.Name + " goes for everyone. Your " + yours + " is there now.\n\nMove yours to " + target + " and install?",
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+            if (!Dialog.Ask(this, "Move yours to " + target + " and install?", seat + " is where " + mod.Name + " goes for everyone. Your " + yours + " is there now.", "Move and install", "Keep mine"))
             {
                 Say(mod.Name + " wasn't installed: your " + yours + " stays in " + seat);
                 return false;

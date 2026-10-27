@@ -346,9 +346,8 @@ namespace ExMoreStuff
             if (problem != null) { Say("Can't change it: " + problem, true); return; }
             int shift = start - records[0].Item.Color, last = records[records.Count - 1].Item.Color;
             string from = "colors " + records[0].Item.Color + "-" + last, to = "colors " + start + "-" + (last + shift);
-            if (MessageBox.Show(FindForm(), "Move " + row.Title + " from " + from + " to " + to + "?\n\nIts zip is rewritten with the new numbers (" + Path.GetFileName(records[0].Package) + ")" +
-                    (Installer.Load(game).Any(r => records.Any(x => x.Item.Key == r.Item.Key)) ? ", and they're put in the game again under them." : "."),
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Move " + row.Title + " from " + from + " to " + to + "?", "Its zip is rewritten with the new numbers (" + Path.GetFileName(records[0].Package) + ")" +
+                    (Installer.Load(game).Any(r => records.Any(x => x.Item.Key == r.Item.Key)) ? ", and they're put in the game again under them." : "."), "Move")) return;
             Busy(true);
             Say("Moving " + row.Title + " to " + to + "...");
             string g = game, note = null;
@@ -431,10 +430,9 @@ namespace ExMoreStuff
             // the game's, taken on GameBanana, or not free: a warning, the player's call
             string warning = Seats.Warning(new Item { Id = item.Id, Type = item.Type, Fighter = item.Fighter, Slot = item.IsStage ? 0 : slot, Code = item.IsStage ? code : "" });
             string notFree = warning != null ? warning + ". Use it anyway?\n\n" : "";
-            if (MessageBox.Show(FindForm(), notFree + "Move " + row.Title + " from " + from + " to " + to + "?\n\nIts zip is rewritten with the new " +
+            if (!Dialog.Ask(this, "Move " + row.Title + " from " + from + " to " + to + "?", notFree + "Its zip is rewritten with the new " +
                     (item.IsStage ? "code" : item.IsColor ? "number" : "slot") + " (" + Path.GetFileName(record.Package) + ")" +
-                    (Installer.Load(game).Any(r => r.Item.Key == item.Key) ? ", and it's put in the game again under it." : "."),
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+                    (Installer.Load(game).Any(r => r.Item.Key == item.Key) ? ", and it's put in the game again under it." : "."), "Move")) return;
             Busy(true);
             Say("Moving " + row.Title + " to " + to + "...");
             string g = game, note = null;
