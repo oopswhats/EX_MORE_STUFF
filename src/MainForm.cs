@@ -1279,6 +1279,18 @@ namespace ExMoreStuff
                 Margin = new Padding(6),
             };
             creation.Click += (s, e) => { openTool = "creation"; creationPage.SetGame(game); ShowTab(createTab); };
+            // the Character Studio (StudioForm): a game costume copied into a slot of the player's own and changed part by part
+            var studio = new ToolCard
+            {
+                Symbol = "✦", Title = "Character Studio",
+                Detail = "Start from a costume of the game, change each part's colors, glow or hide it, and keep it safe online.",
+                Margin = new Padding(6),
+            };
+            studio.Click += (s, e) =>
+            {
+                if (!Game.IsGameFolder(game)) return;
+                using (var form = new StudioForm(game)) { form.ShowDialog(this); if (form.PutIn) Reload(); }
+            };
             var guide = new ToolCard
             {
                 Symbol = "↑", Title = "Uploading Guide",
@@ -1311,12 +1323,12 @@ namespace ExMoreStuff
             costumeLine.MakeFixed();
             stageLine.AlignWith(costumeLine);
             // the tool cards two to a row, each half the page (user: "a lot of empty space on the right")
-            foreach (ToolCard card in new[] { fromFile, oldMods, codes, space, codesFree, creation, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
+            foreach (ToolCard card in new[] { fromFile, oldMods, codes, space, codesFree, creation, studio, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
             // Create: the maker tools (the song editor is Music's now: its title row's Song editor)
             var page = new List<Control> { new PageTitle("Create", width) };
             ((PageTitle)page[0]).Says.Text = "for making and sharing your own costumes and stages";
             page.AddRange(docked);
-            page.AddRange(new Control[] { fromFile, codes, codesFree, creation, guide });
+            page.AddRange(new Control[] { studio, fromFile, codes, codesFree, creation, guide });
             Fill(advancedPage, page);
             // Settings: the game, your mods (disk space, mods put in by hand), the performance warnings, About
             gameCard.Width = width - 16;
