@@ -94,6 +94,7 @@ namespace ExMoreStuff
         readonly Label pendingTitle = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(10.5f) };
         readonly Label pendingWhat = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), AutoEllipsis = true };
         readonly ProgressLine progress = new ProgressLine();
+        readonly ErrorNote errorNote = new ErrorNote { Dock = DockStyle.Bottom };   // what didn't work, over the changes-waiting bar
         readonly ToolTip tips = new ToolTip();
         readonly FlatButton apply = new FlatButton("Put in the game", true) { Enabled = false };
         // the costumes the check switched off and locked (InstallCheck; user 2026-10-27: "add a warning button at the bottom to
@@ -293,6 +294,7 @@ namespace ExMoreStuff
 
             content.Controls.AddRange(new Control[] { rosterPage, costumePage, stagesPage, musicTabPage, communityPage, advancedPage, musicView, packagesView, storageView, freeCodesView, oldModsView, creationView, guideView, aboutPage });
             Controls.Add(content);
+            Controls.Add(errorNote);
             Controls.Add(pendingBar);
             Controls.Add(header);
             // The window opens already drawn: invisible until its first paint is done (the first is slow: GDI+ starting,
@@ -703,6 +705,7 @@ namespace ExMoreStuff
 
         void ShowTab(TabButton tab)
         {
+            errorNote.Visible = false;   // it was about the page left
             costumesTab.Selected = tab == costumesTab;
             stagesTab.Selected = tab == stagesTab;
             musicTab.Selected = tab == musicTab;

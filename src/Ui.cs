@@ -2060,6 +2060,76 @@ namespace ExMoreStuff
         }
     }
 
+    // Something didn't work (redesign: the States board's error, inline where it happened): a reddish box at the bottom of the
+    // page with a "!", what failed and why, and ✕ to put it away. MainForm has one; Show finds it from any control on the page.
+    class ErrorNote : Clear
+    {
+        const int MaxLines = 8;
+        string line = "";
+        readonly FlatButton close = new FlatButton("✕") { AccessibleName = "Dismiss", Anchor = AnchorStyles.Top | AnchorStyles.Right };
+
+        public ErrorNote()
+        {
+            Visible = false;
+            AccessibleRole = AccessibleRole.Alert;
+            Font = Theme.Font(9.5f);
+            close.Click += (s, e) => Visible = false;
+            Controls.Add(close);
+        }
+
+        int Inset { get { return Font.Height; } }
+        Rectangle Words { get { return new Rectangle(Inset * 3, Inset * 3 / 4, Width - Inset * 4 - close.Width, Height); } }
+
+        // as tall as its text at the width it's given
+        void Fit()
+        {
+            if (Width <= 0) return;
+            int tall = TextRenderer.MeasureText(Text, Theme.Bold(10f), new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height +
+                       (line.Length == 0 ? 0 : TextRenderer.MeasureText(line, Font, new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height + 4);
+            Height = Math.Max(close.Height, tall) + Inset * 3 / 2 + Inset / 2;
+            close.Location = new Point(Width - close.Width - Inset, (Height - close.Height) / 2);
+        }
+
+        public void Say(string title, string text)
+        {
+            Text = title;
+            var lines = (text ?? "").Split('\n');
+            line = lines.Length <= MaxLines ? text ?? "" : string.Join("\n", lines.Take(MaxLines)) + "\nand " + (lines.Length - MaxLines) + " more";
+            AccessibleName = title + ". " + line;
+            Visible = true;
+            Fit();
+            Invalidate();
+            AccessibilityNotifyClients(AccessibleEvents.SystemAlert, -1);
+        }
+
+        /// <summary>Shows `title` and `text` in the error note of the window `near` is in, or in a dialog where it has none.</summary>
+        public static void Show(Control near, string title, string text = null)
+        {
+            Form form = near.FindForm();
+            ErrorNote note = form == null ? null : form.Controls.OfType<ErrorNote>().FirstOrDefault();
+            if (note != null) note.Say(title, text);
+            else Dialog.Tell(near, title, text, true);
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Fit(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Smooth(e.Graphics);
+            int m = Inset / 2;
+            using (var path = Theme.Rounded(new RectangleF(m, m / 2, Width - 2 * m - 1, Height - m - 1), 10))
+            {
+                using (var fill = new SolidBrush(Color.FromArgb(255, 37, 25, 24))) e.Graphics.FillPath(fill, path);
+                using (var pen = new Pen(Color.FromArgb(115, Theme.Warning))) e.Graphics.DrawPath(pen, path);
+            }
+            Rectangle words = Words;
+            Theme.Draw(e.Graphics, "!", Theme.Bold(11f), Theme.Warning, new Rectangle(m + Inset / 2, words.Y, Inset * 2, Inset + 4), TextFormatFlags.HorizontalCenter);
+            int titleHeight = TextRenderer.MeasureText(Text, Theme.Bold(10f), new Size(words.Width, 0), TextFormatFlags.WordBreak).Height;
+            Theme.Draw(e.Graphics, Text, Theme.Bold(10f), Theme.Text, new Rectangle(words.X, words.Y, words.Width, titleHeight), TextFormatFlags.WordBreak);
+            Theme.Draw(e.Graphics, line, Font, Color.FromArgb(201, 206, 216), new Rectangle(words.X, words.Y + titleHeight + 4, words.Width, Height - words.Y - titleHeight), TextFormatFlags.WordBreak);
+        }
+    }
+
     // A section on a solid card (redesign: Settings' sections): its title at the top left, the controls placed in it below.
     class Section : Clear
     {
@@ -2230,13 +2300,15 @@ namespace ExMoreStuff
         }
     }
 
-    // A short message in the middle of the window that fades in, stays a moment and fades away by itself ("Songs saved
-    // to disk"). Its own little window over the main one, so it can fade; it never takes the focus.
+    // A short done message (redesign: the States board's toast) at the bottom right of the window that fades in, stays 6 s
+    // (longer while the mouse is on it) and fades away by itself ("Songs saved to disk"). Its own little window over the main
+    // one, so it can fade; it never takes the focus.
     class Toast : Form
     {
         readonly Timer timer = new Timer { Interval = 15 };
         int ticks;
-        const int FadeIn = 8, Stay = 100, FadeOut = 20;   // in ticks of 15 ms: about 1.5 s shown
+        int stay;   // in ticks of 15 ms
+        const int FadeIn = 8, FadeOut = 20;
 
         readonly string mark;
         readonly float corner;
@@ -2251,15 +2323,17 @@ namespace ExMoreStuff
             Text = text;
             mark = small ? "" : "✓  ";
             corner = small ? 7 : 10;
+            stay = small ? 100 : 400;
             Size textSize = TextRenderer.MeasureText(mark + text, Font);
             Size = small ? new Size(textSize.Width + 26, textSize.Height + 12) : new Size(textSize.Width + 72, textSize.Height + 30);
             using (var path = Theme.Rounded(new RectangleF(0, 0, Width, Height), corner)) Region = new Region(path);
             Opacity = 0;
             timer.Tick += (s, e) =>
             {
-                ticks++;
-                Opacity = ticks < FadeIn ? ticks / (double)FadeIn : ticks < FadeIn + Stay ? 1 : Math.Max(0, 1 - (ticks - FadeIn - Stay) / (double)FadeOut);
-                if (ticks >= FadeIn + Stay + FadeOut) { timer.Stop(); Close(); }
+                if (ticks < FadeIn || stay == 0) ticks++;
+                else if (!Bounds.Contains(Cursor.Position)) stay--;   // held while the mouse is on it
+                Opacity = ticks <= FadeIn ? ticks / (double)FadeIn : Math.Max(0, 1 - (ticks - FadeIn) / (double)FadeOut);
+                if (ticks >= FadeIn + FadeOut) { timer.Stop(); Close(); }
             };
         }
 
@@ -2275,13 +2349,15 @@ namespace ExMoreStuff
             }
         }
 
-        /// <summary>Shows `text` in the middle of the window `over` is in.</summary>
+        /// <summary>Shows `text` at the bottom right of the window `over` is in.</summary>
         public static void Show(Control over, string text)
         {
             Form owner = over.FindForm();
             if (owner == null || !owner.Visible) return;
             var toast = new Toast(text);
-            toast.Location = new Point(owner.Left + (owner.Width - toast.Width) / 2, owner.Top + (owner.Height - toast.Height) / 2);
+            Rectangle inside = owner.RectangleToScreen(owner.ClientRectangle);
+            int gap = toast.Font.Height;
+            toast.Location = new Point(inside.Right - toast.Width - gap, inside.Bottom - toast.Height - gap);
             toast.FormClosed += (s, e) => toast.Dispose();
             toast.Show(owner);
             toast.timer.Start();
