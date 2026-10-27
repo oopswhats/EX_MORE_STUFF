@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace ExMoreStuff
+{
+    // The View window's Parts tab: the Character Studio's editor (Studio; mockup StudioEdit). A part picked in the list or
+    // on the fighter is recolored (this color or all), hidden, or put back as the game's costume it was copied from has it.
+    partial class CostumeViewer
+    {
+        readonly FlatButton partsTab = new FlatButton("Parts");
+        readonly Panel partsPage = Page();
+        readonly ListBox partList = new ListBox { BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), IntegralHeight = false, Height = 160, AccessibleName = "Parts" };
+        readonly Label partTitle = new Label { AutoSize = true, ForeColor = Theme.Text, BackColor = Color.Transparent, Font = Theme.Bold(11f), Margin = new Padding(0, 8, 0, 2) };
+        readonly FlatButton oneColor = new FlatButton("This color") { AccessibleName = "Change this color only" }, allColors = new FlatButton("All colors") { AccessibleName = "Change all colors" };
+        readonly FlatButton partColor = new FlatButton("Turn it to a color...", true) { AccessibleName = "Turn the part to a color" };
+        readonly ValueSlider keep = new ValueSlider { Maximum = 100, Step = 5, Value = 80, Height = 28, AccessibleName = "Keep folds and shading" };
+        readonly Label keepText = Small("");
+        readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
+        List<string> partNames = new List<string>();
+        bool everyColor;
+        byte[] firstModel;   // the model as opened, for a part shown again when the game's costume isn't known
+
+        string Fighter { get { return stem.Substring(0, 3).ToUpperInvariant(); } }
+        string Part { get { return partList.SelectedIndex >= 0 && partList.SelectedIndex < partNames.Count ? partNames[partList.SelectedIndex] : null; } }
+        int Source { get { return Studio.Source(edit.Package); } }   // the game costume it was copied from, 0 unknown
+        IEnumerable<int> Scope { get { return everyColor ? Enumerable.Range(1, 10).Where(c => edit.Col(c) != null) : new[] { Own }; } }
+
+        /// <summary>Opens on the Parts tab (the Character Studio's editor).</summary>
+        public void StartOnParts() { ShowPage("parts"); }
+
+        void BuildParts()
+        {
+            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoScroll = true, BackColor = Color.Transparent, Padding = new Padding(Inset - 3, 0, Inset - 3, 0) };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            Action<Control, int> row = (c, span) =>
+            {
+                c.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+                table.Controls.Add(c);
+                table.SetColumnSpan(c, span);
+            };
+            Func<string, Label> heading = text => { var l = Small(text); l.AutoSize = true; l.Margin = new Padding(0, 10, 0, 2); return l; };
+            row(heading("Parts: pick one here or click it on the fighter"), 2);
+            row(partList, 2);
+            row(partTitle, 2);
+            row(heading("Color"), 2);
+            foreach (FlatButton b in new[] { oneColor, allColors, partColor, hidePart, putBack }) b.Height = 36;
+            row(oneColor, 1); row(allColors, 1);
+            row(partColor, 2);
+            row(heading("Keep folds and shading"), 1); keepText.TextAlign = ContentAlignment.TopRight; keepText.Margin = new Padding(0, 10, 0, 2); row(keepText, 1);
+            row(keep, 2);
+            row(heading("Shape"), 2);
+            row(hidePart, 1); row(putBack, 1);
+            var note = Small("Hiding only changes the look: hits still land where the fighter's body is, as on the Original.");
+            note.AutoSize = true; note.MaximumSize = new Size(Inner, 0);
+            row(note, 2);
+            partsPage.Controls.Add(table);
+
+            partList.SelectedIndexChanged += (s, e) => SyncPart();
+            oneColor.Click += (s, e) => { everyColor = false; SyncPart(); };
+            allColors.Click += (s, e) => { everyColor = true; SyncPart(); };
+            keep.ValueChanged += () => keepText.Text = keep.Value + "%";
+            keepText.Text = keep.Value + "%";
+            partColor.Click += (s, e) => TurnPart();
+            hidePart.Click += (s, e) => HidePart();
+            putBack.Click += (s, e) => PutPartBack();
+            tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
+            tips.SetToolTip(keep, "100%: every fold and shadow as it was. Lower: a flatter color");
+            tips.SetToolTip(putBack, "The part as the game's costume this was copied from has it: its colors, shown again");
+        }
+
+        // the parts list follows the model (a part hidden says so)
+        void ShowParts()
+        {
+            if (edit == null || costume == null) return;
+            byte[] emo = edit.Get(".obj.emo");
+            if (emo == null) return;
+            if (firstModel == null) firstModel = emo;
+            string kept = Part;
+            partNames = Studio.Parts(emo, Fighter);
+            partList.BeginUpdate();
+            partList.Items.Clear();
+            foreach (string p in partNames) partList.Items.Add(Pretty(p) + (Studio.IsHidden(emo, p) ? "   (hidden)" : ""));
+            partList.EndUpdate();
+            int at = kept != null ? partNames.FindIndex(p => string.Equals(p, kept, StringComparison.OrdinalIgnoreCase)) : -1;
+            partList.SelectedIndex = at >= 0 ? at : partNames.Count > 0 ? 0 : -1;
+            SyncPart();
+        }
+
+        static string Pretty(string material)
+        {
+            string s = material.Replace('_', ' ').Trim();
+            return s.Length == 0 ? material : char.ToUpperInvariant(s[0]) + s.Substring(1);
+        }
+
+        void SyncPart()
+        {
+            string part = Part;
+            bool on = part != null && Editable;
+            int source = edit != null ? Source : 0;
+            partTitle.Text = part == null ? "No part picked" : Pretty(part) + (source > 0 ? "   from " + CostumeGrid.CostumeName(source) : "");
+            oneColor.Text = "Color " + Own + " only";
+            oneColor.Primary = !everyColor; allColors.Primary = everyColor;
+            bool hidden = on && Studio.IsHidden(edit.Get(".obj.emo"), part);
+            hidePart.Text = hidden ? "Show it" : "Hide it";
+            hidePart.AccessibleName = (hidden ? "Show " : "Hide ") + (part ?? "the part");
+            putBack.Text = "Put it back";
+            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart }) c.Enabled = on;
+            putBack.Enabled = on && source > 0;
+            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor }) b.Invalidate();
+        }
+
+        // a click on the fighter: its part picked
+        void PickPart(string material)
+        {
+            int at = partNames.FindIndex(p => string.Equals(p, material, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) { info.ForeColor = Theme.Muted; info.Text = "That's " + material + ", not a part of this model"; return; }
+            partList.SelectedIndex = at;
+            info.ForeColor = Theme.Muted;
+            info.Text = "Part " + Pretty(material);
+        }
+
+        // The part turned to a color picked (Studio.Recolor): this color drawn as it's picked, the others (All colors) after.
+        void TurnPart()
+        {
+            string part = Part;
+            if (part == null || !Editable) return;
+            byte[] emo = edit.Get(".obj.emo");
+            string fighter = Fighter;
+            int own = Own;
+            var colors = Scope.ToList();
+            var before = colors.ToDictionary(c => c, c => edit.Col(c));
+            double k = keep.Value / 100.0;
+            Color asked = Color.Empty, drawing = Color.Empty;
+            Action preview = null;
+            preview = () =>
+            {
+                if (drawing != Color.Empty || asked == Color.Empty) return;
+                drawing = asked;
+                Color c = asked;
+                Task.Run(() => Studio.Recolor(before[own], emo, fighter, part, c, k)).ContinueWith(t => OnWindow(() =>
+                {
+                    drawing = Color.Empty;
+                    if (t.Exception == null) { edit.SetCol(own, t.Result); Changed(); }
+                    if (asked != c) preview();
+                }));
+            };
+            bool picked;
+            using (var picker = new ColorPicker(Studio.MainColor(before[own], emo, fighter, part), "Turn " + Pretty(part) + " to"))
+            {
+                picker.Changing += c => { asked = c; preview(); };
+                picked = picker.Pick(partColor);
+            }
+            if (!picked || asked == Color.Empty) { edit.SetCol(own, before[own]); Changed(); return; }
+            Color final = asked;
+            SetEnabled(false);
+            info.ForeColor = Theme.Muted;
+            info.Text = "Turning " + Pretty(part) + " to the color in " + (colors.Count == 1 ? "color " + own : colors.Count + " colors") + "...";
+            Task.Run(() => colors.ToDictionary(c => c, c => Studio.Recolor(before[c], emo, fighter, part, final, k))).ContinueWith(t => OnWindow(() =>
+            {
+                SetEnabled(true);
+                if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It couldn't be recolored: " + t.Exception.GetBaseException().Message; return; }
+                foreach (var p in t.Result) edit.SetCol(p.Key, p.Value);
+                ShowColor();
+                Changed();
+            }));
+        }
+
+        void HidePart()
+        {
+            string part = Part;
+            if (part == null) return;
+            byte[] emo = edit.Get(".obj.emo");
+            bool hide = !Studio.IsHidden(emo, part);
+            edit.Set(".obj.emo", Studio.Hidden(emo, part, hide, SourceModel() ?? firstModel));
+            Remodel();
+        }
+
+        // the part as the game's costume it was copied from has it: its pixels on every color in scope, shown again
+        void PutPartBack()
+        {
+            string part = Part;
+            int source = Source;
+            if (part == null || source == 0) return;
+            var files = CostumeSwaps.CostumeFiles(game, Fighter, source);
+            byte[] emo = edit.Get(".obj.emo");
+            string col;
+            foreach (int c in Scope)
+                if (files.TryGetValue("_" + c.ToString("D2") + ".col.emb", out col))
+                    edit.SetCol(c, Studio.PutBack(edit.Col(c), File.ReadAllBytes(col), emo, Fighter, part));
+            if (Studio.IsHidden(emo, part)) edit.Set(".obj.emo", Studio.Hidden(emo, part, false, SourceModel() ?? firstModel));
+            Remodel();
+        }
+
+        byte[] SourceModel()
+        {
+            string path;
+            return Source > 0 && CostumeSwaps.CostumeFiles(game, Fighter, Source).TryGetValue(".obj.emo", out path) ? File.ReadAllBytes(path) : null;
+        }
+
+        // the model changed: posed again, its parts listed again
+        void Remodel()
+        {
+            posed = null;
+            ShowColor();
+            Changed();
+        }
+    }
+}

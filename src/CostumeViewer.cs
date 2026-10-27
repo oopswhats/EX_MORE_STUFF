@@ -20,7 +20,7 @@ namespace ExMoreStuff
     // With a costume to edit (CostumeEdit; user 2026-10-25: "colors and materials in the View window first"), Colors and
     // Materials tabs change the color picked: its textures recolored, exported or replaced, another color copied in, its
     // materials' parameters set. The picture shows each change at once; Save puts them into the costume's package.
-    class CostumeViewer : Form
+    partial class CostumeViewer : Form
     {
         const int DrawWidth = 600, DrawHeight = 800, Settle = 250, Inset = 22, Inner = 336;
         readonly string game, stem, title;
@@ -112,20 +112,22 @@ namespace ExMoreStuff
             y += 2 * 46 + 8;
             if (edit != null)
             {
-                int tab = (w - 12) / 3;
+                int tab = (w - 18) / 4;
                 poseTab.Bounds = new Rectangle(x, y, tab, 34);
-                colorsTab.Bounds = new Rectangle(x + tab + 6, y, tab, 34);
-                materialsTab.Bounds = new Rectangle(x + 2 * (tab + 6), y, w - 2 * (tab + 6), 34);
+                partsTab.Bounds = new Rectangle(x + tab + 6, y, tab, 34);
+                colorsTab.Bounds = new Rectangle(x + 2 * (tab + 6), y, tab, 34);
+                materialsTab.Bounds = new Rectangle(x + 3 * (tab + 6), y, w - 3 * (tab + 6), 34);
                 poseTab.Click += (s, e) => ShowPage("pose");
+                partsTab.Click += (s, e) => ShowPage("parts");
                 colorsTab.Click += (s, e) => ShowPage("colors");
                 materialsTab.Click += (s, e) => ShowPage("materials");
-                panel.Controls.AddRange(new Control[] { poseTab, colorsTab, materialsTab });
+                panel.Controls.AddRange(new Control[] { poseTab, partsTab, colorsTab, materialsTab });
                 y += 44;
             }
             int top = y;
-            foreach (Panel p in new[] { posePage, colorsPage, materialsPage }) panel.Controls.Add(p);
+            foreach (Panel p in new[] { posePage, colorsPage, materialsPage, partsPage }) panel.Controls.Add(p);
             BuildPose();
-            if (edit != null) { BuildColors(); BuildMaterials(); }
+            if (edit != null) { BuildColors(); BuildMaterials(); BuildParts(); }
             foreach (FlatButton b in new[] { saveEdits, undoEdits }) { b.Size = new Size(w, 40); panel.Controls.Add(b); }
             editNote.Size = new Size(w, 40);
             panel.Controls.Add(editNote);
@@ -138,7 +140,7 @@ namespace ExMoreStuff
                 undoEdits.Location = new Point(x, saveEdits.Top - 48);
                 editNote.Location = new Point(x, undoEdits.Top - 44);
                 int end = page == "pose" ? panel.ClientSize.Height : editNote.Top - 4;
-                foreach (Panel p in new[] { posePage, colorsPage, materialsPage }) p.Bounds = new Rectangle(0, top, panel.Width, Math.Max(0, end - top));
+                foreach (Panel p in new[] { posePage, colorsPage, materialsPage, partsPage }) p.Bounds = new Rectangle(0, top, panel.Width, Math.Max(0, end - top));
             };
 
             // dragging across the picture turns the fighter; on Colors and Materials a click (no drag) picks what's there
@@ -410,7 +412,7 @@ namespace ExMoreStuff
         void PickCursor()
         {
             if (dragX >= 0) return;
-            picture.Cursor = edit == null || page == "pose" ? Cursors.SizeWE : page == "materials" ? Cursors.Hand
+            picture.Cursor = edit == null || page == "pose" ? Cursors.SizeWE : page == "materials" || page == "parts" ? Cursors.Hand
                            : SelectCursor.For(TextureAreas.ModeFor(ModifierKeys, areas != null ? areas.ButtonMode : null));
         }
 
@@ -785,8 +787,9 @@ namespace ExMoreStuff
             posePage.Visible = name == "pose";
             colorsPage.Visible = name == "colors";
             materialsPage.Visible = name == "materials";
-            poseTab.Primary = name == "pose"; colorsTab.Primary = name == "colors"; materialsTab.Primary = name == "materials";
-            foreach (FlatButton b in new[] { poseTab, colorsTab, materialsTab }) b.Invalidate();
+            partsPage.Visible = name == "parts";
+            poseTab.Primary = name == "pose"; colorsTab.Primary = name == "colors"; materialsTab.Primary = name == "materials"; partsTab.Primary = name == "parts";
+            foreach (FlatButton b in new[] { poseTab, colorsTab, materialsTab, partsTab }) b.Invalidate();
             saveEdits.Visible = undoEdits.Visible = editNote.Visible = edit != null && name != "pose";
             side.PerformLayout();
             ShowColor();
@@ -801,6 +804,7 @@ namespace ExMoreStuff
             copyFrom.SelectedIndex = Own == 1 ? 1 : 0;
             ShowTextures();
             ShowMaterials();
+            ShowParts();
             SyncEdits();
         }
 
@@ -808,12 +812,14 @@ namespace ExMoreStuff
         {
             if (edit == null) return;
             var colors = edit.ChangedColors();
-            saveEdits.Enabled = colors.Count > 0;
+            saveEdits.Enabled = edit.Changed().Count > 0;   // (the model too: a part hidden)
             undoEdits.Enabled = colors.Contains(Own);
             undoEdits.Text = "Undo color " + Own + "'s changes";
-            editNote.Text = colors.Count == 0 ? "No changes yet" : "Not saved: color" + (colors.Count == 1 ? " " : "s ") + string.Join(", ", colors.OrderBy(c => c)) +
+            bool model = edit.Changed().Any(k => !k.StartsWith("_"));
+            editNote.Text = colors.Count == 0 && !model ? "No changes yet" : "Not saved: " + (model ? "the model" + (colors.Count > 0 ? ", " : "") : "") +
+                            (colors.Count == 0 ? "" : "color" + (colors.Count == 1 ? " " : "s ") + string.Join(", ", colors.OrderBy(c => c))) +
                             (edit.InGame ? ". Save puts them into its package and the game" : ". Save puts them into its package");
-            editNote.ForeColor = colors.Count == 0 ? Theme.Muted : Theme.Text;
+            editNote.ForeColor = colors.Count == 0 && !model ? Theme.Muted : Theme.Text;
         }
 
         async Task SaveEdits()
@@ -837,9 +843,8 @@ namespace ExMoreStuff
         // unsaved changes: saved, left, or the window stays
         bool MayClose()
         {
-            if (edit == null || edit.ChangedColors().Count == 0) return true;
-            int answer = Dialog.Choose(this, "Save the changes to " + title + "?", "Not saved: color" + (edit.ChangedColors().Count == 1 ? " " : "s ") +
-                                       string.Join(", ", edit.ChangedColors().OrderBy(c => c)) + ".", false, "Keep editing", "Close without saving", "Save");
+            if (edit == null || edit.Changed().Count == 0) return true;
+            int answer = Dialog.Choose(this, "Save the changes to " + title + "?", editNote.Text + ".", false, "Keep editing", "Close without saving", "Save");
             if (answer == 0) return false;
             if (answer == 1) return true;
             try { edit.Save(); Saved = true; return true; }
@@ -877,7 +882,7 @@ namespace ExMoreStuff
 
         void SetEnabled(bool on)
         {
-            foreach (Control c in colorButtons.Cast<Control>().Concat(new Control[] { stance, frame, turn, side1, side2, reset, save, saveAll, poseTab, colorsTab, materialsTab, colorsPage, materialsPage, saveEdits, undoEdits })) c.Enabled = on;
+            foreach (Control c in colorButtons.Cast<Control>().Concat(new Control[] { stance, frame, turn, side1, side2, reset, save, saveAll, poseTab, partsTab, colorsTab, materialsTab, partsPage, colorsPage, materialsPage, saveEdits, undoEdits })) c.Enabled = on;
             if (on) SyncEdits();
         }
 
@@ -948,7 +953,7 @@ namespace ExMoreStuff
                     if (old != null) old.Dispose();
                     info.Text = "Color " + c + (edit != null && c > 10 ? " (color 1 drawn " + (c == 11 ? "with a dark rim" : "in ink hatching") + ": edits change color 1)" : "") +
                                 (full ? ", drawn in " + (watch.ElapsedMilliseconds / 1000.0).ToString("0.0") + " s" : "") + "   ·   drag to turn" +
-                                (page == "colors" ? ", click to pick that part" : page == "materials" ? ", click to pick that material" : "");
+                                (page == "colors" || page == "parts" ? ", click to pick that part" : page == "materials" ? ", click to pick that material" : "");
                 }
                 else
                 {
@@ -971,6 +976,7 @@ namespace ExMoreStuff
             int x = (int)((at.X - (box.Width - shownPick.Width * scale) / 2) / scale), y = (int)((at.Y - (box.Height - shownPick.Height * scale) / 2) / scale);
             int tex; double u, v; string mat;
             if (!shownPick.At(x, y, out tex, out u, out v, out mat)) { info.ForeColor = Theme.Muted; info.Text = "Nothing of the fighter there"; return; }
+            if (page == "parts") { PickPart(mat); return; }
             if (page == "materials")
             {
                 int i = materialBox.Items.Cast<string>().ToList().FindIndex(n => string.Equals(n, mat, StringComparison.OrdinalIgnoreCase));

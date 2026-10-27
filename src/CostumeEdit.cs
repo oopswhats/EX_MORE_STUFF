@@ -33,13 +33,18 @@ namespace ExMoreStuff
 
         public bool InGame { get { return docked == null; } }
 
+        /// <summary>Its zip (docked or the installed one's package), or null.</summary>
+        public string Package { get { return docked ?? record.Package; } }
+
         /// <summary>A new costume to edit (user 2026-10-25: "how do I start from a new char/costume"): costume `from` of
         /// `fighter` (the Original, or a costume of the player's own installed: CostumeSwaps.MayStandIn, as the alternates
         /// and DLC costumes are bought) copied into a free slot of the player's own (SkinImport.FreeSlot) as a package
         /// named `name`, in the fighter's folder in Mods, docked (out of the game, Docked) for editing. Returns its zip.</summary>
         public static string NewCostume(string game, string fighter, int from, string name)
         {
-            if (!CostumeSwaps.MayStandIn(from)) throw new InvalidOperationException("only the Original or a costume of your own can be the start (the game's alternates and DLC costumes are bought)");
+            // the Character Studio starts from any costume of the game the player has (an alternate or DLC one in their game is
+            // theirs): the copy is a custom slot, so a player without it sees the Original, never the bought one
+            if (!CostumeSwaps.MayStandIn(from) && !CostumeSwaps.GameCostumes(game, fighter).Contains(from)) throw new InvalidOperationException("costume " + from + " isn't in your game");
             var files = CostumeSwaps.CostumeFiles(game, fighter, from);
             if (!files.ContainsKey(".obj.emo") || !files.ContainsKey(".nml.emb")) throw new FileNotFoundException(Fighters.Name(fighter) + "'s " + CostumeGrid.CostumeName(from) + "'s files weren't found");
             for (int c = 1; c <= 10; c++)
@@ -54,13 +59,18 @@ namespace ExMoreStuff
             Directory.CreateDirectory(folder);
             string zip = Path.Combine(folder, clean + " - " + prefix + ".zip");
             for (int n = 2; File.Exists(zip); n++) zip = Path.Combine(folder, clean + " " + n + " - " + prefix + ".zip");
+            // its bones set to the Original's (CostumeCheck.MakeSafe), as an install does: an alternate's legs sit otherwise
+            var models = files.Where(f => f.Key == ".obj.emo" || f.Key == ".shd.emo").ToDictionary(f => prefix + f.Key, f => File.ReadAllBytes(f.Value), StringComparer.OrdinalIgnoreCase);
+            string unsafeOnline = CostumeCheck.MakeSafe(game, models, new List<string>());
+            if (unsafeOnline != null) throw new InvalidOperationException(unsafeOnline);
             string temp = zip + ".tmp";
             if (File.Exists(temp)) File.Delete(temp);
             using (var z = System.IO.Compression.ZipFile.Open(temp, System.IO.Compression.ZipArchiveMode.Create))
                 foreach (var f in files.OrderBy(f => f.Key, StringComparer.OrdinalIgnoreCase))
                     using (Stream s = z.CreateEntry(prefix + f.Key, System.IO.Compression.CompressionLevel.Optimal).Open())
                     {
-                        byte[] data = File.ReadAllBytes(f.Value);
+                        byte[] data;
+                        if (!models.TryGetValue(prefix + f.Key, out data)) data = File.ReadAllBytes(f.Value);
                         s.Write(data, 0, data.Length);
                     }
             File.Move(temp, zip);
@@ -111,7 +121,7 @@ namespace ExMoreStuff
         }
 
         /// <summary>The colors with changes not saved.</summary>
-        public List<int> ChangedColors() { return Changed().Select(k => int.Parse(k.Substring(1, 2))).Distinct().ToList(); }
+        public List<int> ChangedColors() { return Changed().Where(k => k.StartsWith("_")).Select(k => int.Parse(k.Substring(1, 2))).Distinct().ToList(); }
 
         static bool Same(byte[] a, byte[] b) { return a == b || (a != null && b != null && a.Length == b.Length && a.SequenceEqual(b)); }
 
@@ -135,6 +145,12 @@ namespace ExMoreStuff
             if (InGame && ExMoreStuff.Game.IsRunning()) throw new InvalidOperationException("close the game first");
             Dictionary<string, byte[]> data;
             lock (gate) data = changed.ToDictionary(k => Stem + k, k => files[k], StringComparer.OrdinalIgnoreCase);
+            byte[] model;   // a part hidden (Studio): the bones must still be the Original's
+            if (data.TryGetValue(Stem + ".obj.emo", out model))
+            {
+                string problem = Studio.Unsafe(Game, Stem, model);
+                if (problem != null) throw new InvalidOperationException(problem);
+            }
             string zip = docked ?? record.Package;
             if (zip != null && File.Exists(zip))
                 SafeFile.EditZip(zip, z =>   // on a copy, swapped in when done
@@ -281,7 +297,7 @@ namespace ExMoreStuff
 
         public static Size SizeOf(byte[] dds) { return new Size(BitConverter.ToInt32(dds, 16), BitConverter.ToInt32(dds, 12)); }
 
-        static int Mips(byte[] dds) { return (BitConverter.ToInt32(dds, 8) & 0x20000) != 0 ? Math.Max(1, BitConverter.ToInt32(dds, 28)) : 1; }
+        internal static int Mips(byte[] dds) { return (BitConverter.ToInt32(dds, 8) & 0x20000) != 0 ? Math.Max(1, BitConverter.ToInt32(dds, 28)) : 1; }
 
         /// <summary>A texture recolored (hue turned `hue` degrees, saturation and brightness times `saturation`, `brightness`),
         /// its alpha kept (the materials' tint masks), written again in its own kind and with as many mip levels.</summary>

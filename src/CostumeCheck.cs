@@ -795,6 +795,34 @@ namespace ExMoreStuff
             return changed;
         }
 
+        /// <summary>For the Character Studio: every costume model in `files` (by name, "RYU_30.obj.emo") and its .shd.emo
+        /// aligned to the game's costume 01 (Align: the stand-in a player without the costume sees), what changed added to
+        /// `done`. Returns why one still isn't safe online (a gameplay bone missing or on another parent, IK records laid
+        /// out otherwise), or null.</summary>
+        public static string MakeSafe(string game, IDictionary<string, byte[]> files, List<string> done)
+        {
+            var problems = new List<string>();
+            foreach (string model in files.Keys.Where(n => Model.IsMatch(n)).ToList())
+            {
+                string fighter = model.Substring(0, 3).ToUpperInvariant(), stem = model.Substring(0, 6);
+                byte[] standIn = Stock(game, fighter, 1);
+                if (standIn == null) { done.Add(stem + ": the game's " + fighter + "_01.obj.emo wasn't found, not aligned"); continue; }
+                string shdFile = SkinImport.GameFile(game, fighter, fighter + "_01.shd.emo");
+                foreach (var part in new[] { new { Name = ".obj.emo", Stock = standIn }, new { Name = ".shd.emo", Stock = shdFile != null ? File.ReadAllBytes(shdFile) : null } })
+                {
+                    byte[] data;
+                    if (part.Stock == null || !files.TryGetValue(stem + part.Name, out data)) continue;
+                    data = (byte[])Unwrap(data).Clone();
+                    int bones = Align(data, part.Stock);
+                    files[stem + part.Name] = data;
+                    if (bones > 0) done.Add(stem + part.Name + ": " + bones + " locator-chain bones set to costume 01's, the mesh moved with them");
+                }
+                var left = LocatorDifferences(files[stem + ".obj.emo"], standIn, Unkeyed(game, fighter)).Where(d => d.Level != "EFFECTS" && d.Size != "noise").ToList();   // (as Check: noise alone is no fault)
+                if (left.Count > 0) problems.Add(stem.ToUpperInvariant() + " can't be made safe online (against costume 01): " + string.Join(", ", left.Select(d => d.Bone == "IK" ? d.What : d.Bone + " " + d.What)));
+            }
+            return problems.Count == 0 ? null : string.Join("; ", problems);
+        }
+
         static void Transform(byte[] d, int o, double[] m, bool point)
         {
             double x = BitConverter.ToSingle(d, o), y = BitConverter.ToSingle(d, o + 4), z = BitConverter.ToSingle(d, o + 8);
