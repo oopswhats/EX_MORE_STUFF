@@ -191,9 +191,9 @@ namespace ExMoreStuff
             var now = after.FirstOrDefault();
             string verdict = now == null ? "" : Group(now) == 0 ? ", but it still needs a fix: " + string.Join(", ", now.Findings.Select(f => f.Kind).Distinct()) : Group(now) == 1 ? ", now worth a look only" : ", now fine";
             status.ForeColor = now != null && Group(now) == 0 ? Theme.Warning : Theme.GoodText;
-            status.Text = "Fixed copy saved: " + Path.GetFileName(target) + verdict + ". Put it in with Advanced > Add Mod From File.";
+            status.Text = "Fixed copy saved: " + Path.GetFileName(target) + verdict + ". Put it in with Create > Add Mod From File.";
             Dialog.Tell(this, "Fixed copy saved", "The fixed copy of " + r.Name + " is in " + target + verdict + ".\n\n" + string.Join("\n", done.Select(d => "• " + d)) +
-                            "\n\nThe costume itself is as it was. Put the copy in with Advanced > Add Mod From File.");
+                            "\n\nThe costume itself is as it was. Put the copy in with Create > Add Mod From File.");
         }
 
         void SaveReport()

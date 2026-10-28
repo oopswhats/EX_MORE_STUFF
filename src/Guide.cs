@@ -42,7 +42,7 @@ namespace ExMoreStuff
                                  "The buttons open each tool.", width),
                 new Heading("1   Dock it", width),
                 ShadowLabel.Note("Add Mod From File, pick your mod's zip and press Dock for edits. It stays out of your game, and its card waits at the top of " +
-                                 "Advanced.\n\nThe zip needs to be a package made for EX More Stuff: its files in the zip's root, named for its slot or stage code " +
+                                 "Create.\n\nThe zip needs to be a package made for EX More Stuff: its files in the zip's root, named for its slot or stage code " +
                                  "(CMY_79.obj.emo ..., STG_U12.emz ...), and a costume with all 10 colors.", width),
                 Buttons(width, Tuple.Create("Add Mod From File", "addfile")),
                 new Heading("2   Get it ready", width),
@@ -50,7 +50,7 @@ namespace ExMoreStuff
                                  "type it on the docked card and press Change.\n\nCostume colors: press Color pictures on the docked card. EX More " +
                                  "Stuff draws each color and the pictures go into the zip, for rollback games' character select. Right-click a color there for a " +   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
                                  "full-size picture for your mod's page. Make sure all 10 colors are there and each looks different at a glance. Right-click " +
-                                 "a color that only repeats another > Force debug color.\n\nSongs: make them on Advanced > Music and press Export for " +
+                                 "a color that only repeats another > Force debug color.\n\nSongs: make them in Music > Song editor and press Export for " +
                                  "GameBanana. It asks for a picture, which goes inside the zip for the song's card, and saves the zip with a 5-second preview " +
                                  "MP3 beside it.", width),
                 Buttons(width, Tuple.Create("Free codes", "freecodes"), Tuple.Create("Costume creation", "creation")),

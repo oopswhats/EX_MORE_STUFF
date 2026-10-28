@@ -457,7 +457,7 @@ namespace ExMoreStuff
                 }
                 string code = again != null ? again.Item.Code : shared ?? FreeStageCode(game);
                 Installed other = shared == null ? null : records.FirstOrDefault(r => r.Item.IsStage && r.Item.Code == code && r.Item.Id != itemId);
-                if (other != null) { result.Problems.Add(stage.Describe + ": your " + other.Item.TitleNamed(other.Shown ?? other.Item.Name) + " is in stage " + code + ", the code this stage shares with everyone; give yours another code in Advanced > Package codes first"); continue; }
+                if (other != null) { result.Problems.Add(stage.Describe + ": your " + other.Item.TitleNamed(other.Shown ?? other.Item.Name) + " is in stage " + code + ", the code this stage shares with everyone; give yours another code in Create > Package codes first"); continue; }
                 if (shared != null) result.Shared = true;
                 if (code == null) { result.Problems.Add(stage.Describe + ": all personal stage codes (U01-U99, 0U0-9U9, 00U-99U) are in use"); continue; }
                 string title = stages.Count > 1 ? name + " - " + stage.Describe : name;

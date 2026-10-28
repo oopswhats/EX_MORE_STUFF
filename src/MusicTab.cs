@@ -255,7 +255,7 @@ namespace ExMoreStuff
             var owned = Game.IsGameFolder(game) ? MusicLibrary.Owned(game) : new List<MusicLibrary.Owner>();
             if (owned.Count == 0)
             {
-                rows.Add(ShadowLabel.Note("No songs of your own yet: songs you make on Advanced > Music and song mods you install from Browse Mods show here.", width));
+                rows.Add(ShadowLabel.Note("No songs of your own yet: songs you make in the Song editor and song mods you install from Browse Mods show here.", width));
                 return rows;
             }
             newestButton.Primary = !byName;

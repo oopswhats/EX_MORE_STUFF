@@ -128,7 +128,7 @@ namespace ExMoreStuff
             var all = Costumes();
             var costumes = all.Where(g => words.All(w => g.Any(r => (Weight.Name(r) + " " + Fighters.Name(r.Item.Fighter) + " " + Path.GetFileName(r.Package)).ToLowerInvariant().Contains(w)))).ToList();
             var rows = new List<Control>();
-            if (all.Count == 0) rows.Add(ShadowLabel.Note("No costume packages of your own yet: add one with Advanced > Add Mod From File (docked for edits, or " +
+            if (all.Count == 0) rows.Add(ShadowLabel.Note("No costume packages of your own yet: add one with Create > Add Mod From File (docked for edits, or " +
                                                           "into the game), or from Browse Mods.", width));
             else if (costumes.Count == 0) rows.Add(ShadowLabel.Note("No costumes match \"" + search.Text.Trim() + "\".", width));
             foreach (List<Installed> group in costumes)

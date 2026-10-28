@@ -914,7 +914,7 @@ namespace ExMoreStuff
                         Installed other = records.FirstOrDefault(r => r.Item.IsCostume && r.Item.Fighter == costume.Fighter && r.Item.Slot == slot && r.Item.Id != id);
                         if (other != null)
                             throw new InvalidOperationException("your " + Fighters.Name(other.Item.Fighter) + " " + other.Item.TitleNamed(other.Shown ?? other.Item.Name) +
-                                                                " is in the code this skin shares with everyone; give yours another code in Advanced > Package codes first");
+                                                                " is in the code this skin shares with everyone; give yours another code in Create > Package codes first");
                         string name = Regex.Replace(mod.Name, @"[^\w\s\-\.\(\)]", "").Trim();
                         string zip = Path.Combine(AppFolders.FighterPackages(costume.Fighter), name + " - " + costume.Fighter + " " + slot.ToString("D2") + ".zip");
                         var item = new Item

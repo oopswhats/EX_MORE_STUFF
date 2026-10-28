@@ -328,8 +328,8 @@ namespace ExMoreStuff
             StartPosition = FormStartPosition.CenterParent;
             const int width = 560;
             string title = paths.Count == 1 ? "Dock " + Path.GetFileName(paths[0]) + " for edits?" : "Dock these " + paths.Count + " files for edits?";
-            const string text = "Docked, it stays out of the game and off the character and stage lists. Its card waits at the top of Advanced while you " +
-                                "make it ready to share: its color pictures and its code (Advanced > Uploading Guide says how). The file stays where it is and " +
+            const string text = "Docked, it stays out of the game and off the character and stage lists. Its card waits at the top of Create while you " +
+                                "make it ready to share: its color pictures and its code (Create > Uploading Guide says how). The file stays where it is and " +
                                 "the edits go into it. Its card goes when you remove it, or when the file is gone the next time EX More Stuff opens.";
             int height = TextRenderer.MeasureText(text, Theme.Font(9.5f), new Size(width - 44, 0), TextFormatFlags.WordBreak).Height + 8;
             ClientSize = new Size(width, 60 + height + 66);

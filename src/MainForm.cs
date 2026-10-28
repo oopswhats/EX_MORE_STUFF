@@ -2566,7 +2566,7 @@ namespace ExMoreStuff
                 Docked.Remove(file.Package);
                 if (item.IsStage) try { Directory.Delete(PerfTest.PreviewFolder(file.Package), true); } catch (Exception) { }   // its preview's pictures
                 BuildAdvanced();
-                UpdateStatus(row.Title + " is off Advanced (its file stays where it is)");
+                UpdateStatus(row.Title + " is off Create (its file stays where it is)");
             };
             // its picture, read from the zip in the background
             Task.Run(() => { byte[] bytes = Installer.PackagePicture(file.Package, item); return bytes != null ? Pictures.Read(bytes) : null; }).ContinueWith(t =>

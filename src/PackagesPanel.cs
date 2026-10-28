@@ -111,7 +111,7 @@ namespace ExMoreStuff
                 ? Installer.Load(game).Select(r => Tuple.Create(r, true)).Concat(Installer.Removed(game).Select(r => Tuple.Create(r, false)))
                     .Where(t => t.Item1.Source == "file").OrderBy(t => t.Item1.Item.IsStage).ThenBy(t => t.Item1.Item.Fighter).ThenBy(t => t.Item1.Item.Code).ThenBy(t => t.Item1.Item.Slot).ThenBy(t => t.Item1.Item.Color).ToList()
                 : new List<Tuple<Installed, bool>>();
-            if (own.Count == 0) controls.Add(ShadowLabel.Note("No packages of your own yet: add one with Advanced > Add Mod From File.", width));
+            if (own.Count == 0) controls.Add(ShadowLabel.Note("No packages of your own yet: add one with Create > Add Mod From File.", width));
             // a color pack's colors (one zip): one row (user 2026-10-18: "could become very messy")
             foreach (var group in own.GroupBy(t => t.Item1.Item.IsColor && !string.IsNullOrEmpty(t.Item1.Package) ? "pack|" + Path.GetFullPath(t.Item1.Package).ToLowerInvariant() : "one|" + t.Item1.Item.Key))
             {
