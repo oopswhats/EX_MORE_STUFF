@@ -634,7 +634,7 @@ namespace ExMoreStuff
                     var text = string.Join("; ", new[] { "moved", "small", "noise" }.Select(size => new { size, bones = per[key].Where(d => d.Size == size).ToList() })
                         .Where(x => x.bones.Count > 0).Select(x => x.size + " " + x.bones.Count + ": " + string.Join(", ", x.bones.Select(d => d.Bone + " " + d.What))));
                     string clean = string.Join(",", per.Where(v => v.Value.Count == 0).Select(v => v.Key.ToString("D2")));
-                    add(level, "vs stand-in " + key.ToString("D2") + ": " + text + "; clean vs " + (clean == "" ? "none" : clean), (level == "DESYNC" || level == "DESYNC?") && key == 1);
+                    add(key == 1 || level == "EFFECTS" ? level : "MIRROR", "vs stand-in " + key.ToString("D2") + ": " + text + "; clean vs " + (clean == "" ? "none" : clean), (level == "DESYNC" || level == "DESYNC?") && key == 1);
                     r.Findings.Last().Bones = per[key].Count(d => d.Size != "noise");
                 }
                 List<Difference> first;

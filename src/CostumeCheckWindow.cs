@@ -31,6 +31,7 @@ namespace ExMoreStuff
         {
             { "DESYNC", "Online, a player without this costume desyncs: bones the fight uses sit differently from the costume they see instead (the stand-in below)." },
             { "DESYNC?", "It may desync online: bones the fight uses differ from the stand-in below, where the game's IK may set them anyway." },
+            { "MIRROR", "Clean against costume 01, the stand-in online; differs only from 02/03, the stand-ins in a mirror match, as stock costumes do. Not a fault." },
             { "IK", "The IK records of bones the fight uses differ from the stand-in's." },
             { "EFFECTS", "Only effect bones differ from the stand-in: effects show a little elsewhere. Not a fault." },
             { "WHITE", "Parts draw white: a material the model uses is missing from these colors." },
