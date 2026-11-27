@@ -887,6 +887,8 @@ namespace ExMoreStuff
                 {
                     var costumes = SkinImport.Find(everything);
                     var stageFiles = everything.Where(f => StageFile(f.Key) || Overrides.IsCodeMarker(f.Key)).ToList();   // code_<CODE>.txt: its own code
+                    if (stageFiles.Any(f => StageFile(f.Key)))   // a stage's effects go with it (water splashes ...: StagePack.EffectSuffixes)
+                        stageFiles.AddRange(everything.Where(f => StagePack.IsEffectFile(Path.GetFileName(f.Key))));
                     // a color pack (new colors 30-99 for a costume, no model: user 2026-10-17, the Dee Jay white pants upload):
                     // in as Add Mod From File puts colors in, each color its own
                     var effectFiles = everything.Where(f => Effects.IsFile(f.Key)).ToList();   // a fighter's effects (user 2026-10-18)

@@ -711,6 +711,11 @@ namespace ExMoreStuff
                     files[suffix] = read("STG_" + item.Code + suffix);
                     if (files[suffix] == null) throw new InvalidDataException("STG_" + item.Code + suffix + " isn't in its zip");
                 }
+                foreach (string suffix in StagePack.EffectSuffixes)   // its effects, when it has them (water splashes ...)
+                {
+                    byte[] effect = read(item.Code + suffix);
+                    if (effect != null) files[suffix] = effect;
+                }
                 music = read("BGM_" + item.Code + ".csb");
             }
             string folder = PreviewFolder(zipPath), shot = Path.Combine(folder, "preview.png");

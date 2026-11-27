@@ -143,6 +143,14 @@ namespace ExMoreStuff
             byte[] textures = stage.Where(x => x.Match.Groups[2].Success).Select(x => x.File.Value).FirstOrDefault();
             if (model == null || textures == null) throw new InvalidDataException("it needs both STG_" + stage.Key + ".emz and STG_" + stage.Key + ".tex.emz");
             if (stage.Key != target) { model = StagePack.Recode(model, stage.Key, target); textures = StagePack.Recode(textures, stage.Key, target); }
+            // its effects (water splashes ...): its own, else, made from another game stage, that stage's (StagePack.EffectSuffixes)
+            var effects = new Dictionary<string, byte[]>();
+            foreach (var f in files)
+            {
+                string code, suffix;
+                if (StagePack.IsEffectFile(Name(f.Key), out code, out suffix) && code == stage.Key && !effects.ContainsKey(suffix)) effects[suffix] = f.Value;
+            }
+            if (effects.Count == 0 && stage.Key != target) effects = StagePack.GameEffects(game, stage.Key);
 
             var list = Load(game);
             Override old = list.FirstOrDefault(o => o.Id == id);
@@ -158,6 +166,7 @@ namespace ExMoreStuff
                 Action<string, byte[]> add = (entry, data) => { using (Stream s = archive.CreateEntry(entry).Open()) s.Write(data, 0, data.Length); };
                 add("STG_" + target + ".emz", model);
                 add("STG_" + target + ".tex.emz", textures);
+                foreach (var e in effects) add(target + e.Key, e.Value);
                 add("override_" + target + ".txt", Encoding.UTF8.GetBytes((name ?? "") + "\r\nPlays in place of " + Stages.Name(target) + " (" + target + ") on this PC: an override stage.\r\n"));
                 byte[] png = Pictures.Png(picture);   // a WebP one made readable (Pictures)
                 if (png != null) add("STG_" + target + ".png", png);
@@ -200,6 +209,24 @@ namespace ExMoreStuff
                 using (Stream s = entry.Open())
                 using (var data = new MemoryStream()) { s.CopyTo(data); return data.ToArray(); }
             }
+        }
+
+        /// <summary>An override's effects files for Replacements (suffix -> data, under its target's code), empty when it
+        /// has none (its stage keeps the game's).</summary>
+        public static Dictionary<string, byte[]> EffectBytes(string game, string source)
+        {
+            var effects = new Dictionary<string, byte[]>();
+            Override o = Find(game, source);
+            if (o == null || !File.Exists(o.Package)) return effects;
+            using (ZipArchive archive = ZipFile.OpenRead(o.Package))
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    string code, suffix;
+                    if (!StagePack.IsEffectFile(entry.Name, out code, out suffix) || code != o.Target.ToUpperInvariant()) continue;
+                    using (Stream s = entry.Open())
+                    using (var data = new MemoryStream()) { s.CopyTo(data); effects[suffix] = data.ToArray(); }
+                }
+            return effects;
         }
 
         /// <summary>An override's picture (STG_<target>.png in its zip), or null.</summary>

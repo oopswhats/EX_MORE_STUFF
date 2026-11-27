@@ -190,7 +190,7 @@ namespace ExMoreStuff
             // colors"): only its own go in (InstallPackage)
             if (item.IsColor) return new Regex("^" + Regex.Escape(item.Fighter + "_" + item.Slot.ToString("D2")) + @"_\d\d\.(col\.emb|obj\.emm|png)$", RegexOptions.IgnoreCase);
             return item.IsStage
-                ? new Regex("^(" + p + @"\.(emz|tex\.emz|png|jpg)|BGM_" + Regex.Escape(item.Code) + @"[23]?\.csb)$", RegexOptions.IgnoreCase)
+                ? new Regex("^(" + p + @"\.(emz|tex\.emz|png|jpg)|BGM_" + Regex.Escape(item.Code) + @"[23]?\.csb|" + Regex.Escape(item.Code) + @"\.vfx\.(emz|ptex\.emz|ttex\.emz|bvs))$", RegexOptions.IgnoreCase)   // .vfx.*: its effects (StagePack.EffectSuffixes)
                 : new Regex("^" + p + @"(\.(obj\.emo|shd\.emo|nml\.emb|bsr|csb|png|clw\.emo|msk\.emo|foley\.txt)|_(E|J)\.csb|_(" + (Catalog.FirstColor(item.Slot) < Catalog.FirstCustomColor ? @"0[1-9]|[1-9]\d" : @"0[1-9]|10|[3-9]\d") + @")\.(col\.emb|obj\.emm|png))$", RegexOptions.IgnoreCase);   // _E/_J.csb: its voice; 30-99: its extra colors; .clw/.msk.emo: Vega's claw and mask (the game loads them for every Vega costume: without them his match never loads, 2026-10-26)
         }
 
@@ -533,7 +533,8 @@ namespace ExMoreStuff
             {
                 if (!string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase)) return null;
                 var color = new Regex(@"^([A-Za-z]{3}_\d\d)_(\d\d)\.(col\.emb|obj\.emm|png)$", RegexOptions.IgnoreCase);
-                using (ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Update))
+                // move: what moves, done when `write`; null when nothing does
+                Func<ZipArchive, bool, string> move = (zip, write) =>
                 {
                     var files = zip.Entries.Where(e => !e.FullName.EndsWith("/")).Select(e => new { Entry = e, Match = color.Match(e.Name) })
                         .Where(f => f.Match.Success && Catalog.FirstColor(int.Parse(f.Match.Groups[1].Value.Substring(4))) == Catalog.FirstCustomColor).ToList();   // a custom costume's 11-29 are fine
@@ -541,6 +542,7 @@ namespace ExMoreStuff
                     if (extras.Count == 0 || extras[0] >= Catalog.FirstCustomColor) return null;
                     int shift = Catalog.FirstCustomColor - extras[0];
                     if (extras.Last() + shift > Catalog.LastColor) return null;
+                    if (!write) return "";
                     foreach (var f in files)
                     {
                         int n = int.Parse(f.Match.Groups[2].Value);
@@ -553,7 +555,14 @@ namespace ExMoreStuff
                     }
                     return "colors " + extras[0] + "-" + extras.Last() + " are now " + (extras[0] + shift) + "-" + (extras.Last() + shift) +
                            " (extra colors" + (Catalog.CustomColorsFromEleven ? " of the game's costumes" : "") + " are numbered " + Catalog.FirstCustomColor + "-" + Catalog.LastColor + ")";
-                }
+                };
+                // looked at read-only first: a zip opened for updating is written again whole, changed or not (every zip
+                // added or docked was, and a zip with its sizes after the data came out of that as one GameBanana's upload
+                // refuses: SafeFile.MendZip, which puts right the ones written so before)
+                SafeFile.MendZip(path);
+                using (ZipArchive zip = ZipFile.OpenRead(path))
+                    if (move(zip, false) == null) return null;
+                return SafeFile.EditZip(path, zip => move(zip, true));
             }
             catch (Exception) { return null; }   // not a zip, or not writable: left as it is
         }

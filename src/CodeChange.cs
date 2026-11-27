@@ -129,7 +129,7 @@ namespace ExMoreStuff
             File.Replace(temp, zipPath, was);
         }
 
-        // STG_C71.emz -> STG_D05.emz, BGM_C712.csb -> BGM_D052.csb, JHA_71_03.col.emb -> JHA_72_03.col.emb; anything
+        // STG_C71.emz -> STG_D05.emz, BGM_C712.csb -> BGM_D052.csb, C71.vfx.emz -> D05.vfx.emz, JHA_71_03.col.emb -> JHA_72_03.col.emb; anything
         // else stays as it is
         static string Rename(string name, Item from, Item to)
         {
@@ -138,6 +138,8 @@ namespace ExMoreStuff
                 foreach (string kind in new[] { "STG_", "BGM_" })
                     if (name.StartsWith(kind + from.Code, StringComparison.OrdinalIgnoreCase))
                         return kind + to.Code + name.Substring(kind.Length + from.Code.Length);
+                string code, suffix;   // its effects: C71.vfx.emz -> D05.vfx.emz
+                if (StagePack.IsEffectFile(name, out code, out suffix) && code == from.Code.ToUpperInvariant()) return to.Code + suffix;
                 return name;
             }
             return name.StartsWith(from.Prefix, StringComparison.OrdinalIgnoreCase) ? to.Prefix + name.Substring(from.Prefix.Length) : name;

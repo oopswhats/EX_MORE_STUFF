@@ -11,7 +11,8 @@ namespace ExMoreStuff
     // one stage becomes another (tools/stage_recode.py, in C#). The game finds a stage by its code: the file names,
     // the entries inside them (TRN_SetupObj.lua, TRN_SetupParam.lua, TRN_CUBE.emb, TRN_BAS.emo ...) and the names
     // its Lua scripts load. So every <old>_ entry is renamed <new>_ and the old code is replaced in the scripts
-    // (compiled Lua; all codes have three characters, so the bytecode stays valid). The rest is copied unchanged.
+    // (compiled Lua; all codes have three characters, so the bytecode stays valid), and in the names of the
+    // animations the scripts ask for (RenameAnimations). The rest is copied unchanged.
     static class StagePack
     {
         public static readonly string[] Suffixes = { ".emz", ".tex.emz" };
@@ -33,6 +34,51 @@ namespace ExMoreStuff
             return null;
         }
 
+        // A stage's effects (water splashes when fighters walk, jump or land; dust ...: Tom 2026-11-20, Infinite Azure):
+        // <CODE>.vfx.emz, .vfx.ptex.emz, .vfx.ttex.emz and .vfx.bvs beside its STG_ files (most game stages have all but
+        // .ttex). Nothing inside names the stage, so a new code is a rename. The game names them from a fixed table, one
+        // entry per game stage number (OwnEffects), not from the stage's code: a stage that replaces a game stage with
+        // effects of its own brings its effects, but under a custom code EMBER still plays its stand-in's (ROLLBACK-NAME:
+        // needs an EMBER change). A fighter's effects files have the same shape (Effects): a fighter's code is never a stage's.
+        public static readonly string[] EffectSuffixes = { ".vfx.emz", ".vfx.ptex.emz", ".vfx.ttex.emz", ".vfx.bvs" };
+        static readonly System.Text.RegularExpressions.Regex EffectName =
+            new System.Text.RegularExpressions.Regex(@"^([A-Za-z0-9]{3})(\.vfx\.(?:emz|ptex\.emz|ttex\.emz|bvs))$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        public static string EffectPath(string code, string suffix) { return Path.Combine("battle", "stage", code + suffix); }
+
+        // The game stages whose table entry names effects of their own: only there does a file under the stage's code
+        // change its effects. The others (CHN USA AFR JPN LAB IND KOR CNX JPX LBX MAD BFU) play Training Stage's, so
+        // Training Stage's are shared and left alone when it's replaced (they'd change those 12 too); SCX (a bonus
+        // round) plays BLD's. Read from SSFIV.exe's table (RVA 0x556208: five names a stage number, 30 stages).
+        public static readonly string[] OwnEffects = { "RUS", "BRA", "VIE", "EUR", "RVR", "VCN", "SCO", "BLD", "BRX", "VNX", "AFX", "DET", "ELV", "HFP", "JUR" };
+
+        /// <summary>A stage's effects file name ("RVR.vfx.ptex.emz"): its code (upper case) and suffix (".vfx.ptex.emz",
+        /// lower case), or false (another file, or a fighter's effects).</summary>
+        public static bool IsEffectFile(string name, out string code, out string suffix)
+        {
+            var m = EffectName.Match(name ?? "");
+            code = m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
+            suffix = m.Success ? m.Groups[2].Value.ToLowerInvariant() : null;
+            return m.Success && !Fighters.IsCode(code);
+        }
+
+        public static bool IsEffectFile(string name) { string code, suffix; return IsEffectFile(name, out code, out suffix); }
+
+        /// <summary>A game stage's own effects as the game shipped them (never the patch folder's): suffix -> data, empty
+        /// for a stage without (or a custom code).</summary>
+        public static Dictionary<string, byte[]> GameEffects(string game, string code)
+        {
+            var effects = new Dictionary<string, byte[]>();
+            if (Array.IndexOf(Stages.Codes, code) < 0) return effects;
+            foreach (string suffix in EffectSuffixes)
+                foreach (string root in Roots.Skip(1))
+                {
+                    string path = Path.Combine(game, root, EffectPath(code, suffix));
+                    if (File.Exists(path)) { effects[suffix] = File.ReadAllBytes(path); break; }
+                }
+            return effects;
+        }
+
         // A stage file under another code. The container keeps its header and alignment; a compressed (#EMZ) file
         // is compressed again.
         public static byte[] Recode(byte[] file, string from, string to)
@@ -50,6 +96,7 @@ namespace ExMoreStuff
                 byte[] data = entry.Value;
                 if (name.StartsWith(from + "_", StringComparison.OrdinalIgnoreCase)) name = to + name.Substring(from.Length);
                 if (name.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) data = Replace(data, old, now);
+                else data = RenameAnimations(data, old, now);
                 recoded.Add(new KeyValuePair<string, byte[]>(name, data));
             }
             byte[] body = Build(inner, recoded, align);
@@ -178,6 +225,35 @@ namespace ExMoreStuff
             bool before = at == 0 || !char.IsLetterOrDigit((char)data[at - 1]);
             int next = at + length < data.Length ? data[at + length] : 0;
             return before && (next == '_' || next == 0);
+        }
+
+        // An animation file (#EMA) with its animations' names under the new code. The scripts ask for an animation by
+        // its name ("AFR_MAN00_F00": 3,174 of the game stages' 3,380 coded names), and Replace gives the scripts the new
+        // code, so the names inside the file must follow, or the stage's props and people stand still (Tom 2026-11-26:
+        // JPX signboards, AFR's plane and crowd). Only the animations' names: the bones' names stay, the models' bones
+        // match them. The file: the animation count at 16, their offsets from 32; an animation's name block is at its
+        // offset + the number at +12: 10 zero bytes, the name's length, the name. Same length, so written in place;
+        // a file that doesn't read that way is left as it is.
+        static byte[] RenameAnimations(byte[] data, byte[] find, byte[] with)
+        {
+            if (data.Length < 32 || data[0] != '#' || data[1] != 'E' || data[2] != 'M' || data[3] != 'A') return data;
+            int count = BitConverter.ToUInt16(data, 16);
+            byte[] copy = null;
+            for (int a = 0; a < count && 32 + 4 * a + 4 <= data.Length; a++)
+            {
+                long animation = BitConverter.ToInt32(data, 32 + 4 * a);
+                if (animation < 0 || animation + 16 > data.Length) continue;
+                long block = animation + BitConverter.ToInt32(data, (int)animation + 12);
+                if (block < 0 || block + 11 > data.Length) continue;
+                int length = data[block + 10], at = (int)block + 11;
+                if (length < find.Length || at + length > data.Length) continue;
+                int k = 0;
+                while (k < find.Length && data[at + k] == find[k]) k++;
+                if (k < find.Length || (length > find.Length && data[at + find.Length] != '_')) continue;
+                if (copy == null) copy = (byte[])data.Clone();
+                Buffer.BlockCopy(with, 0, copy, at, with.Length);
+            }
+            return copy ?? data;
         }
 
         static byte[] Replace(byte[] data, byte[] find, byte[] with)

@@ -8,7 +8,7 @@ namespace ExMoreStuff
 {
     // A game stage replaced by another on this PC: the game finds stages by code, so a converted copy of the other
     // stage (StagePack.Recode) is put in the patch folder under the replaced stage's file names. Only this PC sees
-    // it, online too; a custom stage brings its own music, everything else stays the replaced stage's. Nothing is lost: a file already in
+    // it, online too; a stage brings its effects (StagePack.EffectSuffixes) and a custom stage its own music, everything else stays the replaced stage's. Nothing is lost: a file already in
     // the patch folder (the game's own update, or a player's port) is moved to ex_more_stuff_backup first and comes
     // back when the replacement is switched off. Ember needs nothing for this.
     class Replacement
@@ -117,6 +117,15 @@ namespace ExMoreStuff
                     string music = MusicBank.PatchFile(game, "BGM_" + source + round + ".csb");
                     if (File.Exists(music)) made[Path.Combine("battle", "sound", "bgm", "BGM_" + stage + round + ".csb")] = File.ReadAllBytes(music);
                 }
+            // its effects (water splashes ...: StagePack.EffectSuffixes) in the stage's place too (Tom 2026-11-20), where the
+            // game reads effects of the stage's own (StagePack.OwnEffects); a stage without keeps the replaced stage's
+            if (Array.IndexOf(StagePack.OwnEffects, stage) >= 0)
+            {
+                var effects = over != null ? Overrides.EffectBytes(game, source)
+                            : Stages.IsCustomCode(source) ? InstalledEffects(game, source)
+                            : StagePack.GameEffects(game, source);
+                foreach (var e in effects) made[StagePack.EffectPath(stage, e.Key)] = e.Value;
+            }
             Write(game, list, stage, source, made);
         }
 
@@ -137,7 +146,26 @@ namespace ExMoreStuff
             // `music`: its own (BGM_<code>.csb) in the stage's music's place, so it plays with it (the stage preview; user
             // 2026-10-15: "when you test a stage it plays the wrong music"); the game plays a stage bank's cues by number
             if (music != null) made[Path.Combine("battle", "sound", "bgm", "BGM_" + stage + ".csb")] = music;
+            // its effects when `files` has them (keyed by StagePack.EffectSuffixes); none: the stage's own. Training Stage's
+            // too (the preview's stage): shared with 12 others, but only Training Stage plays until it's put back
+            foreach (string suffix in StagePack.EffectSuffixes)
+            {
+                byte[] effect;
+                if (files.TryGetValue(suffix, out effect) && effect != null) made[StagePack.EffectPath(stage, suffix)] = effect;
+            }
             Write(game, list, stage, source, made);
+        }
+
+        // an installed custom stage's effects files (suffix -> data), from the patch folder
+        static Dictionary<string, byte[]> InstalledEffects(string game, string code)
+        {
+            var effects = new Dictionary<string, byte[]>();
+            foreach (string suffix in StagePack.EffectSuffixes)
+            {
+                string path = Path.Combine(Game.PatchFolder(game), StagePack.EffectPath(code, suffix));
+                if (File.Exists(path)) effects[suffix] = File.ReadAllBytes(path);
+            }
+            return effects;
         }
 
         // the converted files into the patch folder (what was there moved to the backup folder first), and listed

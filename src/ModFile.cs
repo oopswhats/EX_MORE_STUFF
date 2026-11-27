@@ -28,6 +28,7 @@ namespace ExMoreStuff
             public string Code, Folder;   // the stage it was made from (TRN ...), and where in the archive
             public byte[] Emz, Tex;       // null: the game's
             public readonly Dictionary<string, byte[]> Music = new Dictionary<string, byte[]>();   // "", "2", "3": rounds
+            public readonly Dictionary<string, byte[]> Effects = new Dictionary<string, byte[]>(); // ".vfx.emz" ...: its own (StagePack.EffectSuffixes)
             public string Describe { get { return Stages.Name(Code) + (Folder != "" ? " (" + Folder.Substring(Folder.LastIndexOf('/') + 1) + ")" : ""); } }
         }
 
@@ -106,6 +107,13 @@ namespace ExMoreStuff
                     Match m = MusicFile.Match(NameOf(f.Key));
                     if (m.Success && m.Groups[1].Value.ToUpperInvariant() == s.Code && !s.Music.ContainsKey(m.Groups[2].Value)) s.Music[m.Groups[2].Value] = f.Value;
                 }
+            // its effects (water splashes ...: StagePack.EffectSuffixes): beside it, else anywhere in the mod
+            foreach (Stage s in stages)
+                foreach (var f in files.OrderBy(f => string.Equals(FolderOf(f.Key), s.Folder, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+                {
+                    string code, suffix;
+                    if (StagePack.IsEffectFile(NameOf(f.Key), out code, out suffix) && code == s.Code && !s.Effects.ContainsKey(suffix)) s.Effects[suffix] = f.Value;
+                }
             return stages.OrderBy(s => s.Folder, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Code).ToList();
         }
 
@@ -148,6 +156,10 @@ namespace ExMoreStuff
             var package = new List<KeyValuePair<string, byte[]>> { new KeyValuePair<string, byte[]>(to + ".emz", StagePack.Recode(emz, stage.Code, code)) };
             if (tex != null) package.Add(new KeyValuePair<string, byte[]>(to + ".tex.emz", StagePack.Recode(tex, stage.Code, code)));
             foreach (var m in stage.Music) package.Add(new KeyValuePair<string, byte[]>("BGM_" + code + m.Key + ".csb", m.Value));
+            // its effects under the new code; a mod that brings none played with the game stage's it replaced, so those
+            // come along (a set is never mixed: the effects file and its textures belong together)
+            foreach (var e in stage.Effects.Count > 0 ? stage.Effects : StagePack.GameEffects(game, stage.Code))
+                package.Add(new KeyValuePair<string, byte[]>(code + e.Key, e.Value));
             byte[] png = Png(picture);
             if (png != null) package.Add(new KeyValuePair<string, byte[]>(to + ".png", png));
             Write(package, zipPath);
