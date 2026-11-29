@@ -209,7 +209,11 @@ namespace ExMoreStuff
                     }
                 if (changed) File.WriteAllLines(ConfigPath, lines, Encoding.ASCII);
             }
-            catch (IOException) { }   // the helper still waits for the fight (it notes the speed only after the benchmark started)
+            // the helper still waits for the fight (it notes the speed only after the benchmark started); also when config.ini
+            // can't be written (a player 2026-11-28: "Access to the path ...config.ini is denied": a read-only config.ini,
+            // or Windows' protected folders guarding Documents)
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         const string AsideFolder = "ex_more_stuff_test_aside";
