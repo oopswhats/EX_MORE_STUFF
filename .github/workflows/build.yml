@@ -1,0 +1,23 @@
+# Every push to a branch and every pull request: EXMoreStuff.exe built the same way as on our PCs (build.bat), kept as the
+# run's artifact so a change can be tried without building it.
+name: Build
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: cmd
+        run: build.bat
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: EXMoreStuff
+          path: out/EXMoreStuff.exe

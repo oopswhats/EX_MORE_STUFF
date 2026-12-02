@@ -1,0 +1,48 @@
+# A tag like v1.3.4: that version built on GitHub from the tagged source (make_publish.ps1) and put in a draft release,
+# with the zip's SHA-256 and a build attestation for the zip and the exe, so anyone can check that the download is this
+# source, built here. The tag must match src\AssemblyInfo.cs. Publishing the draft (with its notes) stays a person's step,
+# and so does catalog.json: players are told about a version once it names it, so that comes after the release is out.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write       # the draft release
+  id-token: write       # the attestation's signature
+  attestations: write
+concurrency: release-${{ github.ref_name }}
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The tag matches the version in the source
+        shell: pwsh
+        run: |
+          $parts = [regex]::Match((Get-Content src\AssemblyInfo.cs -Raw), 'AssemblyVersion\("(\d+)\.(\d+)\.(\d+)').Groups | Select-Object -Skip 1 | ForEach-Object Value
+          $version = $parts[0] + "." + $parts[1]
+          if ([int]$parts[2] -gt 0) { $version += "." + $parts[2] }   # as make_publish.ps1 names the zip
+          if ($env:TAG -ne "v$version") { throw "tag $env:TAG, but src\AssemblyInfo.cs says $version" }
+          if (gh release view $env:TAG 2>$null) { throw "a release for $env:TAG already exists: delete it first, or tag a new version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Build and zip
+        shell: pwsh
+        run: .\make_publish.ps1
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $zip = "publish\EXMoreStuff-$env:VERSION.zip"
+          "{0}  EXMoreStuff-{1}.zip" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), $env:VERSION | Set-Content "$zip.sha256" -NoNewline -Encoding ascii
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            publish/EXMoreStuff-*.zip
+            out/EXMoreStuff.exe
+      - name: Draft release
+        shell: pwsh
+        run: gh release create $env:TAG "publish\EXMoreStuff-$env:VERSION.zip" "publish\EXMoreStuff-$env:VERSION.zip.sha256" --draft --verify-tag --title "EX More Stuff $env:VERSION" --generate-notes

@@ -6,6 +6,14 @@ New costumes, stages and music for **Ultra Street Fighter IV** (Steam). Costumes
 
 Get the latest `EXMoreStuff-<version>.zip` from [Releases](../../releases), unzip it anywhere and run `EXMoreStuff.exe`. Windows 10 and 11 already have everything it needs (.NET Framework 4.8). Nothing is installed on your PC: to remove the program, delete its folder.
 
+### If Windows Defender or your browser warns about it
+
+EX More Stuff isn't signed, and every new version is new to Windows, so Defender's automatic check sometimes flags it (often as `Trojan:Win32/Wacatac.B!ml`: the `!ml` means a guess by its machine learning, not known malware). What it does looks like that to a guess: it downloads mods and puts files in the game's folder, Tom's Round BGM mod among them (a `dinput8.dll`, which the game loads). It never asks for administrator rights, and the source is all here.
+
+- Only download it from this page's [Releases](../../releases). A copy from anywhere else may not be ours.
+- Each release is built on GitHub from the source in this repository. Its `.sha256` file has the zip's checksum: `Get-FileHash EXMoreStuff-<version>.zip` in PowerShell must show the same. With the [GitHub CLI](https://cli.github.com), `gh attestation verify EXMoreStuff.exe -R oopswhats/EX_MORE_STUFF` checks that the program itself was built here.
+- If Defender still blocks it, [report it to Microsoft as a false positive](https://www.microsoft.com/en-us/wdsi/filesubmission) and let us know in an issue: once Microsoft clears a version, Defender leaves it alone.
+
 ## Using it
 
 1. It finds your Steam copy of USFIV, or asks for its folder.
@@ -86,7 +94,9 @@ A package is a zip with its files side by side, no folders:
 
 ## Building
 
-`build.bat` compiles `out\EXMoreStuff.exe` with the C# compiler of the Visual Studio 2019 Build Tools, against the .NET Framework 4.8 that comes with Windows; no other libraries. `make_assets.ps1` rebuilds the images in `res\` from `art\`. The tests in `test\` build with `test\build_test.bat <Name>` (each file's first lines say how to run it). Before a release, refresh GameBanana's built-in list with `test\GameBananaSnapshot.cs` (`res\gamebanana.json`).
+`build.bat` compiles `out\EXMoreStuff.exe` with the C# compiler of the Visual Studio 2019 Build Tools (or the newest Visual Studio's, or the one `CSC` names), against the .NET Framework 4.8 that comes with Windows; no other libraries. `make_assets.ps1` rebuilds the images in `res\` from `art\`. The tests in `test\` build with `test\build_test.bat <Name>` (each file's first lines say how to run it). Before a release, refresh GameBanana's built-in list with `test\GameBananaSnapshot.cs` (`res\gamebanana.json`).
+
+GitHub builds every push and pull request (`.github/workflows/build.yml`; the exe is the run's artifact). To release, put the new version in `src\AssemblyInfo.cs`, push, then push a tag with that version (`v1.3.4`, or `v1.4` for 1.4.0): `.github/workflows/release.yml` builds the zip with `make_publish.ps1`, adds its `.sha256` and a build attestation, and makes a draft release to write the notes on and publish. Once it's published, put the version in `catalog.json` too: that is when players' copies are told about it.
 
 ## Credits
 
