@@ -28,7 +28,9 @@ jobs:
           $version = $parts[0] + "." + $parts[1]
           if ([int]$parts[2] -gt 0) { $version += "." + $parts[2] }   # as make_publish.ps1 names the zip
           if ($env:TAG -ne "v$version") { throw "tag $env:TAG, but src\AssemblyInfo.cs says $version" }
-          if (gh release view $env:TAG 2>$null) { throw "a release for $env:TAG already exists: delete it first, or tag a new version" }
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) { throw "a release for $env:TAG already exists: delete it first, or tag a new version" }
+          $global:LASTEXITCODE = 0   # gh's "not found" would otherwise fail the step
           "VERSION=$version" >> $env:GITHUB_ENV
       - name: Build and zip
         shell: pwsh
