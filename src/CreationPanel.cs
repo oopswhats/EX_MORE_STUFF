@@ -312,18 +312,17 @@ namespace ExMoreStuff
         {
             string fighter = record.Item.Fighter;
             if (!CostumePose.WearsGimmicks(fighter)) return true;
-            return MessageBox.Show(FindForm(), "Draw " + Fighters.Name(fighter) + "'s gimmick parts?\n\nYes for most costumes: they're part of what " +
-                Fighters.Name(fighter) + " wears in a fight. No when this costume has its own in their place, so the stock ones don't show over them.",
-                "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes;
+            return Dialog.Ask(this, "Draw " + Fighters.Name(fighter) + "'s gimmick parts?", "Draw them for most costumes: they're part of what " +
+                Fighters.Name(fighter) + " wears in a fight. Leave them out when this costume has its own in their place, so the stock ones don't show over them.",
+                "Draw them", "Leave them out");
         }
 
         // Asked once more before the game makes the pictures of a costume that couldn't be drawn (its confirm said "a
         // second or two each"); from the drawing's thread, the box on the window's
         Func<string, bool> UseGame(string name, int runs)
         {
-            return why => (bool)Invoke((Func<bool>)(() => MessageBox.Show(FindForm(), name + " couldn't be drawn (" + why + "), so the game makes the pictures: it opens " +
-                (runs == 1 ? "once, for a few seconds" : runs + " times, a few seconds each") + ". Go ahead?", "EX More Stuff",
-                MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK));
+            return why => (bool)Invoke((Func<bool>)(() => Dialog.Ask(this, name + " couldn't be drawn", "(" + why + ") So the game makes the pictures: it opens " +
+                (runs == 1 ? "once, for a few seconds" : runs + " times, a few seconds each") + ".", "Go ahead")));
         }
 
         // a pack's colors pictured, each into its zip (PerfTest.PackPictures); as Make does for a costume

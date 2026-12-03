@@ -254,7 +254,7 @@ namespace ExMoreStuff
                 status.Text = "Saved: " + Path.GetFileName(saveTo);
                 try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + saveTo + "\""); } catch (Exception) { }
             }
-            catch (Exception ex) { MessageBox.Show(this, "The banner wasn't saved: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { Dialog.Tell(this, "The banner wasn't saved", ex.Message, true); }
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitleBar(Handle); }

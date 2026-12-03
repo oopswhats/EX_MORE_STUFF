@@ -468,11 +468,11 @@ namespace ExMoreStuff
                 finally { PageWorking(false); }
                 ReloadKeeping(null);
                 if (fixedOnes + off.Count == 0) return;
-                MessageBox.Show(this, "Your costumes were checked for problems in online matches." +
-                                (fixedOnes > 0 ? "\n\n" + fixedOnes + (fixedOnes == 1 ? " was" : " were") + " fixed." : "") +
-                                (off.Count > 0 ? "\n\nSwitched off, with " + InstallCheck.CantBeFixed + ":\n    " + string.Join("\n    ", off) +
-                                                 "\n\nThey would make online matches go out of sync or crash the game. See " + InstallCheck.ListButton + "." : ""),
-                                Text, MessageBoxButtons.OK, off.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, "Your costumes were checked for problems in online matches",
+                            ((fixedOnes > 0 ? fixedOnes + (fixedOnes == 1 ? " was" : " were") + " fixed." : "") +
+                             (off.Count > 0 ? "\n\nSwitched off, with " + InstallCheck.CantBeFixed + ":\n    " + string.Join("\n    ", off) +
+                                              "\n\nThey would make online matches go out of sync or crash the game. See " + InstallCheck.ListButton + "." : "")).TrimStart('\n'),
+                            off.Count > 0);
             }
             finally { checkingOld = false; }
         }
@@ -1715,7 +1715,7 @@ namespace ExMoreStuff
                 choice.Click += (s, e) =>
                 {
                     try { Installer.SetSoundsLike(game, item.Key, pick); }
-                    catch (Exception ex) { MessageBox.Show(this, "Couldn't change it: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                    catch (Exception ex) { errorNote.Say("Couldn't change it", ex.Message); return; }
                     UpdateStatus(pick == 0 ? Fighters.Name(item.Fighter) + "'s costume sounds as usual in rollback games"
                                            : "In rollback games it sounds like " + Fighters.Name(item.Fighter) + "'s " + CostumeLabel(item.Fighter, pick));   // ROLLBACK-NAME
                 };
@@ -2511,7 +2511,7 @@ namespace ExMoreStuff
                     for (int i = 0; i < made.Count; i++) File.Copy(made[i], Path.Combine(folder, name + " - preview " + (i + 1) + ".png"), true);
                     UpdateStatus("Saved " + made.Count + (made.Count == 1 ? " picture" : " pictures") + " next to " + Path.GetFileName(file.Package));
                 }
-                catch (Exception ex) { MessageBox.Show(this, "The pictures weren't saved: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                catch (Exception ex) { errorNote.Say("The pictures weren't saved", ex.Message); }
             };
             if (shots.Count > 0)
                 Task.Run(() => shots.Select(p =>

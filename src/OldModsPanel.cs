@@ -142,7 +142,7 @@ namespace ExMoreStuff
                             (bulk.Already.Count > 0 ? "\n\nAlready in EX More Stuff, left as they are:\n    " + string.Join("\n    ", bulk.Already) : "") +
                             (bulk.Notes.Count > 0 ? "\n\nNote: " + string.Join("\n\n", bulk.Notes) : "");
             if (notAdded.Count > 0) BugReport.Noted("Fix a folder of mods, not added: " + string.Join("; ", notAdded));
-            MessageBox.Show(FindForm(), report, "EX More Stuff", MessageBoxButtons.OK, notAdded.Count + switchedOff > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+            Dialog.Tell(this, "Fix a folder of mods", report, notAdded.Count + switchedOff > 0);
             Say(summary, notAdded.Count + switchedOff > 0);
         }
 

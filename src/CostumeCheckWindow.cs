@@ -165,7 +165,7 @@ namespace ExMoreStuff
             string why = CostumeCheck.TargetProblem(game, source, target);
             if (why != null)
             {
-                MessageBox.Show(this, "The fixed copy can't go there: " + why, "EX More Stuff", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Dialog.Tell(this, "The fixed copy can't go there", why, true);
                 return;
             }
             fixing = true;
