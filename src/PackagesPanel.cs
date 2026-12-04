@@ -32,19 +32,15 @@ namespace ExMoreStuff
 
         // a search over the packages (user 2026-10-26: "need a search function for the package codes section"): every word
         // in its name, fighter, kind, code or zip; the rows that don't match are hidden, so typing goes on in place
-        readonly TextBox search = new TextBox { Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
+        readonly SearchBox search = new SearchBox("Search packages", 240) { Margin = new Padding(S(8), S(8), S(8), S(8)) };   // the rounded box every page has
         readonly Timer typing = new Timer { Interval = 300 };
         readonly Dictionary<Control, string> searched = new Dictionary<Control, string>();   // row -> what the search looks in
         Control noMatch;
 
-        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
-
         public PackagesPanel()
         {
             Controls.Add(list);
-            search.HandleCreated += (s, e) => SendMessage(search.Handle, 0x1501, (IntPtr)1, "Search packages");   // EM_SETCUEBANNER: the grey hint
-            search.TextChanged += (s, e) => { typing.Stop(); typing.Start(); };
+            search.Changed += () => { typing.Stop(); typing.Start(); };
             typing.Tick += (s, e) => { typing.Stop(); ShowMatches(); };
         }
 

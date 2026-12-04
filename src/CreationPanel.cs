@@ -27,11 +27,8 @@ namespace ExMoreStuff
         bool stale, working;
         // a search over the list (user 2026-10-16: "costume creation tab needs a search function"): every word in its name,
         // fighter or zip; it stays put while the rows below it change
-        readonly TextBox search = new TextBox { AccessibleName = "Search", Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
+        readonly SearchBox search = new SearchBox("Search costumes", 240) { Margin = new Padding(S(8), S(8), S(8), S(8)) };   // the rounded box every page has
         readonly Timer typing = new Timer { Interval = 300 };
-
-        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
 
         public event Action<bool> Working;    // pictures being made (the rest of the window waits)
         public event Action<string> Changed;  // a package got new pictures (its key): the window reads its lists again
@@ -40,8 +37,7 @@ namespace ExMoreStuff
         public CreationPanel()
         {
             Controls.Add(list);
-            search.HandleCreated += (s, e) => SendMessage(search.Handle, 0x1501, (IntPtr)1, "Search costumes");   // EM_SETCUEBANNER: the grey hint
-            search.TextChanged += (s, e) => { typing.Stop(); typing.Start(); };
+            search.Changed += () => { typing.Stop(); typing.Start(); };
             typing.Tick += (s, e) => { typing.Stop(); ShowRows(); };
         }
 
