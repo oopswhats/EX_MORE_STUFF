@@ -743,6 +743,24 @@ namespace ExMoreStuff
             int s = I32(emo, 16), nodes = s + I32(emo, s + 8), inverseAt = I32(emo, s + 0x1c), inverse = s + inverseAt;
             var oldWorld = Enumerable.Range(0, mine.Count).Select(i => World(mine, i)).ToList();
             int changed = 0;
+            // a gameplay or effects bone on another parent than the stand-in's (Bison's Alternate 3: RFN on RLeg2, the
+            // Original's on RToe; tester 2026-12-04): hung on the same parent, as the game's
+            // node links have it (parent, first child, next sibling), when that parent is there and comes before it
+            var mineBy = ByName(mine);
+            for (int i = 0; i < mine.Count; i++)
+            {
+                Bone b = mine[i], t;
+                if (!need.ContainsKey(b.Name.ToUpperInvariant()) || !theirBy.TryGetValue(b.Name.ToUpperInvariant(), out t) || t.Parent < 0 || b.Parent < 0) continue;
+                string want = ParentName(theirs, t);
+                if (want == ParentName(mine, b)) continue;
+                Bone np;
+                if (!mineBy.TryGetValue(want, out np)) continue;
+                int to = mine.IndexOf(np);
+                if (to >= i) continue;   // a parent after it: the game may work the nodes out in order
+                Relink(emo, nodes, i, b.Parent, to);
+                b.Parent = to;
+                changed++;
+            }
             foreach (Bone b in mine)
             {
                 Bone t;
@@ -793,6 +811,29 @@ namespace ExMoreStuff
                 }
             }
             return changed;
+        }
+
+        // node `i` moved from parent `from` to parent `to` in the skeleton's links: out of `from`'s children (its first child
+        // or a sibling's next), in as `to`'s last child
+        static void Relink(byte[] emo, int nodes, int i, int from, int to)
+        {
+            const int None = 0xFFFF;
+            Func<int, int, int> get = (n, f) => U16(emo, nodes + n * 80 + f * 2);
+            Action<int, int, int> set = (n, f, v) => Buffer.BlockCopy(BitConverter.GetBytes((ushort)v), 0, emo, nodes + n * 80 + f * 2, 2);
+            int next = get(i, 2);
+            if (get(from, 1) == i) set(from, 1, next);
+            else
+                for (int k = get(from, 1), guard = 0; k != None && guard < 4096; k = get(k, 2), guard++)
+                    if (get(k, 2) == i) { set(k, 2, next); break; }
+            set(i, 0, to);
+            set(i, 2, None);
+            if (get(to, 1) == None) set(to, 1, i);
+            else
+            {
+                int k = get(to, 1);
+                for (int guard = 0; get(k, 2) != None && guard < 4096; guard++) k = get(k, 2);
+                set(k, 2, i);
+            }
         }
 
         static void Transform(byte[] d, int o, double[] m, bool point)
