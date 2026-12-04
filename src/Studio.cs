@@ -299,8 +299,9 @@ namespace ExMoreStuff
             return Emm(header, blocks);
         }
 
-        /// <summary>A color's .col.emb with the part's alpha (the glow's strength under Emission_PS) full, or (`source`, the
-        /// game costume's .col.emb) as it was.</summary>
+        /// <summary>A color's .col.emb with the part's alpha (the glow's strength under Emission_PS) full and its color grey,
+        /// or (`source`, the game costume's .col.emb) as it was. Emission_PS multiplies the texture by the glow color: blue
+        /// on a yellow glove draws green, so the glow gets a grey of the texture's brightness to tint.</summary>
         public static byte[] GlowAlpha(byte[] col, byte[] emo, string fighter, string part, byte[] source)
         {
             var textures = CostumeEdit.Textures(col);
@@ -313,7 +314,13 @@ namespace ExMoreStuff
                 byte[] from = stock != null && t < stock.Count && CostumeEdit.Format(stock[t]) != null ? GameArt.DecodePixels(stock[t], out sw, out sh) : null;
                 if (px == null || (stock != null && (from == null || sw != w || sh != h))) continue;
                 byte[] area = Area(emo, fighter, part, t, w, h);
-                for (int i = 0; i < area.Length; i++) if (area[i] != 0) px[i * 4 + 3] = from != null ? from[i * 4 + 3] : (byte)255;
+                for (int i = 0; i < area.Length; i++)
+                {
+                    if (area[i] == 0) continue;
+                    if (from != null) { Buffer.BlockCopy(from, i * 4, px, i * 4, 4); continue; }   // ponytail: a recolor under the glow goes with it
+                    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = Byte(0.114 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.299 * px[i * 4 + 2]);
+                    px[i * 4 + 3] = 255;
+                }
                 col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(textures[t], px, area));
             }
             return col;
@@ -557,7 +564,8 @@ namespace ExMoreStuff
         {
             public int Costume; public string Part, Tag, Why; public bool Fits; public List<string> Materials;
             public List<string> Gaps = new List<string>();   // where it leaves the copy open (body regions), none when it covers what it replaces
-            public string Bring, BringInto;                  // a part of the same costume that fills those gaps, and the copy's part it takes the place of
+            public string Bring, BringInto;                  // a part that fills those gaps, and the copy's part it takes the place of
+            public int BringFrom;                            // the costume Bring is of: this one's, else (none there fits) another's
         }
 
         /// <summary>A part taken: the copy's part record `Part` is costume `Costume`'s `From`.</summary>
@@ -650,7 +658,7 @@ namespace ExMoreStuff
                                                   CostumeGrid.CostumeName(source) + "'s cloth, so it would hang still or break."
                             : bent ? "Its bones rest a little apart from your copy's; it's moved onto them. Look at it on the fighter." : "Same bones as your copy.",
                     };
-                    if (row.Fits && theirs != null && theirs.ContainsKey(r.Key)) LeftOpen(row, open, theirs, mine, record, donor, baseModel);
+                    if (row.Fits && theirs != null && theirs.ContainsKey(r.Key)) LeftOpen(row, open, theirs, mine, record, donor, baseModel, game, fighter, source);
                     list.Add(row);
                 }
             }
@@ -747,7 +755,8 @@ namespace ExMoreStuff
 
         // A row that fits the bones but leaves `open` (what the copy's part covers alone) uncovered: its gaps named, and the
         // part of the same costume that covers them there, to take along when it fits and the copy has a part in its place.
-        static void LeftOpen(Donor row, List<Spot> open, Dictionary<string, List<Spot>> theirs, Dictionary<string, List<Spot>> mine, string record, byte[] donor, byte[] baseModel)
+        static void LeftOpen(Donor row, List<Spot> open, Dictionary<string, List<Spot>> theirs, Dictionary<string, List<Spot>> mine, string record, byte[] donor, byte[] baseModel,
+                             string game, string fighter, int source)
         {
             var part = new Cloud(theirs[row.Part]);
             var gaps = open.Where(p => !part.Near(p)).ToList();
@@ -761,47 +770,75 @@ namespace ExMoreStuff
             row.Why = "Your copy has no body under its " + mineWhat + " at the " + Join(row.Gaps) + ": with " + costume + "'s " + what + " in its place, holes show there.";
             var fill = theirs.Where(t => !Same(t.Key, row.Part) && !t.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
                 .Select(t => new { t.Key, Covers = gaps.Count(new Cloud(t.Value).Near) }).OrderByDescending(t => t.Covers).FirstOrDefault();
-            if (fill == null || fill.Covers * 2 < gaps.Count) { row.Why += " " + costume + " has nothing there to bring along."; return; }
             bool bent;
-            string fillWhat = Label(fill.Key).ToLowerInvariant();
-            if (CostumeCheck.Fit(donor, Records(donor).First(r => Same(r.Key, fill.Key)).Value, baseModel, out bent).Count > 0)
-            {
+            string from = costume, fillKey = null, fillWhat = fill != null ? Label(fill.Key).ToLowerInvariant() : null;
+            List<Spot> fillSpots = null;
+            if (fill == null || fill.Covers * 2 < gaps.Count) row.Why += " " + costume + " has nothing there to bring along.";
+            else if (CostumeCheck.Fit(donor, Records(donor).First(r => Same(r.Key, fill.Key)).Value, baseModel, out bent).Count > 0)
                 row.Why += " " + costume + " covers them with its " + fillWhat + ", which swings by its own cloth bones and can't come over.";
-                return;
+            else { fillKey = fill.Key; fillSpots = theirs[fill.Key]; row.BringFrom = row.Costume; }
+            if (fillKey == null)
+            {
+                // another costume's part then (the Original's arm skin under a T-shirt)
+                var other = Cover(game, fighter, source, baseModel, gaps, out fillSpots);
+                if (other == null) return;
+                fillKey = other.Part;
+                row.BringFrom = other.Costume;
+                from = CostumeGrid.CostumeName(other.Costume);
+                fillWhat = Label(other.Part).ToLowerInvariant();
             }
-            var near = new Cloud(theirs[fill.Key]);
+            var near = new Cloud(fillSpots);
             var into = mine.Where(m => !Same(m.Key, record) && !m.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
                 .Select(m => new { m.Key, Shared = m.Value.Count(near.Near), All = m.Value.Count })
                 .Where(m => m.All > 0 && m.Shared * 5 >= m.All * 4)   // a part of the copy it covers (80%): taking its place hides nothing that shows
-                .OrderByDescending(m => Same(m.Key, fill.Key) || Label(m.Key) == Label(fill.Key)).ThenByDescending(m => m.Shared).FirstOrDefault();
-            if (into == null || into.Shared == 0) { row.Why += " " + costume + "'s " + fillWhat + " covers them, but your copy has no part in its place."; return; }
-            row.Bring = fill.Key;
+                .OrderByDescending(m => Same(m.Key, fillKey) || Label(m.Key) == Label(fillKey)).ThenByDescending(m => m.Shared).FirstOrDefault();
+            if (into == null || into.Shared == 0) { row.Why += " " + from + "'s " + fillWhat + " covers them, but your copy has no part in its place."; row.BringFrom = 0; return; }
+            row.Bring = fillKey;
             row.BringInto = into.Key;
-            row.Why += " " + costume + "'s " + fillWhat + " covers them: take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
+            row.Why += " " + from + "'s " + fillWhat + " covers them: take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
         }
 
-        /// <summary>What hiding a part leaves open, and what fills it.</summary>
-        public sealed class HideGap { public List<string> Gaps; public Donor Fill; public string Into; }
+        /// <summary>What hiding a part leaves open, what floats with it gone, and what fills the holes.</summary>
+        public sealed class HideGap { public List<string> Gaps = new List<string>(), Along = new List<string>(); public Donor Fill; public string Into; }
 
         /// <summary>Whether hiding `part` of `emo` opens holes (a costume has no body under its shoes: the feet show as
         /// stumps), named by body region, with the part of one of the fighter's game costumes that covers them, to take in
-        /// the place of the hidden part's (`base`: the copy's bones, for the fit); null when nothing opens.</summary>
+        /// the place of the hidden part's (`base`: the copy's bones, for the fit); and the pieces that only hang on it (an
+        /// ankle band on the shoe), left floating; null when nothing opens or floats.</summary>
         public static HideGap HideGaps(string game, string fighter, int source, byte[] baseModel, byte[] emo, string part)
         {
             var mine = Spots(emo, true);
             List<Spot> own;
-            if (!mine.TryGetValue(part, out own)) return null;
-            var others = new Cloud(mine.Where(m => !Same(m.Key, part)).SelectMany(m => m.Value));
-            var open = own.Where(p => !others.Near(p) && !p.Bone.StartsWith("SCD", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!mine.TryGetValue(part, out own) || own.Count == 0) return null;
+            var on = new Cloud(own);   // a piece smaller than the part, half of it on it, little on anything else: it hangs on it
+            var along = mine.Where(m => !Same(m.Key, part) && !Same(m.Key, TrimMaterial) && m.Value.Count > 0 && m.Value.Count < own.Count && m.Value.Count(on.Near) * 2 >= m.Value.Count).Where(m =>
+            {
+                var rest = new Cloud(mine.Where(o => !Same(o.Key, part) && !Same(o.Key, m.Key)).SelectMany(o => o.Value));
+                return m.Value.Count(rest.Near) * 4 < m.Value.Count;   // under a quarter of it on anything else
+            }).Select(m => m.Key).ToList();
+            var gone = new[] { part }.Concat(along).ToList();
+            var others = new Cloud(mine.Where(m => !gone.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(m => m.Value));
+            var open = gone.SelectMany(g => mine[g]).Where(p => !others.Near(p) && !p.Bone.StartsWith("SCD", StringComparison.OrdinalIgnoreCase)).ToList();
             var bones = open.GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList();
-            if (bones.Count == 0) return null;
+            var gap = new HideGap { Along = along, Into = RecordOf(emo, part) };
+            if (bones.Count == 0) return along.Count > 0 ? gap : null;
             open = open.Where(p => bones.Contains(p.Bone)).ToList();
-            var gap = new HideGap { Gaps = Regions(bones), Into = RecordOf(emo, part) };
+            gap.Gaps = Regions(bones);
             if (gap.Gaps.Count == 0) gap.Gaps.Add("its place");
-            // a part of another costume that covers the holes: skin before clothes (bare feet for shoes hidden), then the one
-            // covering the most, then the smallest (it brings the least else along)
+            List<Spot> spots;
+            gap.Fill = Cover(game, fighter, source, baseModel, open, out spots);
+            return gap;
+        }
+
+        // the part of one of the fighter's game costumes (`source`'s aside: its own part is what's there) that covers `open`
+        // and fits: skin before clothes (bare feet for shoes hidden), then the one covering the most, then the smallest (it
+        // brings the least else along); null when none covers half
+        static Donor Cover(string game, string fighter, int source, byte[] baseModel, List<Spot> open, out List<Spot> spots)
+        {
+            Donor fill = null;
+            spots = null;
             Tuple<int, int, int> best = null;
-            foreach (int c in Owned(game, fighter).Where(c => c != source))   // (the source's own part is what's there)
+            foreach (int c in Owned(game, fighter).Where(c => c != source))
             {
                 string path;
                 if (!CostumeSwaps.CostumeFiles(game, fighter, c).TryGetValue(".obj.emo", out path)) continue;
@@ -817,11 +854,12 @@ namespace ExMoreStuff
                     var score = Tuple.Create(skin ? 1 : 0, covers, -theirs[r.Key].Count);
                     if (best != null && Comparer<Tuple<int, int, int>>.Default.Compare(score, best) <= 0) continue;
                     best = score;
-                    gap.Fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
-                                           Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them." };
+                    spots = theirs[r.Key];
+                    fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
+                                       Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them." };
                 }
             }
-            return gap;
+            return fill;
         }
 
         // bones as body regions a player reads: LArm1 and RArm1 -> "upper arms"
@@ -847,7 +885,7 @@ namespace ExMoreStuff
             return sides.GroupBy(s => s.Key).OrderBy(g => sides.FindIndex(s => s.Key == g.Key)).Select(g =>
             {
                 var at = g.Select(s => s.Value).Distinct().ToList();
-                if ((at.Contains("left") && at.Contains("right")) || g.Key == "finger") return g.Key == "toes" ? "toes" : g.Key + "s";
+                if ((at.Contains("left") && at.Contains("right")) || g.Key == "finger") return g.Key == "toes" ? "toes" : g.Key == "foot" ? "feet" : g.Key + "s";
                 return at.Contains("left") ? "left " + g.Key : at.Contains("right") ? "right " + g.Key : g.Key;
             }).ToList();
         }

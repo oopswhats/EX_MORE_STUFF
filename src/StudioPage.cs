@@ -218,6 +218,7 @@ namespace ExMoreStuff
             if (part == null) return;
             byte[] emo = edit.Get(".obj.emo");
             bool hide = !Studio.IsHidden(emo, part);
+            var along = new List<string>();
             if (hide && Base() != null)
             {
                 // a costume has no body under its clothes: hiding them can open holes; say where, and what covers them
@@ -227,20 +228,27 @@ namespace ExMoreStuff
                 finally { Cursor = Cursors.Default; }
                 if (gap != null)
                 {
-                    var choices = new List<string> { "Cancel", "Hide anyway" };
-                    if (gap.Fill != null && gap.Into != null) choices.Add("Take " + CostumeGrid.CostumeName(gap.Fill.Costume) + "'s " + Pretty(gap.Fill.Part).ToLowerInvariant() + " instead");
-                    int answer = Dialog.Choose(this, "Hiding the " + Pretty(part).ToLowerInvariant() + " leaves holes",
-                        "Your copy has no body under its " + Pretty(part).ToLowerInvariant() + ": the " + Studio.Join(gap.Gaps) + " would show open. " +
-                        (gap.Fill != null && gap.Into != null ? gap.Fill.Why + " Taking it puts it in place of your " + Pretty(gap.Into).ToLowerInvariant() + "."
-                                                              : "No costume of " + Fighters.Name(Fighter) + " in your game has a part that covers them."),
+                    // pieces that hang on it alone (an ankle band on the shoe) go with it, said so on the button
+                    string what = Pretty(part).ToLowerInvariant(), with = Studio.Join(gap.Along.Select(p => Pretty(p).ToLowerInvariant()).ToList());
+                    bool holes = gap.Gaps.Count > 0, fill = holes && gap.Fill != null && gap.Into != null;
+                    var choices = new List<string> { "Cancel", gap.Along.Count > 0 ? "Hide the " + what + " and " + with : "Hide anyway" };
+                    if (fill) choices.Add("Take " + CostumeGrid.CostumeName(gap.Fill.Costume) + "'s " + Pretty(gap.Fill.Part).ToLowerInvariant() + " instead");
+                    int answer = Dialog.Choose(this, "Hiding the " + what + (holes ? " leaves holes" : " leaves pieces floating"),
+                        (holes ? "Your copy has no body under its " + what + ": the " + Studio.Join(gap.Gaps) + " would show open. " +
+                                 (fill ? gap.Fill.Why + " Taking it puts it in place of your " + Pretty(gap.Into).ToLowerInvariant() + "."
+                                       : "No costume of " + Fighters.Name(Fighter) + " in your game has a part that covers them.") : "") +
+                        (gap.Along.Count > 0 ? (holes ? " " : "") + "The " + with + " only " + (gap.Along.Count > 1 ? "hang" : "hangs") + " on it and would float, so " +
+                                               (gap.Along.Count > 1 ? "they go" : "it goes") + " with it." : ""),
                         false, choices.ToArray());
                     if (answer == 0) return;
                     if (answer == 2) { Take(gap.Into, gap.Fill, false); return; }
+                    along = gap.Along;
                 }
             }
             if (Base() == null) { edit.Set(".obj.emo", Studio.Hidden(emo, part, hide, firstModel)); Remodel(); return; }
             var hidden = Hidden(emo).Where(p => !Same(p, part)).ToList();
             if (hide) hidden.Add(part);
+            hidden.AddRange(along.Where(p => !hidden.Contains(p, StringComparer.OrdinalIgnoreCase)));
             SetModel(Studio.Trimmed(emo, Base()), hidden, null);
         }
 
@@ -339,7 +347,7 @@ namespace ExMoreStuff
             Task.Run(() =>
             {
                 Studio.Take(game, fighter, zip, record, donor.Costume, donor.Part, cols, emms, ref nml);
-                if (bring) Studio.Take(game, fighter, zip, donor.BringInto, donor.Costume, donor.Bring, cols, emms, ref nml);
+                if (bring) Studio.Take(game, fighter, zip, donor.BringInto, donor.BringFrom, donor.Bring, cols, emms, ref nml);
                 return nml;
             }).ContinueWith(t => OnWindow(() =>
             {

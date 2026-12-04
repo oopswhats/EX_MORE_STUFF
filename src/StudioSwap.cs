@@ -139,9 +139,9 @@ namespace ExMoreStuff
             bring.Visible = can;
             if (can)
             {
-                bring.Text = (bringToo ? "✓ " : "") + "Also take " + row.From + "'s " + Studio.Label(row.Donor.Bring).ToLowerInvariant() + ", in place of your " + Studio.Label(row.Donor.BringInto).ToLowerInvariant();
+                bring.Text = (bringToo ? "✓ " : "") + "Also take " + CostumeGrid.CostumeName(row.Donor.BringFrom) + "'s " + Studio.Label(row.Donor.Bring).ToLowerInvariant() + ", in place of your " + Studio.Label(row.Donor.BringInto).ToLowerInvariant();
                 bring.Primary = bringToo;
-                bring.AccessibleName = "Also take " + row.From + "'s " + Studio.Label(row.Donor.Bring) + " to fill the gaps, " + (bringToo ? "on" : "off");
+                bring.AccessibleName = "Also take " + CostumeGrid.CostumeName(row.Donor.BringFrom) + "'s " + Studio.Label(row.Donor.Bring) + " to fill the gaps, " + (bringToo ? "on" : "off");
             }
             foreach (FlatButton b in new[] { same, every, use, bring }) b.Invalidate();
         }
