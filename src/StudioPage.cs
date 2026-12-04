@@ -24,9 +24,11 @@ namespace ExMoreStuff
         readonly Label keepText = Small("");
         readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
         readonly FlatButton glowColor = new FlatButton("Glow color...") { AccessibleName = "Glow color" };
-        // the glow's strength: − and + buttons, 0.05 a step (user 2026-12-04: the slider jumped to extremes), 0 off, up to 3
+        // the glow's strength (user 2026-12-04: the slider jumped to extremes): − and + buttons, 0.1 a step, or a value typed
+        // in the box between them (Enter, or leaving it); 0 off, up to 3
         readonly FlatButton glowLess = new FlatButton("−") { AccessibleName = "Less glow" }, glowMore = new FlatButton("+") { AccessibleName = "More glow" };
-        const double GlowStep = 0.05, GlowMax = 3.0, GlowStart = 0.5;   // GlowStart: a glow color picked while it's off
+        readonly TextBox glowBox = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), TextAlign = HorizontalAlignment.Center, AccessibleName = "Glow strength, 0 is off" };
+        const double GlowStep = 0.1, GlowMax = 3.0, GlowStart = 0.5;   // GlowStart: a glow color picked while it's off
         double glowValue;
         readonly Label glowText = Small("");
         readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
@@ -77,7 +79,11 @@ namespace ExMoreStuff
             row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, S(10), 0, S(2)); row(glowText, 1);
             glowColor.Height = S(36);
             var stepper = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
-            foreach (FlatButton b in new[] { glowLess, glowMore }) { b.Size = new Size(S(52), S(36)); b.Margin = new Padding(0, 0, S(6), 0); stepper.Controls.Add(b); }
+            glowLess.Size = glowMore.Size = new Size(S(40), S(36));
+            glowBox.Width = S(56);
+            glowLess.Margin = glowMore.Margin = new Padding(0, 0, S(4), 0);
+            glowBox.Margin = new Padding(0, S(5), S(4), 0);
+            stepper.Controls.AddRange(new Control[] { glowLess, glowBox, glowMore });
             row(stepper, 1); row(glowColor, 1);
             trimLine.Height = S(36);
             row(trimLine, 2);
@@ -101,14 +107,17 @@ namespace ExMoreStuff
             putBack.Click += (s, e) => PutPartBack();
             glowLess.Click += (s, e) => StepGlow(-1);
             glowMore.Click += (s, e) => StepGlow(+1);
+            glowBox.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; TypedGlow(); } };
+            glowBox.Leave += (s, e) => TypedGlow();
             glowColor.Click += (s, e) => PickGlow();
             trimLine.Click += (s, e) => ToggleTrim();
             takePart.Click += (s, e) => TakePart();
             checkSave.Click += async (s, e) => await CheckAndSave();
             tips.SetToolTip(takePart, "The same part (or another) from one of the fighter's other costumes in your game, put in this one's place");
             tips.SetToolTip(trimLine, "A glowing line along the part's open edges (cuffs, hems, collar), in its glow color: one for all colors");
-            tips.SetToolTip(glowLess, "Less glow (0.05 a click); 0 is off");
-            tips.SetToolTip(glowMore, "More glow (0.05 a click): the game's own glowing material, as C.Viper's neon lines");
+            tips.SetToolTip(glowLess, "Less glow (0.1 a click); 0 is off");
+            tips.SetToolTip(glowMore, "More glow (0.1 a click): the game's own glowing material, as C.Viper's neon lines");
+            tips.SetToolTip(glowBox, "Type a strength from 0 (off) to 3, then Enter");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
             tips.SetToolTip(keep, "100%: every fold and shadow as it was. Lower: a flatter color");
             tips.SetToolTip(putBack, "The part as the game's costume this was copied from has it: its colors, shown again");
@@ -215,10 +224,10 @@ namespace ExMoreStuff
             putBack.Text = "Put it back";
             Color glow; double strength;
             Studio.Glow(on ? edit.Emm(Own) : null, part, out glow, out strength);
-            glowValue = Math.Max(0, Math.Min(GlowMax, Math.Round(strength / GlowStep) * GlowStep));
+            glowValue = Math.Round(Math.Max(0, Math.Min(GlowMax, strength)), 2);
             SyncGlowText();
             glowColor.Fill = glow != Color.Empty ? glow : (Color?)null;
-            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowLess, glowMore, glowColor }) c.Enabled = on;
+            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowLess, glowMore, glowBox, glowColor }) c.Enabled = on;
             glowLess.Enabled = on && glowValue > 0;
             glowMore.Enabled = on && glowValue < GlowMax;
             trimLine.Enabled = on && Base() != null;
@@ -479,13 +488,29 @@ namespace ExMoreStuff
             Remodel();
         }
 
-        void SyncGlowText() { glowText.Text = glowValue <= 0 ? "off" : glowValue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); }
+        void SyncGlowText()
+        {
+            glowText.Text = glowValue <= 0 ? "off" : glowValue.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture);
+            glowBox.Text = glowValue.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture);
+        }
 
         // − or + clicked: one step, then the part glows at it (0: its glow put out)
-        void StepGlow(int direction)
+        void StepGlow(int direction) { GlowAt(glowValue + direction * GlowStep); }
+
+        // a strength typed in the box (a comma for the point works too); not a number: the box shows the one in use again
+        void TypedGlow()
         {
-            double next = Math.Max(0, Math.Min(GlowMax, Math.Round((glowValue + direction * GlowStep) / GlowStep) * GlowStep));
-            if (next == glowValue) return;
+            double typed;
+            string text = glowBox.Text.Trim().Replace(',', '.');
+            if (text.Length == 0 || !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out typed)) { SyncGlowText(); return; }
+            GlowAt(typed);
+        }
+
+        // the glow at `strength` (kept within 0-3, to 2 places), then the part glows at it (0: its glow put out)
+        void GlowAt(double strength)
+        {
+            double next = Math.Round(Math.Max(0, Math.Min(GlowMax, strength)), 2);
+            if (next == glowValue) { SyncGlowText(); return; }
             glowValue = next;
             SyncGlowText();
             glowLess.Enabled = glowValue > 0;

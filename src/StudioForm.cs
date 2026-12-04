@@ -266,20 +266,32 @@ namespace ExMoreStuff
             catch (Exception ex) { ErrorNote.Show(this, "The copy wasn't made", ex.Message); return; }
             ShowMine();
             int at = studio.FindIndex(r => string.Equals(r.Package, zip, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0) { mine.SelectedIndex = at; Open(); }
+            if (at >= 0) { mine.SelectedIndex = at; Open(true); }
         }
 
-        void Open()
+        // `fresh`: the copy New Costume Edit just made. Closed with nothing saved into it (no changes, or Close without
+        // saving), it's no edit at all: off the dock, its zip to the Recycle Bin (user 2026-12-04)
+        void Open(bool fresh = false)
         {
             Installed record = Picked;
             if (record == null) return;
             string docked = record.Source == Docked.Source ? record.Package : null;
+            bool kept;
             using (var viewer = new CostumeViewer(game, record.Item.Prefix, Weight.Name(record), null, new CostumeEdit(game, record, docked)))
             {
                 viewer.StartOnParts();
                 viewer.ShowDialog(this);
                 PutIn |= viewer.PutIn;   // put in through Check and save
+                kept = viewer.Saved || viewer.PutIn;
             }
+            if (fresh && !kept && docked != null)
+                try
+                {
+                    Docked.Remove(docked);
+                    if (File.Exists(docked)) PackagesPanel.RecycleZip(docked);
+                    Studio.Forget(docked);
+                }
+                catch (Exception) { }
             ShowMine();
         }
 
