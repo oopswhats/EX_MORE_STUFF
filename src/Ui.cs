@@ -12,22 +12,35 @@ using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
-    // The screen's scaling (redesign phase 6): the layout's numbers, made at 100% (96 DPI), go through S(), so the window
-    // can lay itself out at Windows' scaling instead of being stretched by it. Fonts are in points and grow by themselves.
-    // (Until EX says it's DPI aware, Windows tells it 96 DPI on every screen: S() is 1 and nothing changes.)
+    // The screen's scaling (redesign phase 6): EX is DPI aware (app.manifest), so Windows no longer stretches its
+    // pictures of the window; the layout's numbers, made at 100% (96 DPI), go through S() instead. Fonts are in points
+    // and grow by themselves. Windows' Make text bigger (Accessibility > Text size) grows the whole window with the text,
+    // so the text still fits where it goes.
     static class Dpi
     {
         public static readonly float Scale;
-        // lab: EXMS_SCALE=1.5 lays out and draws as at 150% on any screen (FormShot's shots at each scaling)
+        // what fonts grow by beyond the screen's own scaling: the text size; in the lab, EXMS_SCALE=1.5 lays out and draws
+        // as at 150% on any screen (FormShot's shots at each scaling)
         public static readonly float FontBoost = 1;
 
         static Dpi()
         {
-            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Scale = g.DpiX / 96f;
+            float screen;
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) screen = g.DpiX / 96f;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility"))
+                {
+                    object text = key != null ? key.GetValue("TextScaleFactor") : null;   // 100-225 (%), none: 100
+                    if (text is int && (int)text > 100 && (int)text <= 225) FontBoost = (int)text / 100f;
+                }
+            }
+            catch (Exception) { }
+            Scale = screen * FontBoost;
             float lab;
             if (float.TryParse(Environment.GetEnvironmentVariable("EXMS_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lab) && lab > 0)
             {
-                FontBoost = lab / Scale;
+                FontBoost = lab / screen;
                 Scale = lab;
             }
         }
