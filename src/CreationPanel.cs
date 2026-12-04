@@ -99,6 +99,7 @@ namespace ExMoreStuff
             var controls = new List<Control>
             {
                 new Heading("Costume creation", width),
+                NewBar(width),
                 new Heading("Costume check", width),
                 CheckBar(width),
                 new Heading("Color pictures", width),
@@ -482,7 +483,7 @@ namespace ExMoreStuff
                 };
                 showResults.Click += (s, e) => ShowCheck();
             }
-            int textHeight = TextRenderer.MeasureText(CheckCard.About, Theme.Font(10.5f), new Size(width - 16 - 32, 0), TextFormatFlags.WordBreak).Height;
+            int textHeight = TextRenderer.MeasureText(checkBar.About, Theme.Font(10.5f), new Size(width - 16 - 32, 0), TextFormatFlags.WordBreak).Height;
             int y = 14 + textHeight + 12;
             checkBar.Size = new Size(width - 16, y + 36 + 16);
             checkInstalled.Location = new Point(16, y);
@@ -492,11 +493,50 @@ namespace ExMoreStuff
             return checkBar;
         }
 
-        // what the check does and its buttons on a card, as a costume's row
+        // New costume...: a copy of a fighter's Original (or a costume of the player's own) to edit, docked (CostumeEdit.NewCostume)
+        readonly FlatButton newCostume = new FlatButton("New costume...", true);
+        CheckCard newBar;
+
+        Control NewBar(int width)
+        {
+            if (newBar == null)
+            {
+                newBar = new CheckCard { Margin = new Padding(8, 2, 8, 8), About = "Start a costume of your own from a fighter's Original (or one of your costumes): a copy in a free slot, " +
+                                                                               "docked (out of the game) and opened in the editor, where its colors and materials change." };
+                newBar.Controls.Add(newCostume);
+                newCostume.Click += (s, e) => NewCostume();
+            }
+            int textHeight = TextRenderer.MeasureText(newBar.About, Theme.Font(10.5f), new Size(width - 16 - 32, 0), TextFormatFlags.WordBreak).Height;
+            int y = 14 + textHeight + 12;
+            newBar.Size = new Size(width - 16, y + 36 + 16);
+            newCostume.Location = new Point(16, y);
+            return newBar;
+        }
+
+        void NewCostume()
+        {
+            if (working || !Game.IsGameFolder(game)) return;
+            string fighter, name; int from;
+            using (var dialog = new NewCostumeDialog(game, null))
+            {
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                fighter = dialog.Fighter; from = dialog.From; name = dialog.CostumeName;
+            }
+            string zip;
+            try { zip = CostumeEdit.NewCostume(game, fighter, from, name); }
+            catch (Exception ex) { Say("The costume wasn't made: " + ex.Message, true); return; }
+            Fill(true);
+            Installed made = Docked.Load().FirstOrDefault(r => string.Equals(r.Package, zip, StringComparison.OrdinalIgnoreCase));
+            if (made == null) { Say("The costume was made (" + Path.GetFileName(zip) + ") but couldn't be opened", true); return; }
+            Say(Weight.Name(made) + ": made as " + Fighters.Name(fighter) + " " + made.Item.Slot.ToString("D2") + ", docked (out of the game)");
+            View(made);
+        }
+
+        // what the check does (or New costume's card: About) and its buttons on a card, as a costume's row
         class CheckCard : Clear
         {
-            public const string About = "Finds what breaks a costume: online desyncs (bones the fight uses sitting differently from the costume a player without it sees), " +
-                                        "parts that draw white, missing files. Only the files are read, so the game can stay open. A fix always goes into a copy.";
+            public string About = "Finds what breaks a costume: online desyncs (bones the fight uses sitting differently from the costume a player without it sees), " +
+                                  "parts that draw white, missing files. Only the files are read, so the game can stay open. A fix always goes into a copy.";
 
             protected override void OnPaint(PaintEventArgs e)
             {
