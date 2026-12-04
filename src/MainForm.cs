@@ -618,12 +618,14 @@ namespace ExMoreStuff
             int right = header.Width - S(14);
             folderButton.Location = new Point(right - folderButton.Width, (header.Height - folderButton.Height) / 2);
             if (folderButton.Folder != null) right = folderButton.Left - S(12);   // a page without a folder: no room kept for it
-            // "⚠ Warnings (3)", or just "⚠ 3" when the tabs need the room (as the update button does)
+            // "⚠ Warnings (3)", or just "⚠ 3" when the tabs need the room (as the update button does). Picked as if the
+            // folder button were there, so it's the same on a page without one and doesn't jump between pages.
+            int room = (folderButton.Folder != null ? right : folderButton.Left - S(12)) - tabsEnd - S(8);
             foreach (string text in new[] { "⚠ Warnings (" + lockedCount + ")", "⚠ " + lockedCount })
             {
                 lockedCostumes.Text = text;
                 lockedCostumes.Size = new Size(TextRenderer.MeasureText(text, lockedCostumes.Font).Width + S(24), S(36));
-                if (right - lockedCostumes.Width >= tabsEnd + S(8)) break;
+                if (lockedCostumes.Width <= room) break;
             }
             lockedCostumes.Location = new Point(right - lockedCostumes.Width, (header.Height - lockedCostumes.Height) / 2);
             right = lockedCostumes.Left - S(12);
@@ -768,7 +770,9 @@ namespace ExMoreStuff
             else if (settingsTab.Selected) path = AppFolders.Root;
             else if (createTab.Selected)
             {
-                if (openTool == null || openTool == "packages") path = AppFolders.Mods;
+                // Free codes and the Uploading Guide are about the player's own mods: their folder too, so the header
+                // keeps its shape from one Create page to the next
+                if (openTool == null || openTool == "packages" || openTool == "freecodes" || openTool == "guide") path = AppFolders.Mods;
                 else if (openTool == "music") path = AppFolders.Music;
                 else if (openTool == "storage" && haveGame) path = Game.PatchFolder(game);
                 else if (openTool == "oldmods" && haveGame) { path = game; name = "Game folder"; }
