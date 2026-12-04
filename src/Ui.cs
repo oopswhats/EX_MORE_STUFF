@@ -328,8 +328,9 @@ namespace ExMoreStuff
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
-            if (m.Msg != 0x000F || !Focused || !ShowFocusCues || Width < 4 || Height < 4) return;   // WM_PAINT
-            using (Graphics g = CreateGraphics())
+            // WM_PAINT; WM_PRINTCLIENT (a picture of the window: DrawToBitmap) draws into the device context it brings
+            if ((m.Msg != 0x000F && m.Msg != 0x0318) || !Focused || !ShowFocusCues || Width < 4 || Height < 4) return;
+            using (Graphics g = m.Msg == 0x0318 ? Graphics.FromHdc(m.WParam) : CreateGraphics())
             using (var path = Theme.Rounded(new RectangleF(S(1f), S(1f), Width - S(2f) - 1, Height - S(2f) - 1), S(6)))
             using (var pen = new Pen(Theme.AccentHover, S(2f)))
             {
