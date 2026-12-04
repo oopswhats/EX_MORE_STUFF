@@ -8,9 +8,34 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
+    // The screen's scaling (redesign phase 6): the layout's numbers, made at 100% (96 DPI), go through S(), so the window
+    // can lay itself out at Windows' scaling instead of being stretched by it. Fonts are in points and grow by themselves.
+    // (Until EX says it's DPI aware, Windows tells it 96 DPI on every screen: S() is 1 and nothing changes.)
+    static class Dpi
+    {
+        public static readonly float Scale;
+        // lab: EXMS_SCALE=1.5 lays out and draws as at 150% on any screen (FormShot's shots at each scaling)
+        public static readonly float FontBoost = 1;
+
+        static Dpi()
+        {
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Scale = g.DpiX / 96f;
+            float lab;
+            if (float.TryParse(Environment.GetEnvironmentVariable("EXMS_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lab) && lab > 0)
+            {
+                FontBoost = lab / Scale;
+                Scale = lab;
+            }
+        }
+
+        public static int S(int n) { return (int)Math.Round(n * Scale); }
+        public static float S(float n) { return n * Scale; }
+    }
+
     // EX More Stuff's look: dark charcoal panels over a dimmed copy of the background art, the icon's orange as the
     // accent, Segoe UI. Every control here is drawn by hand and lets the background show through.
     static class Theme
@@ -51,7 +76,7 @@ namespace ExMoreStuff
         {
             string key = family + size;
             Font font;
-            if (!fonts.TryGetValue(key, out font)) fonts[key] = font = new Font(family, size);
+            if (!fonts.TryGetValue(key, out font)) fonts[key] = font = new Font(family, size * Dpi.FontBoost);
             return font;
         }
 
@@ -248,7 +273,7 @@ namespace ExMoreStuff
         protected override void OnPaint(PaintEventArgs e)
         {
             using (var fill = new SolidBrush(Theme.Strip)) e.Graphics.FillRectangle(fill, ClientRectangle);
-            using (var pen = new Pen(Accent ? Theme.Accent : Theme.Line, Accent ? 2 : 1)) e.Graphics.DrawLine(pen, 0, LineOnTop ? 0 : Height - 1, Width, LineOnTop ? 0 : Height - 1);
+            using (var pen = new Pen(Accent ? Theme.Accent : Theme.Line, Accent ? S(2) : 1)) e.Graphics.DrawLine(pen, 0, LineOnTop ? 0 : Height - 1, Width, LineOnTop ? 0 : Height - 1);
         }
     }
 
@@ -271,7 +296,7 @@ namespace ExMoreStuff
             Primary = primary;
             Font = Theme.Bold(9.5f);
             Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 36, 36);
+            Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(36), S(36));
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -290,7 +315,7 @@ namespace ExMoreStuff
             else if (Primary) { fill = down ? Theme.AccentDown : hover ? Theme.AccentHover : Theme.Accent; text = Theme.OnAccent; }
             else { fill = down ? Theme.ButtonDown : hover ? Theme.ButtonHover : Theme.Button; text = Theme.Text; }
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (var path = Theme.Rounded(r, 7))
+            using (var path = Theme.Rounded(r, S(7)))
             using (var brush = new SolidBrush(fill))
             {
                 e.Graphics.FillPath(brush, path);
@@ -300,8 +325,8 @@ namespace ExMoreStuff
             else
             {
                 // two lines: the text, and a smaller one under it ("UPDATE" over "2 New Mods": user 2026-10-14)
-                Theme.Draw(e.Graphics, Text, Font, text, new Rectangle(0, 2, Width, Height / 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.SingleLine);
-                Theme.Draw(e.Graphics, Sub, Theme.Font(8.5f), text, new Rectangle(0, Height / 2, Width, Height / 2 - 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.SingleLine);
+                Theme.Draw(e.Graphics, Text, Font, text, new Rectangle(0, S(2), Width, Height / 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.SingleLine);
+                Theme.Draw(e.Graphics, Sub, Theme.Font(8.5f), text, new Rectangle(0, Height / 2, Width, Height / 2 - S(2)), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.SingleLine);
             }
         }
 
@@ -312,7 +337,7 @@ namespace ExMoreStuff
     // page's button opens (MainForm points it at the open page's folder; none hides it).
     class FolderButton : Clear
     {
-        static readonly Font Icon = new Font("Segoe MDL2 Assets", 15f);
+        static readonly Font Icon = new Font("Segoe MDL2 Assets", 15f * Dpi.FontBoost);
         bool hover, down;
         public string Folder { get; private set; }
 
@@ -320,7 +345,7 @@ namespace ExMoreStuff
         {
             Font = Theme.Font(8f);
             Cursor = Cursors.Hand;
-            Size = new Size(84, 46);
+            Size = new Size(S(84), S(46));
         }
 
         public void SetFolder(string folder, string name)
@@ -348,8 +373,8 @@ namespace ExMoreStuff
         {
             Smooth(e.Graphics);
             Color icon = down ? Theme.AccentDown : hover ? Theme.AccentHover : Theme.Text;
-            Theme.Draw(e.Graphics, "", Icon, icon, new Rectangle(0, 0, Width, 26), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            Theme.Draw(e.Graphics, Text, Font, hover ? Theme.Text : Theme.Muted, new Rectangle(0, 26, Width, Height - 26),
+            Theme.Draw(e.Graphics, "", Icon, icon, new Rectangle(0, 0, Width, S(26)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Theme.Draw(e.Graphics, Text, Font, hover ? Theme.Text : Theme.Muted, new Rectangle(0, S(26), Width, Height - S(26)),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
     }
@@ -363,19 +388,19 @@ namespace ExMoreStuff
 
         public HeartButton()
         {
-            Size = new Size(20, 20);
+            Size = new Size(S(20), S(20));
             Cursor = Cursors.Hand;
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
-        protected override void OnPaint(PaintEventArgs e) { Draw(e.Graphics, ClientRectangle, on, hover, 10f); }
+        protected override void OnPaint(PaintEventArgs e) { Draw(e.Graphics, ClientRectangle, on, hover, 10f); }   // (points: grows with the scaling)
 
         /// <summary>A heart in `box`: filled red when on, an outline otherwise (brighter when hovered).</summary>
         public static void Draw(Graphics g, Rectangle box, bool on, bool hover, float size)
         {
-            using (var glyph = new Font("Segoe MDL2 Assets", size))
+            using (var glyph = new Font("Segoe MDL2 Assets", size * Dpi.FontBoost))
                 Theme.Draw(g, on ? "" : "", glyph, on ? Red : hover ? Theme.Text : Theme.Muted, box,
                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
@@ -405,7 +430,7 @@ namespace ExMoreStuff
             Text = text;
             Font = Theme.Bold(11f);
             Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 26, 60);
+            Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(26), S(60));
             AccessibleRole = AccessibleRole.PageTab;
             AccessibleName = text;
             pulse.Tick += (s, e) => Invalidate();
@@ -420,29 +445,29 @@ namespace ExMoreStuff
         {
             Smooth(e.Graphics);
             Theme.Draw(e.Graphics, Text, Font, selected || hover ? Theme.Text : Theme.Muted,
-                new Rectangle(0, 0, Width, Height - 6), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                new Rectangle(0, 0, Width, Height - S(6)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (selected)
                 using (var brush = new SolidBrush(Theme.Accent))
-                    e.Graphics.FillRectangle(brush, 0, Height - 3, Width, 3);
+                    e.Graphics.FillRectangle(brush, 0, Height - S(3), Width, S(3));
             Size word = TextRenderer.MeasureText(Text, Font);
             if (heart)
             {
-                var spot = new Rectangle((Width - word.Width) / 2 - 9, (Height - 6 - word.Height) / 2 - 5, 16, 16);
+                var spot = new Rectangle((Width - word.Width) / 2 - S(9), (Height - S(6) - word.Height) / 2 - S(5), S(16), S(16));
                 HeartButton.Draw(e.Graphics, spot, true, false, 8f);
             }
             if (!dot) return;
             // the dot sits on the word's top right corner; its glow swells and fades over two seconds
-            var center = new PointF((Width + word.Width) / 2f - 1, (Height - 6 - word.Height) / 2f + 3);
+            var center = new PointF((Width + word.Width) / 2f - S(1), (Height - S(6) - word.Height) / 2f + S(3));
             double breath = (Math.Sin(Environment.TickCount / 2000.0 * 2 * Math.PI) + 1) / 2;
-            float glow = 6.5f + (float)breath * 2f;
+            float glow = S(6.5f + (float)breath * 2f);
             using (var halo = new GraphicsPath())
             {
                 halo.AddEllipse(center.X - glow, center.Y - glow, glow * 2, glow * 2);
                 using (var brush = new PathGradientBrush(halo) { CenterColor = Color.FromArgb((int)(110 + 90 * breath), Purple), SurroundColors = new[] { Color.FromArgb(0, Purple) } })
                     e.Graphics.FillPath(brush, halo);
             }
-            using (var brush = new SolidBrush(Purple)) e.Graphics.FillEllipse(brush, center.X - 3.5f, center.Y - 3.5f, 7, 7);
-            using (var brush = new SolidBrush(Color.FromArgb(200, 240, 225, 255))) e.Graphics.FillEllipse(brush, center.X - 1.6f, center.Y - 2.2f, 2.4f, 2.4f);
+            using (var brush = new SolidBrush(Purple)) e.Graphics.FillEllipse(brush, center.X - S(3.5f), center.Y - S(3.5f), S(7), S(7));
+            using (var brush = new SolidBrush(Color.FromArgb(200, 240, 225, 255))) e.Graphics.FillEllipse(brush, center.X - 1.6f, center.Y - S(2.2f), S(2.4f), S(2.4f));
         }
     }
 
@@ -459,7 +484,7 @@ namespace ExMoreStuff
             Font = Theme.Bold(9f);
             Cursor = Cursors.Hand;
             // as wide as its switch and word, so it can't cover a link beside it
-            Size = new Size(46 + TextRenderer.MeasureText(text, Font).Width + 6, 24);
+            Size = new Size(S(46) + TextRenderer.MeasureText(text, Font).Width + S(6), S(24));
         }
 
         protected override void OnClick(EventArgs e) { if (Enabled) Checked = !Checked; base.OnClick(e); }
@@ -469,14 +494,14 @@ namespace ExMoreStuff
         {
             Smooth(e.Graphics);
             int alpha = Enabled ? 255 : 90;   // locked (it can't be switched on here): dimmed
-            var track = new RectangleF(1, 3, 38, 20);
-            using (var path = Theme.Rounded(track, 10))
+            var track = new RectangleF(1, S(3), S(38), S(20));
+            using (var path = Theme.Rounded(track, S(10)))
             using (var brush = new SolidBrush(Color.FromArgb(alpha, on ? Theme.Accent : Theme.Off)))
                 e.Graphics.FillPath(brush, path);
-            float knob = on ? track.Right - 18 : track.X + 2;
+            float knob = on ? track.Right - S(18) : track.X + S(2);
             using (var brush = new SolidBrush(Color.FromArgb(alpha, on ? Color.White : Color.FromArgb(200, 204, 212))))
-                e.Graphics.FillEllipse(brush, knob, track.Y + 2, 16, 16);
-            Theme.Draw(e.Graphics, Text, Font, Color.FromArgb(alpha, on ? Theme.Text : Theme.Muted), new Rectangle(46, 0, Width - 46, Height),
+                e.Graphics.FillEllipse(brush, knob, track.Y + S(2), S(16), S(16));
+            Theme.Draw(e.Graphics, Text, Font, Color.FromArgb(alpha, on ? Theme.Text : Theme.Muted), new Rectangle(S(46), 0, Width - S(46), Height),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
@@ -550,16 +575,16 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            var r = new RectangleF(1, 1, Width - 3, Height - 3);
-            using (var path = Theme.Rounded(r, 9))
+            var r = new RectangleF(1, 1, Width - S(3), Height - S(3));
+            using (var path = Theme.Rounded(r, S(9)))
             {
                 using (var fill = new SolidBrush(hover ? Theme.TileHover : Theme.Tile)) g.FillPath(fill, path);
                 g.SetClip(path);
-                if (portrait != null && Width > 6 && Height > 10)
+                if (portrait != null && Width > S(6) && Height > S(10))
                 {
                     // Larger than fitting whole (the sides may be cut), standing on the name.
-                    float fit = Math.Min((Width - 6f) / portrait.Width, (Height - 10f) / portrait.Height);
-                    float scale = Math.Min(fit * 1.4f, (Height - 10f) / portrait.Height);
+                    float fit = Math.Min((Width - S(6f)) / portrait.Width, (Height - S(10f)) / portrait.Height);
+                    float scale = Math.Min(fit * 1.4f, (Height - S(10f)) / portrait.Height);
                     int w = Math.Max(1, (int)(portrait.Width * scale)), h = Math.Max(1, (int)(portrait.Height * scale));
                     if (scaled == null)
                     {
@@ -571,7 +596,7 @@ namespace ExMoreStuff
                             s.DrawImage(portrait, 0, 0, w, h);
                         }
                     }
-                    var at = new Rectangle((Width - w) / 2, Height - 6 - h, w, h);
+                    var at = new Rectangle((Width - w) / 2, Height - S(6) - h, w, h);
                     if (seen >= 1) g.DrawImage(scaled, at.X, at.Y, w, h);
                     else
                         using (var attributes = new ImageAttributes())
@@ -584,9 +609,9 @@ namespace ExMoreStuff
                 using (var brush = new LinearGradientBrush(shade, Color.FromArgb(0, Theme.Well), Color.FromArgb(235, Theme.Well), LinearGradientMode.Vertical))
                     g.FillRectangle(brush, shade);
                 g.ResetClip();
-                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? 2f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
-            Theme.Draw(g, FighterName, Theme.Bold(8.5f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(2, Height - 28, Width - 4, 22),
+            Theme.Draw(g, FighterName, Theme.Bold(8.5f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(S(2), Height - S(28), Width - S(4), S(22)),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             DrawBubbles(g);
         }
@@ -601,7 +626,7 @@ namespace ExMoreStuff
             for (int size = 0; size < 3; size++)   // full, smaller, smallest (three two-digit numbers)
             {
                 Font font = Theme.Bold(new[] { 10.5f, 9f, 7.5f }[size]);
-                int height = new[] { 26, 22, 19 }[size], margin = new[] { 5, 4, 3 }[size], gap = new[] { 4, 2, 1 }[size], padding = new[] { 14, 10, 6 }[size];
+                int height = S(new[] { 26, 22, 19 }[size]), margin = S(new[] { 5, 4, 3 }[size]), gap = S(new[] { 4, 2, 1 }[size]), padding = S(new[] { 14, 10, 6 }[size]);
                 Func<int, int> width = n => n <= 0 ? 0 : Math.Max(height, TextRenderer.MeasureText(n.ToString(), font, Size.Empty, Centred).Width + padding);
                 int shown = new[] { Inactive, Own, Active }.Count(n => n > 0);
                 if (size < 2 && margin * 2 + width(Inactive) + width(Own) + width(Active) + gap * Math.Max(0, shown - 1) > Width) continue;
@@ -610,19 +635,20 @@ namespace ExMoreStuff
                 if (Active > 0) { right -= width(Active); Bubble(g, Active, Theme.Badge, right, width(Active), height, font, true); right -= gap; }
                 if (Own > 0) { right -= width(Own); Bubble(g, Own, Theme.OwnBadge, right, width(Own), height, font, true); }
                 // pink, under them on the right: the extra colors switched on (a color pack of 10 colors: 10)
-                if (Colors > 0) Bubble(g, Colors, Theme.Notify, Width - margin - width(Colors), width(Colors), height, font, true, Active > 0 || Own > 0 ? 5 + height + gap + 2 : 5);
+                if (Colors > 0) Bubble(g, Colors, Theme.Notify, Width - margin - width(Colors), width(Colors), height, font, true, Active > 0 || Own > 0 ? S(5) + height + gap + S(2) : S(5));
                 return;
             }
         }
 
         // A number in a pill, white (grey for switched off), with a dark ring keeping it off the portrait.
-        void Bubble(Graphics g, int number, Color fill, float x, int w, int h, Font font, bool on, float y = 5)
+        void Bubble(Graphics g, int number, Color fill, float x, int w, int h, Font font, bool on, float y = -1)
         {
+            if (y < 0) y = S(5);
             var pill = new RectangleF(x, y, w, h);
             using (var path = Theme.Rounded(pill, h / 2f))
             {
                 using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
-                using (var ring = new Pen(Theme.Well, 2f)) g.DrawPath(ring, path);
+                using (var ring = new Pen(Theme.Well, S(2f))) g.DrawPath(ring, path);
             }
             Theme.Draw(g, number.ToString(), font, on ? Color.White : Color.FromArgb(220, 223, 230),
                 Rectangle.Round(new RectangleF(pill.X, pill.Y - 1, pill.Width, pill.Height)), Centred);
@@ -634,9 +660,9 @@ namespace ExMoreStuff
     {
         public string Symbol, Title, Detail;
         bool hover;
-        static readonly Font SymbolFont = new Font("Segoe UI Symbol", 22f);
+        static readonly Font SymbolFont = new Font("Segoe UI Symbol", 22f * Dpi.FontBoost);
 
-        public ToolCard() { Cursor = Cursors.Hand; Size = new Size(380, 112); }
+        public ToolCard() { Cursor = Cursors.Hand; Size = new Size(S(380), S(112)); }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -645,19 +671,19 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(hover ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
-                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? 2f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
-            var badge = new RectangleF(18, 18, 54, 54);
-            using (var path = Theme.Rounded(badge, 12))
+            var badge = new RectangleF(S(18), S(18), S(54), S(54));
+            using (var path = Theme.Rounded(badge, S(12)))
             using (var brush = new SolidBrush(Color.FromArgb(40, Theme.Accent))) g.FillPath(brush, path);
             const TextFormatFlags centred = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
             Theme.Draw(g, Symbol, SymbolFont, Theme.Accent, Rectangle.Round(badge), centred);
-            Theme.Draw(g, Title, Theme.Bold(13f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(88, 14, Width - 104, 30),
+            Theme.Draw(g, Title, Theme.Bold(13f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(S(88), S(14), Width - S(104), S(30)),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            Theme.Draw(g, Detail, Theme.Font(9f), Theme.Muted, new Rectangle(88, 46, Width - 104, Height - 54),
+            Theme.Draw(g, Detail, Theme.Font(9f), Theme.Muted, new Rectangle(S(88), S(46), Width - S(104), Height - S(54)),
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak);
         }
     }
@@ -680,7 +706,7 @@ namespace ExMoreStuff
         static FlatButton Small(string text)
         {
             var b = new FlatButton(text) { Font = Theme.Font(9f), Visible = false };
-            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + 22, 30);
+            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + S(22), S(30));
             return b;
         }
 
@@ -705,22 +731,22 @@ namespace ExMoreStuff
         {
             if (string.IsNullOrEmpty(name)) return;
             Heart.On = favorite;
-            Heart.Location = new Point(14 + TextRenderer.MeasureText("by ", Theme.Font(8.5f)).Width - 4, 180);
+            Heart.Location = new Point(S(14) + TextRenderer.MeasureText("by ", Theme.Font(8.5f)).Width - S(4), S(180));
             Heart.Visible = true;
             Page.Page = page;
-            Page.Location = new Point(Width - 12 - Page.Width, 178);
+            Page.Location = new Point(Width - S(12) - Page.Width, S(178));
             Page.Visible = true;
             // the creator's Ko-fi and Patreon, left of the page icon (user 2026-10-14)
-            int right = Page.Left - 2;
+            int right = Page.Left - S(2);
             foreach (var button in SupportButton.For(support))
             {
                 button.Location = new Point(right - button.Width, Page.Top);
-                right = button.Left - 2;
+                right = button.Left - S(2);
                 if (tips != null) tips.SetToolTip(button, "Support " + name + " on " + (button.Kofi ? "Ko-fi" : "Patreon"));
                 Controls.Add(button);
             }
-            creator = new GoldName(name, 10f, 22) { Location = new Point(Heart.Right + 1, 179) };
-            creator.Width = Math.Min(creator.Width, right - 4 - creator.Left);
+            creator = new GoldName(name, 10f, S(22)) { Location = new Point(Heart.Right + 1, S(179)) };
+            creator.Width = Math.Min(creator.Width, right - S(4) - creator.Left);
             creator.Click += (s, e) => { var handler = CreatorClicked; if (handler != null) handler(this, e); };
             Controls.Add(Heart);
             Controls.Add(creator);
@@ -729,11 +755,11 @@ namespace ExMoreStuff
 
         public ItemCard()
         {
-            Size = new Size(286, 262);
-            Use.Location = new Point(Width - 12 - Use.Width, 155);
-            Warning.Location = new Point(Width - 38, 12);
+            Size = new Size(S(286), S(262));
+            Use.Location = new Point(Width - S(12) - Use.Width, S(155));
+            Warning.Location = new Point(Width - S(38), S(12));
             Controls.Add(Warning);
-            Incomplete.Location = new Point(Width - 38 + (Warning.Width - Incomplete.Width) / 2, Warning.Bottom + 4);
+            Incomplete.Location = new Point(Width - S(38) + (Warning.Width - Incomplete.Width) / 2, Warning.Bottom + S(4));
             Controls.Add(Incomplete);
             Controls.Add(Use);
             Controls.Add(Link);
@@ -745,7 +771,7 @@ namespace ExMoreStuff
         public void ShowLink(string text)
         {
             Link.Text = text;
-            Link.Width = TextRenderer.MeasureText(text, Link.Font).Width + 22;
+            Link.Width = TextRenderer.MeasureText(text, Link.Font).Width + S(22);
             Link.Visible = true;
             Arrange();
         }
@@ -755,45 +781,45 @@ namespace ExMoreStuff
         // the buttons from the left, the trash can at the right end
         void Arrange()
         {
-            int left = 12, top = Height - 42;
-            if (Link.Visible) { Link.Location = new Point(left, top); left = Link.Right + 8; }
+            int left = S(12), top = Height - S(42);
+            if (Link.Visible) { Link.Location = new Point(left, top); left = Link.Right + S(8); }
             if (Browse.Visible) Browse.Location = new Point(left, top);
-            if (Trash.Visible) Trash.Location = new Point(Width - 12 - Trash.Width, top + (30 - Trash.Height) / 2);
+            if (Trash.Visible) Trash.Location = new Point(Width - S(12) - Trash.Width, top + (S(30) - Trash.Height) / 2);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            var r = new RectangleF(1, 1, Width - 3, Height - 3);
-            using (var path = Theme.Rounded(r, 12))
+            var r = new RectangleF(1, 1, Width - S(3), Height - S(3));
+            using (var path = Theme.Rounded(r, S(12)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 g.SetClip(path);
-                var picture = new RectangleF(1, 1, Width - 3, 150);
+                var picture = new RectangleF(1, 1, Width - S(3), S(150));
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 if (Picture != null) Theme.Fit(g, Picture, picture, false);
                 g.ResetClip();
                 // picked for the preview: full orange; on: a soft orange edge; off: none
                 if (Selected || Use.Checked)
-                    using (var pen = new Pen(Selected ? Theme.Accent : Color.FromArgb(120, Theme.Accent), Selected ? 2f : 1f)) g.DrawPath(pen, path);
+                    using (var pen = new Pen(Selected ? Theme.Accent : Color.FromArgb(120, Theme.Accent), Selected ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
             if (!string.IsNullOrEmpty(Badge))
             {
                 Font font = Theme.Bold(8.5f);
-                var pill = new RectangleF(10, 10, TextRenderer.MeasureText(Badge, font).Width + 14, 24);
-                using (var path = Theme.Rounded(pill, 12))
+                var pill = new RectangleF(S(10), S(10), TextRenderer.MeasureText(Badge, font).Width + S(14), S(24));
+                using (var path = Theme.Rounded(pill, S(12)))
                 {
                     using (var brush = new SolidBrush(Theme.Badge)) g.FillPath(brush, path);
-                    using (var ring = new Pen(Theme.Well, 2f)) g.DrawPath(ring, path);
+                    using (var ring = new Pen(Theme.Well, S(2f))) g.DrawPath(ring, path);
                 }
                 Theme.Draw(g, Badge, font, Color.White, Rectangle.Round(pill), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
-            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(14, 158, Use.Left - 22, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            if (creator != null) Theme.Draw(g, "by", Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 181, 30, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            else Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 181, Width - 28, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(S(14), S(158), Use.Left - S(22), S(24)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (creator != null) Theme.Draw(g, "by", Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(181), S(30), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            else Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(181), Width - S(28), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (!string.IsNullOrEmpty(Note))
-                Theme.Draw(g, Note, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 199, Width - 28, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                Theme.Draw(g, Note, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(199), Width - S(28), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -802,11 +828,11 @@ namespace ExMoreStuff
     class PageButton : Clear
     {
         static readonly Color Blue = Color.FromArgb(92, 162, 250), BlueHover = Color.FromArgb(150, 200, 255);
-        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 12f);   // 20% larger (user 2026-10-16)
+        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 12f * Dpi.FontBoost);   // 20% larger (user 2026-10-16)
         public string Page;
         bool hover;
 
-        public PageButton() { Size = new Size(24, 29); Cursor = Cursors.Hand; }
+        public PageButton() { Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -834,7 +860,7 @@ namespace ExMoreStuff
         public readonly string Link;
         bool hover;
 
-        public SupportButton(bool kofi, string link) { Kofi = kofi; Link = link; Size = new Size(24, 29); Cursor = Cursors.Hand; }
+        public SupportButton(bool kofi, string link) { Kofi = kofi; Link = link; Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; }
 
         const float Grow = 1.2f;   // the marks 20% larger than first drawn (user 2026-10-16)
 
@@ -870,8 +896,8 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            g.ScaleTransform(Grow, Grow);
-            float cy = Height / Grow / 2f;
+            g.ScaleTransform(Grow * Dpi.Scale, Grow * Dpi.Scale);   // drawn in 100% units
+            float cy = Height / Grow / Dpi.Scale / 2f;
             if (Kofi)
             {
                 // Ko-fi's mark (user 2026-10-14: "a white cup with a peach colored heart and a dark outline")
@@ -909,10 +935,10 @@ namespace ExMoreStuff
     // A small trash can (Segoe MDL2 Assets' Delete glyph, in every Windows 10 and 11): muted, orange-red under the pointer.
     class TrashButton : Clear
     {
-        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 11f);
+        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 11f * Dpi.FontBoost);
         bool hover;
 
-        public TrashButton() { Size = new Size(22, 22); Cursor = Cursors.Hand; }
+        public TrashButton() { Size = new Size(S(22), S(22)); Cursor = Cursors.Hand; }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -933,7 +959,7 @@ namespace ExMoreStuff
     {
         static readonly ToolTip tip = new ToolTip { InitialDelay = 200, AutoPopDelay = 30000, ReshowDelay = 100 };
 
-        public CheckerMark() { Size = new Size(20, 20); Visible = false; }
+        public CheckerMark() { Size = new Size(S(20), S(20)); Visible = false; }
 
         /// <summary>Shown for these pattern colors (1-10), hidden for none.</summary>
         public void Show(IList<int> colors)
@@ -965,8 +991,8 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            var box = new Rectangle(2, 2, Width - 5, Height - 5);
-            using (var path = Theme.Rounded(box, 3))
+            var box = new Rectangle(S(2), S(2), Width - S(5), Height - S(5));
+            using (var path = Theme.Rounded(box, S(3)))
             {
                 using (var white = new SolidBrush(Color.FromArgb(235, 235, 235))) g.FillPath(white, path);
                 g.SetClip(path);
@@ -988,7 +1014,7 @@ namespace ExMoreStuff
         public string Message;   // the size warning, or null
         bool good, hover;
 
-        public WarningMark() { Size = new Size(26, 26); Visible = false; }
+        public WarningMark() { Size = new Size(S(26), S(26)); Visible = false; }
 
         public void SetMessage(string message)
         {
@@ -1019,14 +1045,14 @@ namespace ExMoreStuff
             bool lit = hover && Cursor == Cursors.Hand;
             if (good)
             {
-                var dot = new RectangleF(6, 6, Width - 13, Height - 13);   // little: it only says "fine"
+                var dot = new RectangleF(S(6), S(6), Width - S(13), Height - S(13));   // little: it only says "fine"
                 using (var brush = new SolidBrush(lit ? Color.FromArgb(70, 200, 120) : Theme.Badge)) g.FillEllipse(brush, dot);
-                using (var ring = new Pen(Theme.Well, 2f)) g.DrawEllipse(ring, dot);
+                using (var ring = new Pen(Theme.Well, S(2f))) g.DrawEllipse(ring, dot);
                 return;
             }
-            var r = new RectangleF(1, 1, Width - 3, Height - 3);
+            var r = new RectangleF(1, 1, Width - S(3), Height - S(3));
             using (var brush = new SolidBrush(lit ? Color.FromArgb(255, 150, 90) : Theme.Warning)) g.FillEllipse(brush, r);
-            using (var ring = new Pen(Theme.Well, 2f)) g.DrawEllipse(ring, r);
+            using (var ring = new Pen(Theme.Well, S(2f))) g.DrawEllipse(ring, r);
             Theme.Draw(g, "!", Theme.Bold(11f), Color.White, ClientRectangle, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
@@ -1035,9 +1061,9 @@ namespace ExMoreStuff
     // warnings). Typed (Enter or leaving the box) or stepped by 0.5; kept between its lowest and highest.
     class LineSetting : Clear
     {
-        readonly TextBox box = new TextBox { Width = 52, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle,
+        readonly TextBox box = new TextBox { Width = S(52), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle,
                                              Font = Theme.Bold(10.5f), TextAlign = HorizontalAlignment.Center };
-        readonly FlatButton less = new FlatButton("−") { Size = new Size(30, 28) }, more = new FlatButton("+") { Size = new Size(30, 28) };
+        readonly FlatButton less = new FlatButton("−") { Size = new Size(S(30), S(28)) }, more = new FlatButton("+") { Size = new Size(S(30), S(28)) };
         readonly string before;
         string after;
         readonly double lowest, highest;
@@ -1057,7 +1083,7 @@ namespace ExMoreStuff
         {
             link.Text = text;
             link.Visible = visible;
-            link.Location = new Point(Width - 14 - link.PreferredWidth, (Height - link.PreferredHeight) / 2);
+            link.Location = new Point(Width - S(14) - link.PreferredWidth, (Height - link.PreferredHeight) / 2);
             Invalidate();
         }
 
@@ -1068,8 +1094,8 @@ namespace ExMoreStuff
             this.lowest = lowest;
             this.highest = highest;
             this.value = Clamp(value);
-            Size = new Size(width - 16, 46);
-            Margin = new Padding(8, 4, 8, 4);
+            Size = new Size(width - S(16), S(46));
+            Margin = new Padding(S(8), S(4), S(8), S(4));
             box.Text = Shown(this.value);
             less.Click += (s, e) => Set(this.value - Step);
             more.Click += (s, e) => Set(this.value + Step);
@@ -1077,14 +1103,14 @@ namespace ExMoreStuff
             box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { Typed(); e.SuppressKeyPress = true; } };
             link.LinkClicked += (s, e) => { var handler = LinkClicked; if (handler != null) handler(); };
             Controls.AddRange(new Control[] { less, box, more, link });
-            Place(14 + TextRenderer.MeasureText(before, TextFont).Width + 6);
+            Place(S(14) + TextRenderer.MeasureText(before, TextFont).Width + S(6));
         }
 
         void Place(int left)
         {
             less.Location = new Point(left, (Height - less.Height) / 2);
-            box.Location = new Point(fixedValue ? left : less.Right + 4, (Height - box.Height) / 2);
-            more.Location = new Point(box.Right + 4, less.Top);
+            box.Location = new Point(fixedValue ? left : less.Right + S(4), (Height - box.Height) / 2);
+            more.Location = new Point(box.Right + S(4), less.Top);
             Invalidate();
         }
 
@@ -1100,7 +1126,7 @@ namespace ExMoreStuff
             Place(less.Left);
         }
 
-        int AfterLeft { get { return (fixedValue ? box.Right : more.Right) + 10; } }
+        int AfterLeft { get { return (fixedValue ? box.Right : more.Right) + S(10); } }
 
         /// <summary>Both settings' boxes at the same place (the longer text's end).</summary>
         public void AlignWith(LineSetting other)
@@ -1135,14 +1161,14 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 8))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), S(8)))
             {
                 using (var fill = new SolidBrush(Color.FromArgb(215, Theme.Card))) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
             const TextFormatFlags line = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
-            Theme.Draw(g, before, TextFont, Theme.Text, new Rectangle(14, 0, less.Left - 14, Height), line);
-            int end = link.Visible ? link.Left - 12 : Width - 14;
+            Theme.Draw(g, before, TextFont, Theme.Text, new Rectangle(S(14), 0, less.Left - S(14), Height), line);
+            int end = link.Visible ? link.Left - S(12) : Width - S(14);
             Theme.Draw(g, after, TextFont, Theme.Text, new Rectangle(AfterLeft, 0, end - AfterLeft, Height), line);
         }
     }
@@ -1161,16 +1187,17 @@ namespace ExMoreStuff
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int w = 160, h = 240, gap = 12, perRow = 5;
+            const int perRow = 5;
+            int w = S(160), h = S(240), gap = S(12);
             int rows = (pictures.Count + perRow - 1) / perRow, across = Math.Min(perRow, Math.Max(1, pictures.Count));
-            ClientSize = new Size(gap + across * (w + gap), gap + rows * (h + 28 + gap));
+            ClientSize = new Size(gap + across * (w + gap), gap + rows * (h + S(28) + gap));
             int i = 0;
             foreach (var picture in pictures)
             {
-                int x = gap + (i % perRow) * (w + gap), y = gap + (i / perRow) * (h + 28 + gap);
+                int x = gap + (i % perRow) * (w + gap), y = gap + (i / perRow) * (h + S(28) + gap);
                 Controls.Add(new PictureBox { Image = picture.Value, SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(x, y, w, h), BackColor = Theme.Card });
                 Controls.Add(new Label { Text = "Color " + picture.Key, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), AutoSize = false, TextAlign = ContentAlignment.MiddleCenter,
-                                         Bounds = new Rectangle(x, y + h + 2, w, 24) });
+                                         Bounds = new Rectangle(x, y + h + S(2), w, S(24)) });
                 i++;
             }
         }
@@ -1188,7 +1215,7 @@ namespace ExMoreStuff
     // pixels over GlideMs, easing out, a notch during a glide adding to where it's going.
     class ScrollList : FlowLayoutPanel
     {
-        const int WheelStep = 60;    // pixels a notch of the wheel moves (user 2026-10-17: "make it 60"; Windows' own list jumped 120 at once)
+        static readonly int WheelStep = S(60);    // pixels a notch of the wheel moves (user 2026-10-17: "make it 60"; Windows' own list jumped 120 at once)
         const int GlideMs = 250;     // how long a notch takes to slide there (user 2026-10-17: at 100 "it doesnt glide that much")
         readonly ListSlider slider;
         readonly System.Windows.Forms.Timer glide = new System.Windows.Forms.Timer { Interval = 10 };
@@ -1627,7 +1654,7 @@ namespace ExMoreStuff
         {
             var bar = list.VerticalScroll;
             int total = Math.Max(1, bar.Maximum + 1), most = Math.Max(1, bar.Maximum - bar.LargeChange + 1);
-            height = Math.Max(36, Height * bar.LargeChange / total);
+            height = Math.Max(S(36), Height * bar.LargeChange / total);
             top = (int)((long)(Height - height) * Math.Min(list.ShownY, most) / most);   // where a glide shows it
         }
 
@@ -1698,11 +1725,11 @@ namespace ExMoreStuff
             Smooth(g);
             int top, height;
             Thumb(out top, out height);
-            const int slim = 8;
+            int slim = S(8);
             float x = (Width - slim) / 2f;
-            using (var track = Theme.Rounded(new RectangleF(x, 2, slim, Height - 4), slim / 2f))
+            using (var track = Theme.Rounded(new RectangleF(x, S(2), slim, Height - S(4)), slim / 2f))
             using (var brush = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(brush, track);
-            using (var thumb = Theme.Rounded(new RectangleF(x, top + 2, slim, height - 4), slim / 2f))
+            using (var thumb = Theme.Rounded(new RectangleF(x, top + S(2), slim, height - S(4)), slim / 2f))
             using (var brush = new SolidBrush(hover || dragging ? Theme.AccentHover : Theme.Accent)) g.FillPath(brush, thumb);
         }
     }
@@ -1743,7 +1770,7 @@ namespace ExMoreStuff
             return !seen.IsEmpty;
         }
 
-        public GoldName(string text) : this(text, 11.5f, 24) { }
+        public GoldName(string text) : this(text, 11.5f, S(24)) { }
 
         // smaller, as on a costume or stage card
         public GoldName(string text, float size, int height)
@@ -1751,7 +1778,7 @@ namespace ExMoreStuff
             Text = text;
             Font = Theme.Bold(size);
             Cursor = Cursors.Hand;
-            Size = new Size(TextRenderer.MeasureText(text, Font).Width + 2, height);
+            Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(2), height);
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); shown.Add(this); }
@@ -1776,8 +1803,8 @@ namespace ExMoreStuff
                 int t = Environment.TickCount % Cycle;
                 if (t < Sweep)
                 {
-                    float x = -40 + (Width + 80) * t / (float)Sweep;
-                    var band = new RectangleF(x - 20, 0, 40, Height);
+                    float x = -S(40) + (Width + S(80)) * t / (float)Sweep;
+                    var band = new RectangleF(x - S(20), 0, S(40), Height);
                     using (var shine = new LinearGradientBrush(band, Color.Transparent, Color.Transparent, 20f))
                     {
                         shine.InterpolationColors = new ColorBlend
@@ -1790,7 +1817,7 @@ namespace ExMoreStuff
                         g.ResetClip();
                     }
                 }
-                if (hover) using (var pen = new Pen(Color.FromArgb(214, 158, 36))) g.DrawLine(pen, 0, Height - 2, Width - 2, Height - 2);
+                if (hover) using (var pen = new Pen(Color.FromArgb(214, 158, 36))) g.DrawLine(pen, 0, Height - S(2), Width - S(2), Height - S(2));
             }
         }
     }
@@ -1803,18 +1830,18 @@ namespace ExMoreStuff
         public ShadowLabel() { Font = Theme.Font(11.5f); ForeColor = Color.FromArgb(214, 217, 223); }
 
         // one line of this label's text: what a single-line one needs for its height
-        public static int LineHeight { get { return TextRenderer.MeasureText("Ag", Theme.Font(11.5f)).Height + 4; } }
+        public static int LineHeight { get { return TextRenderer.MeasureText("Ag", Theme.Font(11.5f)).Height + S(4); } }
 
         // Cell: the text sits in a little rounded panel of its own, like a card (a page's notes)
         public bool Cell;
-        static readonly Padding CellPadding = new Padding(14, 10, 14, 10);
+        static readonly Padding CellPadding = new Padding(S(14), S(10), S(14), S(10));
 
         // a page's note: wrapped text in its own cell, as tall as its text needs at this width
         public static ShadowLabel Note(string text, int width)
         {
-            var note = new ShadowLabel { Text = text, Cell = true, Margin = new Padding(8, 6, 8, 6) };
-            int inside = width - 16 - CellPadding.Horizontal;
-            note.Size = new Size(width - 16, TextRenderer.MeasureText(text, note.Font, new Size(inside, 0), TextFormatFlags.WordBreak).Height + CellPadding.Vertical);
+            var note = new ShadowLabel { Text = text, Cell = true, Margin = new Padding(S(8), S(6), S(8), S(6)) };
+            int inside = width - S(16) - CellPadding.Horizontal;
+            note.Size = new Size(width - S(16), TextRenderer.MeasureText(text, note.Font, new Size(inside, 0), TextFormatFlags.WordBreak).Height + CellPadding.Vertical);
             return note;
         }
 
@@ -1829,11 +1856,11 @@ namespace ExMoreStuff
         protected override void OnPaint(PaintEventArgs e)
         {
             var flags = TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix | (Wrap ? TextFormatFlags.WordBreak : TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-            Rectangle box = new Rectangle(0, 0, Width - 2, Height - 2);
+            Rectangle box = new Rectangle(0, 0, Width - S(2), Height - S(2));
             if (Cell)
             {
                 Smooth(e.Graphics);
-                using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 8))
+                using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), S(8)))
                 {
                     using (var fill = new SolidBrush(Color.FromArgb(215, Theme.Card))) e.Graphics.FillPath(fill, path);
                     using (var pen = new Pen(Theme.Line)) e.Graphics.DrawPath(pen, path);
@@ -1917,15 +1944,15 @@ namespace ExMoreStuff
         {
             Text = text;
             Font = Theme.Bold(13f);
-            Size = new Size(width, 42);
-            Margin = new Padding(6, 8, 6, 2);
+            Size = new Size(width, S(42));
+            Margin = new Padding(S(6), S(8), S(6), S(2));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var box = new Rectangle(0, 0, Width, Height - 6);
+            var box = new Rectangle(0, 0, Width, Height - S(6));
             Theme.Draw(e.Graphics, Text, Font, Theme.Text, box, TextFormatFlags.Left | TextFormatFlags.Bottom);
-            int end = TextRenderer.MeasureText(Text, Font).Width + 8, y = box.Bottom - 11;
+            int end = TextRenderer.MeasureText(Text, Font).Width + S(8), y = box.Bottom - S(11);
             using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, end, y, Width, y);
         }
     }
@@ -1946,7 +1973,7 @@ namespace ExMoreStuff
 
         public SearchBox(string hint, int width)
         {
-            Size = new Size(width, 38);
+            Size = new Size(S(width), S(38));
             Box.AccessibleName = hint;
             Controls.Add(Box);
             Box.HandleCreated += (s, e) => SendMessage(Box.Handle, 0x1501, (IntPtr)1, hint);   // EM_SETCUEBANNER: the hint, shown while empty
@@ -1962,11 +1989,11 @@ namespace ExMoreStuff
 
         protected override void OnLayout(LayoutEventArgs e)
         {
-            Box.Bounds = new Rectangle(34, (Height - Box.PreferredHeight) / 2 + 1, Math.Max(10, Width - 34 - 30), Box.PreferredHeight);
+            Box.Bounds = new Rectangle(S(34), (Height - Box.PreferredHeight) / 2 + 1, Math.Max(S(10), Width - S(34) - S(30)), Box.PreferredHeight);
             base.OnLayout(e);
         }
 
-        Rectangle ClearSpot { get { return new Rectangle(Width - 28, (Height - 20) / 2, 20, 20); } }
+        Rectangle ClearSpot { get { return new Rectangle(Width - S(28), (Height - S(20)) / 2, S(20), S(20)); } }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -1985,7 +2012,7 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 8))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), S(8)))
             {
                 using (var fill = new SolidBrush(Fill)) g.FillPath(fill, path);
                 using (var pen = new Pen(Box.Focused ? Theme.Accent : Theme.Line)) g.DrawPath(pen, path);
@@ -1993,13 +2020,13 @@ namespace ExMoreStuff
             using (var pen = new Pen(Theme.Muted, 1.8f))
             {
                 float cy = Height / 2f;
-                g.DrawEllipse(pen, 12, cy - 7, 11, 11);
-                g.DrawLine(pen, 21, cy + 2, 25, cy + 6);
+                g.DrawEllipse(pen, S(12), cy - S(7), S(11), S(11));
+                g.DrawLine(pen, S(21), cy + S(2), S(25), cy + S(6));
                 if (Box.TextLength == 0) return;
                 Rectangle x = ClearSpot;
                 if (overClear) using (var b = new SolidBrush(Theme.ButtonHover)) g.FillEllipse(b, x);
-                g.DrawLine(pen, x.X + 6, x.Y + 6, x.Right - 6, x.Bottom - 6);
-                g.DrawLine(pen, x.Right - 6, x.Y + 6, x.X + 6, x.Bottom - 6);
+                g.DrawLine(pen, x.X + S(6), x.Y + S(6), x.Right - S(6), x.Bottom - S(6));
+                g.DrawLine(pen, x.Right - S(6), x.Y + S(6), x.X + S(6), x.Bottom - S(6));
             }
         }
     }
@@ -2013,15 +2040,15 @@ namespace ExMoreStuff
 
         public PageTitle(string title, int width, string button = null)
         {
-            Size = new Size(width - 16, 52);
-            Margin = new Padding(8, 0, 8, 4);
-            var name = new Label { Text = title, AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(0, 6) };
+            Size = new Size(width - S(16), S(52));
+            Margin = new Padding(S(8), 0, S(8), S(4));
+            var name = new Label { Text = title, AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(0, S(6)) };
             Controls.Add(name);
-            Says.Location = new Point(name.PreferredWidth + 10, 16);
+            Says.Location = new Point(name.PreferredWidth + S(10), S(16));
             Controls.Add(Says);
             if (button == null) return;
             Button = new FlatButton(button) { Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            Button.Location = new Point(Width - Button.Width, 6);
+            Button.Location = new Point(Width - Button.Width, S(6));
             Controls.Add(Button);
         }
     }
@@ -2037,12 +2064,12 @@ namespace ExMoreStuff
         {
             Text = title;
             this.line = line;
-            Size = new Size(width - 16, 156);
-            Margin = new Padding(8, 6, 8, 6);
+            Size = new Size(width - S(16), S(156));
+            Margin = new Padding(S(8), S(6), S(8), S(6));
             AccessibleRole = AccessibleRole.StaticText;
             AccessibleName = title + ". " + line;
             Go = new FlatButton(button, true);
-            Go.Location = new Point((Width - Go.Width) / 2, 92);
+            Go.Location = new Point((Width - Go.Width) / 2, S(92));
             Go.Anchor = AnchorStyles.Top;
             Controls.Add(Go);
         }
@@ -2050,13 +2077,13 @@ namespace ExMoreStuff
         protected override void OnPaint(PaintEventArgs e)
         {
             Smooth(e.Graphics);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Color.FromArgb(200, Theme.Card))) e.Graphics.FillPath(fill, path);
                 using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255)) { DashStyle = DashStyle.Dash }) e.Graphics.DrawPath(pen, path);
             }
-            Theme.Draw(e.Graphics, Text, Theme.Bold(11.5f), Theme.Text, new Rectangle(0, 24, Width, 28), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            Theme.Draw(e.Graphics, line, Theme.Font(9.5f), Theme.Muted, new Rectangle(0, 54, Width, 24), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Theme.Draw(e.Graphics, Text, Theme.Bold(11.5f), Theme.Text, new Rectangle(0, S(24), Width, S(28)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Theme.Draw(e.Graphics, line, Theme.Font(9.5f), Theme.Muted, new Rectangle(0, S(54), Width, S(24)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -2086,7 +2113,7 @@ namespace ExMoreStuff
             if (Parent != null) Width = Parent.ClientSize.Width;   // before it's laid out: the width it gets docked
             if (Width <= 0) return;
             int tall = TextRenderer.MeasureText(Text, Theme.Bold(10f), new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height +
-                       (line.Length == 0 ? 0 : TextRenderer.MeasureText(line, Font, new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height + 4);
+                       (line.Length == 0 ? 0 : TextRenderer.MeasureText(line, Font, new Size(Words.Width, 0), TextFormatFlags.WordBreak).Height + S(4));
             Height = Math.Max(close.Height, tall) + Inset * 3 / 2 + Inset / 2;
             close.Location = new Point(Width - close.Width - Inset, (Height - close.Height) / 2);
         }
@@ -2125,23 +2152,23 @@ namespace ExMoreStuff
         {
             Smooth(e.Graphics);
             int m = Inset / 2;
-            using (var path = Theme.Rounded(new RectangleF(m, m / 2, Width - 2 * m - 1, Height - m - 1), 10))
+            using (var path = Theme.Rounded(new RectangleF(m, m / 2, Width - 2 * m - 1, Height - m - 1), S(10)))
             {
                 using (var fill = new SolidBrush(Color.FromArgb(255, 37, 25, 24))) e.Graphics.FillPath(fill, path);
                 using (var pen = new Pen(Color.FromArgb(115, Theme.Warning))) e.Graphics.DrawPath(pen, path);
             }
             Rectangle words = Words;
-            Theme.Draw(e.Graphics, "!", Theme.Bold(11f), Theme.Warning, new Rectangle(m + Inset / 2, words.Y, Inset * 2, Inset + 4), TextFormatFlags.HorizontalCenter);
+            Theme.Draw(e.Graphics, "!", Theme.Bold(11f), Theme.Warning, new Rectangle(m + Inset / 2, words.Y, Inset * 2, Inset + S(4)), TextFormatFlags.HorizontalCenter);
             int titleHeight = TextRenderer.MeasureText(Text, Theme.Bold(10f), new Size(words.Width, 0), TextFormatFlags.WordBreak).Height;
             Theme.Draw(e.Graphics, Text, Theme.Bold(10f), Theme.Text, new Rectangle(words.X, words.Y, words.Width, titleHeight), TextFormatFlags.WordBreak);
-            Theme.Draw(e.Graphics, line, Font, Color.FromArgb(201, 206, 216), new Rectangle(words.X, words.Y + titleHeight + 4, words.Width, Height - words.Y - titleHeight), TextFormatFlags.WordBreak);
+            Theme.Draw(e.Graphics, line, Font, Color.FromArgb(201, 206, 216), new Rectangle(words.X, words.Y + titleHeight + S(4), words.Width, Height - words.Y - titleHeight), TextFormatFlags.WordBreak);
         }
     }
 
     // A section on a solid card (redesign: Settings' sections): its title at the top left, the controls placed in it below.
     class Section : Clear
     {
-        public const int Inset = 24, Below = 58;   // controls go from (Inset, Below)
+        public static readonly int Inset = S(24), Below = S(58);   // controls go from (Inset, Below)
 
         public Section(string title, Size size)
         {
@@ -2154,12 +2181,12 @@ namespace ExMoreStuff
         protected override void OnPaint(PaintEventArgs e)
         {
             Smooth(e.Graphics);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), S(12)))
             {
                 using (var fill = new SolidBrush(Theme.Strip)) e.Graphics.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) e.Graphics.DrawPath(pen, path);
             }
-            Theme.Draw(e.Graphics, Text, Theme.Bold(12f), Theme.Text, new Rectangle(Inset, 18, Width - 2 * Inset, 28), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(e.Graphics, Text, Theme.Bold(12f), Theme.Text, new Rectangle(Inset, S(18), Width - 2 * Inset, S(28)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -2167,7 +2194,7 @@ namespace ExMoreStuff
     {
         public const string GameBananaPage = "https://gamebanana.com/games/6971", SupportPage = "https://ko-fi.com/oops_whats";
         static readonly Color KoFi = Color.FromArgb(249, 98, 81);   // Ko-fi's coral
-        const int Inset = 24;
+        static readonly int Inset = S(24);
         const string WhyGameBanana =
             "Why only GameBanana?\n" +
             "\n" +
@@ -2195,21 +2222,21 @@ namespace ExMoreStuff
             System.Version v;
             // 0.98, or 0.98.1 for a fix release (user 2026-10-23)
             this.version = System.Version.TryParse(version, out v) ? v.Major + "." + v.Minor + (v.Build > 0 ? "." + v.Build : "") : version;
-            Size = new Size(430, 292 + Notice);   // (+24: the thanks line, user 2026-10-23)
-            var support = new FlatButton("Support") { Fill = KoFi, Font = Theme.Bold(12f), Location = new Point(Inset, 96) };
-            support.Size = new Size(TextRenderer.MeasureText(support.Text, support.Font).Width + 40, 40);
+            Size = new Size(S(430), S(292) + Notice);   // (+24: the thanks line, user 2026-10-23)
+            var support = new FlatButton("Support") { Fill = KoFi, Font = Theme.Bold(12f), Location = new Point(Inset, S(96)) };
+            support.Size = new Size(TextRenderer.MeasureText(support.Text, support.Font).Width + S(40), S(40));
             support.Click += (s, e) => { try { System.Diagnostics.Process.Start(SupportPage); } catch (Exception) { } };
             why.SetToolTip(support, SupportPage);
             // a bug report: the online form in the player's browser, this copy's version and Windows filled in (BugReport)
-            var report = new FlatButton("Report a bug") { Font = Theme.Bold(12f), Location = new Point(support.Right + 10, 96), Visible = BugReport.Ready };
-            report.Size = new Size(TextRenderer.MeasureText(report.Text, report.Font).Width + 40, 40);
+            var report = new FlatButton("Report a bug") { Font = Theme.Bold(12f), Location = new Point(support.Right + S(10), S(96)), Visible = BugReport.Ready };
+            report.Size = new Size(TextRenderer.MeasureText(report.Text, report.Font).Width + S(40), S(40));
             report.Click += (s, e) => { try { System.Diagnostics.Process.Start(BugReport.Link(this.version)); } catch (Exception) { } };
             why.SetToolTip(report, "Tell us what went wrong: a form opens in your browser, no account or email needed.\nWith your report it also sends your EX More Stuff version, your Windows version (or Linux)\nand the last error message EX More Stuff showed (your user name taken out of any folder in it),\nto help find the problem. Nothing else.");
             Controls.Add(report);
             var link = new LinkLabel
             {
                 Text = "USF4 mods on GameBanana  \u203a", AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(9f),
-                LinkColor = Theme.Accent, ActiveLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline, Location = new Point(Inset - 2, 256 + Notice),
+                LinkColor = Theme.Accent, ActiveLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline, Location = new Point(Inset - S(2), S(256) + Notice),
             };
             link.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(GameBananaPage); } catch (Exception) { } };
             why.SetToolTip(link, WhyGameBanana);
@@ -2218,7 +2245,7 @@ namespace ExMoreStuff
         }
 
         // room under the buttons for what a bug report sends (user 2026-10-13: "lets protect user privacy"), while there's a form
-        static int Notice { get { return BugReport.Ready ? 36 : 0; } }
+        static int Notice { get { return BugReport.Ready ? S(36) : 0; } }
 
         protected override void Dispose(bool disposing)
         {
@@ -2230,24 +2257,24 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), S(12)))
             {
                 using (var fill = new SolidBrush(Theme.Strip)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
             const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding;
             int width = Width - 2 * Inset;
-            if (wordmark != null) g.DrawImage(wordmark, Inset - 3, 22, 52f * wordmark.Width / wordmark.Height, 52);
-            Theme.Draw(g, "Version " + version, Theme.Font(9f), Theme.Muted, new Rectangle(Inset, 78, width, 18), flags);
+            if (wordmark != null) g.DrawImage(wordmark, Inset - S(3), S(22), S(52f) * wordmark.Width / wordmark.Height, S(52));
+            Theme.Draw(g, "Version " + version, Theme.Font(9f), Theme.Muted, new Rectangle(Inset, S(78), width, S(18)), flags);
             if (Notice > 0)
                 Theme.Draw(g, "A bug report sends your EX More Stuff version, your Windows version and the last error message it showed, never your name or your folders.",
-                    Theme.Font(8f), Theme.Muted, new Rectangle(Inset, 144, width, 34), flags | TextFormatFlags.WordBreak);
+                    Theme.Font(8f), Theme.Muted, new Rectangle(Inset, S(144), width, S(34)), flags | TextFormatFlags.WordBreak);
             Theme.Draw(g, "GameBanana files are verified safe: virus-scanned by GameBanana, checked on download, and only costume and stage files are used.",
-                Theme.Font(8f), Theme.Muted, new Rectangle(Inset, 146 + Notice, width, 34), flags | TextFormatFlags.WordBreak);
+                Theme.Font(8f), Theme.Muted, new Rectangle(Inset, S(146) + Notice, width, S(34)), flags | TextFormatFlags.WordBreak);
             Theme.Draw(g, "Costume pictures: rollback games' selection art (photos by Street Fighter Galleries, EventHubs and the Street Fighter Wiki). Game art © Capcom.",   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
-                Theme.Font(8f), Theme.Muted, new Rectangle(Inset, 182 + Notice, width, 50), flags | TextFormatFlags.WordBreak);
+                Theme.Font(8f), Theme.Muted, new Rectangle(Inset, S(182) + Notice, width, S(50)), flags | TextFormatFlags.WordBreak);
             // the people who helped (user 2026-10-23, their wording)
-            Theme.Draw(g, "Thanks to Katie, Tom and FRaccie for their help with EX More Stuff.", Theme.Font(9f), Theme.Text, new Rectangle(Inset, 232 + Notice, width, 20), flags);
+            Theme.Draw(g, "Thanks to Katie, Tom and FRaccie for their help with EX More Stuff.", Theme.Font(9f), Theme.Text, new Rectangle(Inset, S(232) + Notice, width, S(20)), flags);
         }
     }
 
@@ -2276,7 +2303,7 @@ namespace ExMoreStuff
         }
 
         /// <summary>A line that names a group of the menu's items (not clickable).</summary>
-        public static ToolStripItem Header(string text) { return new ToolStripLabel(text) { Font = Theme.Bold(8.5f), ForeColor = Theme.Muted, Margin = new Padding(6, 4, 0, 2) }; }
+        public static ToolStripItem Header(string text) { return new ToolStripLabel(text) { Font = Theme.Bold(8.5f), ForeColor = Theme.Muted, Margin = new Padding(S(6), S(4), 0, S(2)) }; }
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
@@ -2330,10 +2357,10 @@ namespace ExMoreStuff
             Font = small ? Theme.Bold(9.5f) : Theme.Bold(12f);
             Text = text;
             mark = small ? "" : "✓  ";
-            corner = small ? 7 : 10;
+            corner = small ? S(7) : S(10);
             stay = small ? 100 : 400;
             Size textSize = TextRenderer.MeasureText(mark + text, Font);
-            Size = small ? new Size(textSize.Width + 26, textSize.Height + 12) : new Size(textSize.Width + 72, textSize.Height + 30);
+            Size = small ? new Size(textSize.Width + S(26), textSize.Height + S(12)) : new Size(textSize.Width + S(72), textSize.Height + S(30));
             using (var path = Theme.Rounded(new RectangleF(0, 0, Width, Height), corner)) Region = new Region(path);
             Opacity = 0;
             timer.Tick += (s, e) =>
@@ -2378,7 +2405,7 @@ namespace ExMoreStuff
             if (form == null || !form.Visible || anchor.IsDisposed) return;
             var toast = new Toast(text, true);
             Point top = anchor.PointToScreen(new Point(area.X + area.Width / 2, area.Y));
-            toast.Location = new Point(top.X - toast.Width / 2, top.Y - toast.Height - 6);
+            toast.Location = new Point(top.X - toast.Width / 2, top.Y - toast.Height - S(6));
             toast.FormClosed += (s, e) => toast.Dispose();
             toast.Show(form);
             toast.timer.Start();
@@ -2415,16 +2442,16 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int width = 620, pad = 22;
-            int aboutHeight = TextRenderer.MeasureText(about, Theme.Font(9.5f), new Size(width - 2 * pad, 0), TextFormatFlags.WordBreak).Height + 4;
-            var title = new Label { Text = heading, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text, Bounds = new Rectangle(pad, 18, width - 2 * pad, 30) };
-            var line = new Label { Text = about, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(pad, 54, width - 2 * pad, aboutHeight) };
+            int width = S(620), pad = S(22);
+            int aboutHeight = TextRenderer.MeasureText(about, Theme.Font(9.5f), new Size(width - 2 * pad, 0), TextFormatFlags.WordBreak).Height + S(4);
+            var title = new Label { Text = heading, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text, Bounds = new Rectangle(pad, S(18), width - 2 * pad, S(30)) };
+            var line = new Label { Text = about, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(pad, S(54), width - 2 * pad, aboutHeight) };
             var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Well, ForeColor = Theme.Text,
-                                    Font = Theme.Font(9.5f), Text = text.Replace("\n", "\r\n"), Bounds = new Rectangle(pad, line.Bottom + 10, width - 2 * pad, 320) };
+                                    Font = Theme.Font(9.5f), Text = text.Replace("\n", "\r\n"), Bounds = new Rectangle(pad, line.Bottom + S(10), width - 2 * pad, S(320)) };
             var close = new FlatButton("Close", true);
-            close.Location = new Point(width - pad - close.Width, box.Bottom + 14);
+            close.Location = new Point(width - pad - close.Width, box.Bottom + S(14));
             close.Click += (s, e) => Close();
-            ClientSize = new Size(width, close.Bottom + 18);
+            ClientSize = new Size(width, close.Bottom + S(18));
             Controls.AddRange(new Control[] { title, line, box, close });
             Shown += (s, e) => { box.SelectionStart = 0; box.SelectionLength = 0; close.Focus(); };
         }

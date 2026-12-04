@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -51,7 +52,7 @@ namespace ExMoreStuff
                                                                                                            Margin = new Padding(em / 2, 0, 0, 0) }).ToArray();
             if (danger != null) buttons[buttons.Length - 1].Fill = danger;
             var row = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right,
-                                            Padding = new Padding(4), Margin = Padding.Empty, BackColor = Color.Transparent };
+                                            Padding = new Padding(S(4)), Margin = Padding.Empty, BackColor = Color.Transparent };
             for (int i = 0; i < buttons.Length; i++)
             {
                 int index = i;
@@ -68,8 +69,8 @@ namespace ExMoreStuff
                 Control focused = buttons.FirstOrDefault(b => b == ActiveControl);
                 if (focused == null) return;
                 Rectangle r = focused.Bounds;
-                r.Inflate(3, 3);
-                using (var pen = new Pen(Theme.Accent, 2)) e.Graphics.DrawRectangle(pen, r);
+                r.Inflate(S(3), S(3));
+                using (var pen = new Pen(Theme.Accent, S(2))) e.Graphics.DrawRectangle(pen, r);
             };
 
             var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Dock = DockStyle.Fill };
