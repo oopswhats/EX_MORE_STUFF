@@ -190,7 +190,7 @@ namespace ExMoreStuff
                     string file = path, name = Path.GetFileNameWithoutExtension(path);
                     var tagged = Regex.Match(name, @"^[A-Za-z0-9]{3}_[123]_(?:MAIN|ULTRA|LOWHP)_(.+)$", RegexOptions.IgnoreCase);   // TRN_1_MAIN_Jackson
                     songs.Add(new Entry { Key = "yours:" + Path.GetFileName(path), Name = tagged.Success ? tagged.Groups[1].Value : name, Group = YourSongs,
-                                          From = "Made on Advanced > Music", Read = () => File.ReadAllBytes(file) });
+                                          From = "Made in the Song editor", Read = () => File.ReadAllBytes(file) });
                 }
             return songs;
         }
@@ -294,7 +294,7 @@ namespace ExMoreStuff
                 {
                     string stem = Path.GetFileNameWithoutExtension(bank);
                     var tagged = Regex.Match(stem, @"^([A-Za-z0-9]{3})_([123])_(MAIN|ULTRA|LOWHP)_(.+)$", RegexOptions.IgnoreCase);   // TRN_1_MAIN_Jackson
-                    var o = new Owner { Name = tagged.Success ? tagged.Groups[4].Value : stem, From = "Made on Advanced > Music" + (tagged.Success ? " for " + Where(tagged.Groups[1].Value, stageNames) : ""), Added = Saved(bank) };
+                    var o = new Owner { Name = tagged.Success ? tagged.Groups[4].Value : stem, From = "Made in the Song editor" + (tagged.Success ? " for " + Where(tagged.Groups[1].Value, stageNames) : ""), Added = Saved(bank) };
                     // its game file, and the song it was made from and its settings beside it (TRN_1_MAIN_Jackson.mp3, .json)
                     o.Files.AddRange(Directory.GetFiles(AppFolders.Music, stem + ".*"));
                     owned.Add(o);

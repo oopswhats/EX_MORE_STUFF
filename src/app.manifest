@@ -14,7 +14,12 @@
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
     </application>
   </compatibility>
-  <!-- Not DPI aware (a player 2026-10-15: "If you have Windows set for 150% or more desktop scaling, your entire UI
-       breaks"): the layout is in pixels at 96 DPI while text in points grew with the scaling. Windows scales the
-       whole window instead, as it is at 100%. -->
+  <!-- DPI aware (redesign phase 6; a player 2026-10-15: "If you have Windows set for 150% or more desktop scaling, your
+       entire UI breaks"): the layout scales itself (Dpi.S), so Windows no longer stretches a blurry picture of it.
+       System aware, not per monitor: on a second screen with other scaling Windows stretches it as before. -->
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true</dpiAware>
+    </windowsSettings>
+  </application>
 </assembly>

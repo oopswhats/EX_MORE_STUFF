@@ -20,12 +20,13 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
     class MusicPanel : Clear
     {
-        const int ListWidth = 214, Gap = 12;
+        static readonly int ListWidth = S(214), Gap = S(12);
         static readonly string[] UltraModes = { "This song", "Its own", "The game's" };
         static readonly string[] LowModes = { "This song", "Bass cut", "Its own", "The game's" };
         const string BassCutNote = " (bass cut)";
@@ -65,33 +66,33 @@ namespace ExMoreStuff
         string previewKey;
         double volumeDb;
 
-        readonly ScrollList list = new ScrollList { FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(4, 4, 0, 4) };
+        readonly ScrollList list = new ScrollList { FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(S(4), S(4), 0, S(4)) };
         readonly Label title = MakeLabel(Theme.Bold(14f), Theme.Text), now = MakeLabel(Theme.Font(9f), Theme.Muted), songLabel = MakeLabel(Theme.Bold(9.5f), Theme.Text);
         readonly FlatButton openSong = new FlatButton("Open a song..."), openGame = new FlatButton("Open what the game plays here"), openSfxt = new FlatButton("From SFxT...");
         readonly WaveformView wave = new WaveformView();
         readonly SeamView seam = new SeamView();
         readonly FlatButton play = Small("Play"), stop = Small("Stop"), testLoop = Small("Test the loop"),
                             whole = Small("Show all"), atStart = Small("Start"), atEnd = Small("End");
-        readonly Toggle loop = new Toggle("Loop") { Checked = true, Width = 84 }, bassPreview = new Toggle("Bass cut") { Width = 104 },
-                        gameLevel = new Toggle("Hear it as in game") { Checked = true, Width = 170 };
+        readonly Toggle loop = new Toggle("Loop") { Checked = true, Width = S(84) }, bassPreview = new Toggle("Bass cut") { Width = S(104) },
+                        gameLevel = new Toggle("Hear it as in game") { Checked = true, Width = S(170) };
         readonly Label clock = MakeLabel(Theme.Font(9f), Theme.Muted);
         readonly Label startLabel = MakeLabel(Theme.Bold(9f), Color.FromArgb(70, 210, 120)), endLabel = MakeLabel(Theme.Bold(9f), Theme.Accent);
-        readonly TextBox startBox = DarkBox(92), endBox = DarkBox(92);
+        readonly TextBox startBox = DarkBox(92, "Loop start"), endBox = DarkBox(92, "Loop end");
         readonly FlatButton startHere = Small("At cursor"), endHere = Small("At cursor");
         // no loop found by itself any more (user 2026-10-16: "remove the automatic looping thing. instead the user puts the
         // green slider where they want the loop to be, then the orange slider can be ticked to find next closest match")
         readonly FlatButton prevMatch = Small("Previous match"), nextMatch = Small("Next match"), fit = Small("Fit the end");
         readonly Label lengthLabel = MakeLabel(Theme.Font(9f), Theme.Muted), matchLabel = MakeLabel(Theme.Bold(9f), Theme.Text);
-        readonly Toggle snap = new Toggle("Snap to zero") { Checked = true, Width = 124 },
-                        loud = new Toggle("Match game volume") { Checked = true, Width = 164 },
-                        smooth = new Toggle("Smooth the seam") { Checked = true, Width = 150 };
+        readonly Toggle snap = new Toggle("Snap to zero") { Checked = true, Width = S(124) },
+                        loud = new Toggle("Match game volume") { Checked = true, Width = S(164) },
+                        smooth = new Toggle("Smooth the seam") { Checked = true, Width = S(150) };
         readonly Label volumeLabel = MakeLabel(Theme.Bold(9f), Theme.Text), volumeNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
         readonly FlatButton quieter = Small("-"), louder = Small("+");
-        readonly TextBox volumeBox = DarkBox(52);
+        readonly TextBox volumeBox = DarkBox(52, "Volume, dB");
         readonly Label roundLabel = MakeLabel(Theme.Bold(9f), Theme.Text), layerLabel = MakeLabel(Theme.Bold(9f), Theme.Text), roundNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
-        readonly Choice round = new Choice("1", "2", "3"), layer = new Choice(MusicBank.LayerNames);
+        readonly Choice round = new Choice("1", "2", "3") { AccessibleName = "Round" }, layer = new Choice(MusicBank.LayerNames) { AccessibleName = "Layer" };
         readonly Label ultraLabel = MakeLabel(Theme.Bold(9f), Theme.Text), lowLabel = MakeLabel(Theme.Bold(9f), Theme.Text), layerNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
-        readonly Choice ultraMode = new Choice(UltraModes), lowMode = new Choice(LowModes);
+        readonly Choice ultraMode = new Choice(UltraModes) { AccessibleName = "Ultra plays" }, lowMode = new Choice(LowModes) { AccessibleName = "Low health plays" };
         readonly FlatButton install = new FlatButton("Put in the game", true), restore = new FlatButton("Give back the game's music"), save = new FlatButton("Save");
         // user 2026-10-16: a zip to upload (the song-mod format the Music tab and Browse Mods read), and the loop as an MP3
         readonly FlatButton exportBanana = new FlatButton("Export for GameBanana"), exportLoop = new FlatButton("Export loop");
@@ -123,7 +124,7 @@ namespace ExMoreStuff
             layerLabel.Text = "Layer";
             ultraLabel.Text = "Ultra plays";
             lowLabel.Text = "Low health plays";
-            quieter.Width = louder.Width = 30;
+            quieter.Width = louder.Width = S(30);
             volumeBox.Text = "0.0";
 
             openSong.Click += async (s, e) => await OpenSong();
@@ -218,13 +219,13 @@ namespace ExMoreStuff
         static FlatButton Small(string text)
         {
             var b = new FlatButton(text) { Font = Theme.Bold(8.5f) };
-            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + 24, 30);
+            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + S(24), S(30));
             return b;
         }
 
-        static TextBox DarkBox(int width)
+        static TextBox DarkBox(int width, string name)
         {
-            return new TextBox { Width = width, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f) };
+            return new TextBox { Width = S(width), AccessibleName = name, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f) };
         }
 
         protected override void Dispose(bool disposing)
@@ -250,21 +251,21 @@ namespace ExMoreStuff
             foreach (Control c in list.Controls.Cast<Control>().ToList()) c.Dispose();
             list.Controls.Clear();
             rows.Clear();
-            int width = ListWidth - 46;
+            int width = ListWidth - S(46);
             // docked stages first (user 2026-10-14): their songs go into the docked file, not the game (DockedMusic)
             var dockedStages = Game.IsGameFolder(game) ? Docked.Load().Where(r => r.Item.IsStage).ToList() : new List<Installed>();
-            if (dockedStages.Count > 0) list.Controls.Add(new Heading("Docked", width) { Font = Theme.Bold(11f), Height = 34 });
+            if (dockedStages.Count > 0) list.Controls.Add(new Heading("Docked", width) { Font = Theme.Bold(11f), Height = S(34) });
             foreach (var d in dockedStages)
                 AddRow(new MusicSlot { Code = d.Item.Code }, width, d.Package,
                        Regex.Replace(d.Item.Name, @"\s*-\s*" + Regex.Escape(d.Item.Code) + "$", "", RegexOptions.IgnoreCase) + " (" + d.Item.Code + ")");
-            list.Controls.Add(new Heading("Stages", width) { Font = Theme.Bold(11f), Height = 34 });
+            list.Controls.Add(new Heading("Stages", width) { Font = Theme.Bold(11f), Height = S(34) });
             foreach (var code in Stages.Codes)
                 AddRow(new MusicSlot { Code = code }, width);
             // the custom stages installed (and any with a song of ours), after a yellow line
             var custom = (Game.IsGameFolder(game) ? Installer.Load(game).Where(r => r.Item.IsStage).Select(r => r.Item.Code) : Enumerable.Empty<string>())
                 .Concat(installed.Keys.Select(MusicSlot.FromFile).Where(s => !s.Fighter && Stages.IsCustomCode(s.Code)).Select(s => s.Code))
                 .Distinct().OrderBy(c => c).ToList();
-            if (custom.Count > 0) list.Controls.Add(new Rule { Width = width, Height = 14, Margin = new Padding(2, 2, 2, 2) });
+            if (custom.Count > 0) list.Controls.Add(new Rule { Width = width, Height = S(14), Margin = new Padding(S(2), S(2), S(2), S(2)) });
             // by name (user 2026-10-14: "Custom stage U01" didn't say which stage): "Mishima Estate Roof (U01)", its name in the
             // menus or the mod's; a code with a song of ours and no stage stays "Custom stage U05"
             var names = Game.IsGameFolder(game)
@@ -276,7 +277,7 @@ namespace ExMoreStuff
                 string name;
                 AddRow(new MusicSlot { Code = code }, width, null, names.TryGetValue(code, out name) && !string.IsNullOrWhiteSpace(name) ? name + " (" + code + ")" : null);
             }
-            list.Controls.Add(new Heading("Fighters", width) { Font = Theme.Bold(11f), Height = 34 });
+            list.Controls.Add(new Heading("Fighters", width) { Font = Theme.Bold(11f), Height = S(34) });
             foreach (int i in Fighters.DisplayOrder)
                 AddRow(new MusicSlot { Code = Fighters.Codes[i], Fighter = true }, width);
             list.ResumeLayout();
@@ -288,11 +289,27 @@ namespace ExMoreStuff
         {
             // only slots the game has a bank for (or, for a custom stage, its stand-in stage)
             if (game != null && MusicBank.GameFile(game, s.TemplateFile) == null) return;
-            var row = new SlotRow { Slot = s, Docked = dockedZip, Label = label, Width = width, Height = 26, Margin = new Padding(2, 1, 2, 1) };
+            var row = new SlotRow { Slot = s, Docked = dockedZip, Label = label, Width = width, Height = S(26), Margin = new Padding(S(2), 1, S(2), 1) };
             row.Click += (o, e) => Select(row);
+            row.KeyDown += (o, e) => Step(row, e);
             rows.Add(row);
             list.Controls.Add(row);
             Mark(row);
+        }
+
+        // Up and Down (Home, End) pick the next row in the list; Page Up and Page Down stay the window's, a smooth glide of
+        // the list (MainForm.ProcessCmdKey)
+        void Step(SlotRow row, KeyEventArgs e)
+        {
+            int at = rows.IndexOf(row);
+            int to = e.KeyCode == Keys.Up ? at - 1 : e.KeyCode == Keys.Down ? at + 1 : e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? rows.Count - 1 : -2;
+            if (to == -2 || e.Modifiers != Keys.None) return;
+            e.Handled = true;
+            SlotRow next = rows[Math.Max(0, Math.Min(rows.Count - 1, to))];
+            if (next == row) return;
+            Select(next);
+            list.Reveal(next);
+            next.Focus();
         }
 
         // the row's green dot: one of your songs plays there (any round)
@@ -314,7 +331,8 @@ namespace ExMoreStuff
         void Select(SlotRow row)
         {
             player.Stop();
-            foreach (var r in rows) r.Selected = r == row;
+            // one tab stop for the whole list: the picked row (the arrow keys go from row to row)
+            foreach (var r in rows) { r.Selected = r == row; r.TabStop = r == (row ?? rows.FirstOrDefault()); }
             slot = row == null ? null : row.Slot;
             docked = row == null ? null : row.Docked;
             slotLabel = row == null ? null : row.Label;
@@ -974,9 +992,8 @@ namespace ExMoreStuff
             if (Game.IsRunning()) { Say("Close the game first, then put the song in", true); return; }
             if (MusicBank.GameFile(game, target.TemplateFile) == null) { Say("The game has no music to build " + target.Name + " on", true); return; }
             string owner = MusicBank.PackageOwning(game, target);
-            if (owner != null && MessageBox.Show(FindForm(), target.File + " is the music of " + owner + ", from its package.\n\nPut this song in anyway? " +
-                    "If the stage is updated, switched off or deleted, this song comes off again (it stays in your songs folder).",
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (owner != null && !Dialog.Ask(this, "Put this song in anyway?", target.File + " is the music of " + owner + ", from its package.\n\n" +
+                    "If the stage is updated, switched off or deleted, this song comes off again (it stays in your songs folder).", "Put it in")) return;
             player.Stop();
             var pcm = Preview(false);
             int ls = wave.LoopStart, le = wave.LoopEnd, layerIndex = Layer, ultra = ultraMode.Selected, low = lowMode.Selected;
@@ -1237,7 +1254,7 @@ namespace ExMoreStuff
             install.Text = Layer > 0 ? "Put on the " + MusicBank.LayerNames[Layer] + " layer" : docked != null ? "Put in the docked file" : "Put in the game";
             restore.Text = docked != null ? "Take it out of the docked file" : "Give back the game's music";
             restore.Enabled = docked != null ? inDocked : mine != null && listProblem == null;
-            foreach (var b in new[] { install, restore }) b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + 36;   // the docked wording is longer
+            foreach (var b in new[] { install, restore }) b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + S(36);   // the docked wording is longer
             openGame.Enabled = t != null;
             if (!has) { startBox.Text = endBox.Text = lengthLabel.Text = matchLabel.Text = volumeNote.Text = ""; seam.Show(null, 0, 0); }
             player.Volume = Loudness();   // the slot, layer or Bass cut may have changed
@@ -1292,98 +1309,98 @@ namespace ExMoreStuff
         void LayOut()
         {
             int w = Width, h = Height;
-            if (w < 400 || h < 300) return;
-            list.Bounds = new Rectangle(6, 6, ListWidth - 12, h - 12);
+            if (w < S(400) || h < S(300)) return;
+            list.Bounds = new Rectangle(S(6), S(6), ListWidth - S(12), h - S(12));
 
-            int x = ListWidth + Gap + 14, right = w - 14, ew = right - x;
-            title.Bounds = new Rectangle(x, 8, ew - 520, 28);
-            now.Bounds = new Rectangle(x, 36, ew - 520, 18);
-            openGame.Location = new Point(right - openGame.Width, 10);
-            openSong.Location = new Point(openGame.Left - openSong.Width - 6, 10);
-            openSfxt.Location = new Point(openSong.Left - openSfxt.Width - 6, 10);
-            title.Width = now.Width = Math.Max(40, openSfxt.Left - x - 10);
-            clock.Bounds = new Rectangle(right - 170, 60, 170, 20);
-            gameLevel.Location = new Point(clock.Left - gameLevel.Width - 10, 57);
-            songLabel.Bounds = new Rectangle(x, 60, gameLevel.Left - x - 10, 20);
+            int x = ListWidth + Gap + S(14), right = w - S(14), ew = right - x;
+            title.Bounds = new Rectangle(x, S(8), ew - S(520), S(28));
+            now.Bounds = new Rectangle(x, S(36), ew - S(520), S(18));
+            openGame.Location = new Point(right - openGame.Width, S(10));
+            openSong.Location = new Point(openGame.Left - openSong.Width - S(6), S(10));
+            openSfxt.Location = new Point(openSong.Left - openSfxt.Width - S(6), S(10));
+            title.Width = now.Width = Math.Max(S(40), openSfxt.Left - x - S(10));
+            clock.Bounds = new Rectangle(right - S(170), S(60), S(170), S(20));
+            gameLevel.Location = new Point(clock.Left - gameLevel.Width - S(10), S(57));
+            songLabel.Bounds = new Rectangle(x, S(60), gameLevel.Left - x - S(10), S(20));
 
             // Preview Volume on a line of its own
-            listen.Bounds = new Rectangle(right - 140, 84, 140, 20);
-            listenLabel.Bounds = new Rectangle(listen.Left - 120, 82, 116, 24);
-            const int below = 322;   // (40 of it: the export buttons' line, user 2026-10-16)
-            int wh = Math.Max(120, h - 110 - below);
-            wave.Bounds = new Rectangle(x, 108, ew, wh);
-            int y = wave.Bottom + 8;
+            listen.Bounds = new Rectangle(right - S(140), S(84), S(140), S(20));
+            listenLabel.Bounds = new Rectangle(listen.Left - S(120), S(82), S(116), S(24));
+            int below = S(322);   // (40 of it: the export buttons' line, user 2026-10-16)
+            int wh = Math.Max(S(120), h - S(110) - below);
+            wave.Bounds = new Rectangle(x, S(108), ew, wh);
+            int y = wave.Bottom + S(8);
             play.Location = new Point(x, y);
-            stop.Location = new Point(play.Right + 6, y);
-            testLoop.Location = new Point(stop.Right + 6, y);
-            loop.Location = new Point(testLoop.Right + 12, y + 3);
-            bassPreview.Location = new Point(loop.Right + 4, y + 3);
+            stop.Location = new Point(play.Right + S(6), y);
+            testLoop.Location = new Point(stop.Right + S(6), y);
+            loop.Location = new Point(testLoop.Right + S(12), y + S(3));
+            bassPreview.Location = new Point(loop.Right + S(4), y + S(3));
             atEnd.Location = new Point(right - atEnd.Width, y);
-            atStart.Location = new Point(atEnd.Left - atStart.Width - 6, y);
-            whole.Location = new Point(atStart.Left - whole.Width - 6, y);
+            atStart.Location = new Point(atEnd.Left - atStart.Width - S(6), y);
+            whole.Location = new Point(atStart.Left - whole.Width - S(6), y);
 
-            int seamWidth = Math.Min(300, ew - 472);
-            seam.Bounds = new Rectangle(right - seamWidth, y + 40, seamWidth, 72);
-            y += 40;
-            startLabel.Bounds = new Rectangle(x, y, 44, 26);
-            startBox.Location = new Point(startLabel.Right, y + 2);
-            startHere.Location = new Point(startBox.Right + 6, y);
-            endLabel.Bounds = new Rectangle(startHere.Right + 14, y, 38, 26);
-            endBox.Location = new Point(endLabel.Right, y + 2);
-            endHere.Location = new Point(endBox.Right + 6, y);
-            y += 38;
+            int seamWidth = Math.Min(S(300), ew - S(472));
+            seam.Bounds = new Rectangle(right - seamWidth, y + S(40), seamWidth, S(72));
+            y += S(40);
+            startLabel.Bounds = new Rectangle(x, y, S(44), S(26));
+            startBox.Location = new Point(startLabel.Right, y + S(2));
+            startHere.Location = new Point(startBox.Right + S(6), y);
+            endLabel.Bounds = new Rectangle(startHere.Right + S(14), y, S(38), S(26));
+            endBox.Location = new Point(endLabel.Right, y + S(2));
+            endHere.Location = new Point(endBox.Right + S(6), y);
+            y += S(38);
             prevMatch.Location = new Point(x, y);
-            nextMatch.Location = new Point(prevMatch.Right + 6, y);
-            fit.Location = new Point(nextMatch.Right + 6, y);
-            matchLabel.Bounds = new Rectangle(fit.Right + 14, y, 140, 30);
-            lengthLabel.Bounds = new Rectangle(x, y + 32, seam.Left - x - 10, 18);
-            y += 54;
+            nextMatch.Location = new Point(prevMatch.Right + S(6), y);
+            fit.Location = new Point(nextMatch.Right + S(6), y);
+            matchLabel.Bounds = new Rectangle(fit.Right + S(14), y, S(140), S(30));
+            lengthLabel.Bounds = new Rectangle(x, y + S(32), seam.Left - x - S(10), S(18));
+            y += S(54);
             snap.Location = new Point(x, y);
-            loud.Location = new Point(snap.Right + 10, y);
-            smooth.Location = new Point(loud.Right + 10, y);
-            volumeLabel.Bounds = new Rectangle(smooth.Right + 10, y, 52, 24);
-            quieter.Location = new Point(volumeLabel.Right, y - 3);
-            volumeBox.Location = new Point(quieter.Right + 4, y);
-            louder.Location = new Point(volumeBox.Right + 4, y - 3);
-            volumeNote.Bounds = new Rectangle(louder.Right + 6, y, Math.Max(10, right - louder.Right - 6), 24);
-            y += 34;
-            roundLabel.Bounds = new Rectangle(x, y, 46, 28);
+            loud.Location = new Point(snap.Right + S(10), y);
+            smooth.Location = new Point(loud.Right + S(10), y);
+            volumeLabel.Bounds = new Rectangle(smooth.Right + S(10), y, S(52), S(24));
+            quieter.Location = new Point(volumeLabel.Right, y - S(3));
+            volumeBox.Location = new Point(quieter.Right + S(4), y);
+            louder.Location = new Point(volumeBox.Right + S(4), y - S(3));
+            volumeNote.Bounds = new Rectangle(louder.Right + S(6), y, Math.Max(S(10), right - louder.Right - S(6)), S(24));
+            y += S(34);
+            roundLabel.Bounds = new Rectangle(x, y, S(46), S(28));
             round.Location = new Point(roundLabel.Right, y);
-            layerLabel.Bounds = new Rectangle(round.Right + 18, y, 42, 28);
+            layerLabel.Bounds = new Rectangle(round.Right + S(18), y, S(42), S(28));
             layer.Location = new Point(layerLabel.Right, y);
-            roundNote.Bounds = new Rectangle(layer.Right + 14, y, Math.Max(10, right - layer.Right - 14), 28);
-            y += 34;
-            ultraLabel.Bounds = new Rectangle(x, y, 70, 28);
+            roundNote.Bounds = new Rectangle(layer.Right + S(14), y, Math.Max(S(10), right - layer.Right - S(14)), S(28));
+            y += S(34);
+            ultraLabel.Bounds = new Rectangle(x, y, S(70), S(28));
             ultraMode.Location = new Point(ultraLabel.Right, y);
-            lowLabel.Bounds = new Rectangle(ultraMode.Right + 14, y, 104, 28);
+            lowLabel.Bounds = new Rectangle(ultraMode.Right + S(14), y, S(104), S(28));
             lowMode.Location = new Point(lowLabel.Right, y);
-            layerNote.Bounds = new Rectangle(x, y, ew, 28);
-            y += 38;
+            layerNote.Bounds = new Rectangle(x, y, ew, S(28));
+            y += S(38);
             // the export buttons on a line of their own, above the others (the row had no room for them)
             exportBanana.Location = new Point(right - exportBanana.Width, y);
-            exportLoop.Location = new Point(exportBanana.Left - exportLoop.Width - 8, y);
-            y += 40;
+            exportLoop.Location = new Point(exportBanana.Left - exportLoop.Width - S(8), y);
+            y += S(40);
             // Put in the game / Give back the game's music: gone (user 2026-10-16: the Music tab puts songs in now); a docked
             // stage keeps them, as Put in / Take it out of the docked file (the zip to upload)
             install.Visible = restore.Visible = docked != null;
             install.Location = new Point(right - install.Width, y);
-            restore.Location = new Point(install.Left - restore.Width - 8, y);
-            save.Location = new Point(docked != null ? restore.Left - save.Width - 8 : right - save.Width, y);
-            status.Bounds = new Rectangle(x, y, save.Left - x - 12, 36);
+            restore.Location = new Point(install.Left - restore.Width - S(8), y);
+            save.Location = new Point(docked != null ? restore.Left - save.Width - S(8) : right - save.Width, y);
+            status.Bounds = new Rectangle(x, y, save.Left - x - S(12), S(36));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, ListWidth - 1, Height - 1.5f), 10))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, ListWidth - 1, Height - 1.5f), S(10)))
             using (var fill = new SolidBrush(Theme.Tile))
             using (var pen = new Pen(Theme.Line))
             {
                 g.FillPath(fill, path);
                 g.DrawPath(pen, path);
             }
-            using (var path = Theme.Rounded(new RectangleF(ListWidth + Gap + 0.5f, 0.5f, Width - ListWidth - Gap - 1.5f, Height - 1.5f), 10))
+            using (var path = Theme.Rounded(new RectangleF(ListWidth + Gap + 0.5f, 0.5f, Width - ListWidth - Gap - 1.5f, Height - 1.5f), S(10)))
             using (var fill = new SolidBrush(Theme.Card))
             using (var pen = new Pen(Theme.Line))
             {
@@ -1398,7 +1415,7 @@ namespace ExMoreStuff
     {
         protected override void OnPaint(PaintEventArgs e)
         {
-            using (var pen = new Pen(Color.FromArgb(255, 205, 60), 2f)) e.Graphics.DrawLine(pen, 6, Height / 2, Width - 6, Height / 2);
+            using (var pen = new Pen(Color.FromArgb(255, 205, 60), S(2f))) e.Graphics.DrawLine(pen, S(6), Height / 2, Width - S(6), Height / 2);
         }
     }
 
@@ -1409,9 +1426,11 @@ namespace ExMoreStuff
         public string Song;
         public string Docked, Label;   // a docked stage's: its zip, and its name in the list ("Urban War Zone (U05)")
         bool selected, hover;
-        public bool Selected { get { return selected; } set { selected = value; Invalidate(); } }
+        public bool Selected { get { return selected; } set { selected = value; Invalidate(); Said(); } }
 
-        public SlotRow() { Cursor = Cursors.Hand; }
+        public SlotRow() { Cursor = Cursors.Hand; Clickable(AccessibleRole.ListItem); ArrowKeys = true; }
+        protected override string Spoken { get { return (Label ?? (Slot.Fighter ? Fighters.Name(Slot.Code) : Slot.Name)) + (Song != null ? ", plays " + Song : ""); } }
+        protected override AccessibleStates Marked { get { return selected ? AccessibleStates.Selected : AccessibleStates.None; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -1421,15 +1440,15 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             Smooth(g);
             if (selected || hover)
-                using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 6))
+                using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), S(6)))
                 using (var fill = new SolidBrush(selected ? Theme.ButtonHover : Theme.TileHover))
                     g.FillPath(fill, path);
-            if (selected) using (var bar = new SolidBrush(Theme.Accent)) g.FillRectangle(bar, 0, 5, 3, Height - 10);
+            if (selected) using (var bar = new SolidBrush(Theme.Accent)) g.FillRectangle(bar, 0, S(5), S(3), Height - S(10));
             string name = Label ?? (Slot.Fighter ? Fighters.Name(Slot.Code) : Slot.Name);
-            int noteWidth = Song == null ? 0 : 14;
-            Theme.Draw(g, name, Theme.Bold(9f), selected ? Theme.Text : Theme.Muted, new Rectangle(10, 0, Width - 14 - noteWidth, Height),
+            int noteWidth = Song == null ? 0 : S(14);
+            Theme.Draw(g, name, Theme.Bold(9f), selected ? Theme.Text : Theme.Muted, new Rectangle(S(10), 0, Width - S(14) - noteWidth, Height),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            if (Song != null) using (var dot = new SolidBrush(Theme.Badge)) g.FillEllipse(dot, Width - 16, Height / 2 - 4, 8, 8);
+            if (Song != null) using (var dot = new SolidBrush(Theme.Badge)) g.FillEllipse(dot, Width - S(16), Height / 2 - S(4), S(8), S(8));
         }
     }
 
@@ -1447,28 +1466,51 @@ namespace ExMoreStuff
             Font = Theme.Bold(8.5f);
             Cursor = Cursors.Hand;
             edges = new int[options.Length + 1];
-            for (int i = 0; i < options.Length; i++) edges[i + 1] = edges[i] + Math.Max(30, TextRenderer.MeasureText(options[i], Font).Width + 14);
-            Size = new Size(edges[options.Length] + 1, 28);
+            Measure();
+            Height = S(28);
+            Clickable(AccessibleRole.PageTabList);   // the arrow keys move it once it has focus
         }
+
+        protected override string Spoken { get { return (AccessibleName != null ? AccessibleName + ": " : "") + options[selected] + " (" + (selected + 1) + " of " + options.Length + ")"; } }
+
+        // each option as wide as its word, in the font it has (a bigger one: wider)
+        void Measure()
+        {
+            for (int i = 0; i < options.Length; i++) edges[i + 1] = edges[i] + Math.Max(S(30), TextRenderer.MeasureText(options[i], Font).Width + S(14) + (Height > S(30) ? S(14) : 0));
+            Width = edges[options.Length] + 1;
+        }
+
+        protected override void OnFontChanged(EventArgs e) { if (edges != null) Measure(); Invalidate(); base.OnFontChanged(e); }
+
+        protected override bool IsInputKey(Keys key) { return key == Keys.Left || key == Keys.Right || base.IsInputKey(key); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Left) Selected--;
+            if (e.KeyCode == Keys.Right) Selected++;
+            base.OnKeyDown(e);
+        }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
         public int Selected
         {
             get { return selected; }
-            set { value = Math.Max(0, Math.Min(options.Length - 1, value)); if (selected == value) return; selected = value; Invalidate(); if (Changed != null) Changed(); }
+            set { value = Math.Max(0, Math.Min(options.Length - 1, value)); if (selected == value) return; selected = value; Invalidate(); Said(); if (Changed != null) Changed(); }
         }
 
         int At(int x) { for (int i = 0; i < options.Length; i++) if (x >= edges[i] && x < edges[i + 1]) return i; return -1; }
 
         protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.X); if (h != hover) { hover = h; Invalidate(); } base.OnMouseMove(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.X); if (i >= 0 && Enabled) Selected = i; base.OnMouseDown(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.X); if (i >= 0 && Enabled) { Focus(); Selected = i; } base.OnMouseDown(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
+            AccessibleName = options[selected];
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (var path = Theme.Rounded(r, 7))
+            using (var path = Theme.Rounded(r, S(7)))
             {
                 using (var fill = new SolidBrush(Theme.Button)) g.FillPath(fill, path);
                 g.SetClip(path);
@@ -1477,11 +1519,11 @@ namespace ExMoreStuff
                     var cell = new Rectangle(edges[i], 0, edges[i + 1] - edges[i], Height);
                     if (i == selected) using (var fill = new SolidBrush(Enabled ? Theme.Accent : Theme.Off)) g.FillRectangle(fill, cell);
                     else if (i == hover) using (var fill = new SolidBrush(Theme.ButtonHover)) g.FillRectangle(fill, cell);
-                    if (i > 0 && i != selected && i - 1 != selected) using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, cell.Left, 5, cell.Left, Height - 6);
+                    if (i > 0 && i != selected && i - 1 != selected) using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, cell.Left, S(5), cell.Left, Height - S(6));
                     Theme.Draw(g, options[i], Font, i == selected ? Theme.OnAccent : Theme.Text, cell, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }
                 g.ResetClip();
-                using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
+                using (var pen = new Pen(Focused && ShowFocusCues ? Theme.Accent : Theme.Line, Focused && ShowFocusCues ? S(2) : 1)) g.DrawPath(pen, path);
             }
         }
     }

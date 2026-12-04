@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -43,17 +44,24 @@ namespace ExMoreStuff
         Bitmap backdrop;
 
         readonly TabButton costumesTab = new TabButton("Costumes"), stagesTab = new TabButton("Stages"), musicTab = new TabButton("Music"), communityTab = new TabButton("Browse Mods"),
-                           advancedTab = new TabButton("Advanced"), aboutTab = new TabButton("About");
-        readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(14, 12, 14, 12) };
+                           createTab = new TabButton("Create"), settingsTab = new TabButton("Settings");
+        readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), S(12), S(14), S(12)) };
         readonly Clear rosterPage = new Clear { Dock = DockStyle.Fill };
+        // Costumes (redesign: the Costumes board): the title row with Find a fighter and All / With custom costumes, the tiles under it
+        readonly Clear rosterGrid = new Clear { Dock = DockStyle.Fill };
+        readonly Label rosterSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
+        readonly SearchBox findFighter = new SearchBox("Find a fighter", 240);
+        readonly Choice rosterShows = new Choice("All", "With custom costumes") { AccessibleName = "Fighters shown", Font = Theme.Bold(9.5f), Height = S(38) };
         readonly Clear costumePage = new Clear { Dock = DockStyle.Fill, Visible = false };
-        readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(15f), ForeColor = Theme.Text };
-        readonly ScrollList costumeCards = new ScrollList { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
+        readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text };
+        readonly Label costumeSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
+        readonly ScrollList costumeCards = new ScrollList { Dock = DockStyle.Fill, Padding = new Padding(0, S(6), 0, 0) };
+        readonly CostumePreview preview = new CostumePreview { Dock = DockStyle.Right, Visible = false };   // the picked costume, drawn
         readonly ScrollList stagesPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };
         // Music: a tab of its own, coming soon (user 2026-10-12); the music tools are in Advanced > Music meanwhile
         readonly MusicTab musicTabPage = new MusicTab { Dock = DockStyle.Fill, Visible = false };   // the Music tab (Advanced > Music is the song editor)
         // About: the credits in a small card at the top, leaving the background art in full view.
-        readonly Clear aboutPage = new Clear { Dock = DockStyle.Fill, Visible = false };
+        readonly ScrollList aboutPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };   // Settings: the game, your mods, warnings, About
         // Advanced: tools most players never need, each behind a card (each opens with a way back).
         readonly CommunityPanel communityPage = new CommunityPanel { Dock = DockStyle.Fill, Visible = false };
         readonly ScrollList advancedPage = new ScrollList { Dock = DockStyle.Fill, Visible = false };
@@ -71,23 +79,34 @@ namespace ExMoreStuff
         readonly CreationPanel creationPage = new CreationPanel { Dock = DockStyle.Fill };
         readonly Clear guideView = new Clear { Dock = DockStyle.Fill, Visible = false };
         readonly GuidePanel guidePage = new GuidePanel { Dock = DockStyle.Fill };
-        string openTool;   // the Advanced tool open: null (its cards), "music", "packages" or "storage"
-        readonly Label gameLabel = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(8.5f), AutoEllipsis = true };
-        readonly LinkLabel change = new LinkLabel { Text = "Change", AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(8.5f),
-                                                    LinkColor = Theme.Accent, ActiveLinkColor = Theme.AccentHover, LinkBehavior = LinkBehavior.HoverUnderline };
-        readonly Label status = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(9.5f), AutoEllipsis = true };
-        readonly Strip header = new Strip { Height = 76 }, footer = new Strip { Height = 70, LineOnTop = true };
+        Section gameCard;
+        AboutCard credits;
+        string openTool;   // the tool open: null (the tab's own page), "music" (Music's song editor), "storage", "oldmods" (Settings') or Create's
+
+        // the tab a tool opens in (redesign: Advanced split up): the song editor in Music, Disk space and mods put in by hand in
+        // Settings, the maker tools in Create
+        TabButton ToolTab(string tool) { return tool == "music" ? musicTab : tool == "storage" || tool == "oldmods" ? settingsTab : createTab; }
+        // Settings > Game: the game folder, and what's done to the game as a whole
+        readonly Label gameLabel = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9f), AutoEllipsis = true };
+        readonly FlatButton change = new FlatButton("Change..."), openGame = new FlatButton("Open folder");
+        readonly StatusLine status = new StatusLine();
+        readonly Strip header = new Strip { Height = S(60) };
+        readonly Strip pendingBar = new Strip { Height = S(64), LineOnTop = true, Accent = true };
+        readonly Label pendingTitle = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(10.5f) };
+        readonly Label pendingWhat = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), AutoEllipsis = true };
         readonly ProgressLine progress = new ProgressLine();
+        readonly ErrorNote errorNote = new ErrorNote { Dock = DockStyle.Bottom };   // what didn't work, over the changes-waiting bar
         readonly ToolTip tips = new ToolTip();
-        readonly FlatButton apply = new FlatButton("Apply changes", true) { Enabled = false };
+        readonly FlatButton apply = new FlatButton("Put in the game", true) { Enabled = false };
         // the costumes the check switched off and locked (InstallCheck; user 2026-10-27: "add a warning button at the bottom to
-        // the right of apply changes"): "⚠ Warnings (3)", always there; a click lists them with what's wrong
-        readonly FlatButton lockedCostumes = new FlatButton("⚠ Warnings (0)");
+        // the right of apply changes"): "⚠ Warnings (3)", always there, in the header left of the folder button; a click
+        // lists them with what's wrong
+        readonly FlatButton lockedCostumes = new FlatButton("⚠ Warnings (0)") { Anchor = AnchorStyles.Top | AnchorStyles.Right };
         readonly FlatButton disableAll = new FlatButton("Disable everything");
-        readonly FlatButton refresh = new FlatButton("Refresh");
+        readonly FlatButton refresh = new FlatButton("Look again");
         readonly FolderButton folderButton = new FolderButton();
 
-        // A thin orange line along the top of the footer while downloading.
+        // The header's progress bar under the status while something works (States board: busy in the header).
         class ProgressLine : Clear
         {
             int value = -1;
@@ -95,6 +114,7 @@ namespace ExMoreStuff
             protected override void OnPaint(PaintEventArgs e)
             {
                 if (value < 0) return;
+                using (var track = new SolidBrush(Theme.Button)) e.Graphics.FillRectangle(track, ClientRectangle);
                 using (var brush = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(brush, 0, 0, Width * Math.Min(100, value) / 100, Height);
             }
         }
@@ -105,21 +125,25 @@ namespace ExMoreStuff
             Font = Theme.Font(9f);
             ForeColor = Theme.Text;
             BackColor = Theme.Base;
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Size = new Size(1000, 800);
-            // a screen shorter than that for programs (150% scaling on a 1080p screen: 1280 x 720): as tall as fits,
-            // the pages scroll
-            int room = Screen.FromPoint(Cursor.Position).WorkingArea.Height;
-            if (Height > room) Height = Math.Max(520, room);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
+            AutoScaleMode = AutoScaleMode.None;   // the layout scales itself (Dpi.S)
+            Size = new Size(S(1000), S(800));
+            // a screen smaller than that for programs (150% scaling on a 1080p screen: 1280 x 720 at 100%): as large as
+            // fits, the pages scroll
+            Rectangle room = Screen.FromPoint(Cursor.Position).WorkingArea;
+            if (Height > room.Height) Height = Math.Max(S(520), room.Height);
+            if (Width > room.Width) Width = room.Width;
+            // resizable (redesign phase 1): the pages lay themselves out again at the new size
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MinimumSize = new Size(Math.Min(S(940), room.Width), Math.Min(S(600), room.Height));
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            // Header: logo, the EX MORE STUFF lettering, what it's for, tabs.
+            // Header (redesign: the Header board): logo, the EX MORE STUFF lettering, the six tabs beside it; on the right, what's
+            // working (with its progress) or the EX update, and the open page's folder.
             header.Dock = DockStyle.Top;
-            var logo = new PictureBox { Image = Theme.Resource("logo.png"), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(18, 14, 48, 48) };
+            header.Width = pendingBar.Width = ClientSize.Width;   // as wide as they'll be, before anything is anchored to their right
+            var logo = new PictureBox { Image = Theme.Resource("logo.png"), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(S(20), S(14), S(32), S(32)) };
             // Holding the shrine for 5 seconds switches developer mode on or off (DevMode); the shrine is blue while it's on.
             Image shrine = logo.Image, blueShrine = Blue(shrine);
             var hold = new Timer { Interval = 5000 };
@@ -128,65 +152,96 @@ namespace ExMoreStuff
             logo.MouseUp += (s, e) => hold.Stop();
             logo.MouseLeave += (s, e) => hold.Stop();
             hold.Tick += (s, e) => { hold.Stop(); DevMode.On = !DevMode.On; logo.Image = DevMode.On ? blueShrine : shrine; };
-            var title = new PictureBox { Image = wordmark, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(76, 16, 205, 44) };
-            var divider = new Panel { BackColor = Color.FromArgb(52, 55, 62), Bounds = new Rectangle(title.Right + 14, 22, 1, 32) };
-            // on three lines, the tabs side by side (each has its own room around its word): six tabs fit beside it
-            tagline = new Label { Text = "Custom costumes,\nstages and music\nfor Ultra Street Fighter IV", AutoSize = true, BackColor = Color.Transparent,
-                                  Font = Theme.Font(9f), ForeColor = Theme.Muted, Location = new Point(divider.Right + 12, 15) };
-            int right = ClientSize.Width - 18;
-            foreach (TabButton tab in new[] { aboutTab, advancedTab, communityTab, musicTab, stagesTab, costumesTab })
+            var title = titleBox = new PictureBox { Image = wordmark, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(S(64), S(16), S(130), S(28)), AccessibleName = Program.Title };
+            int left = title.Right + S(24);
+            tabs = new[] { costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab };
+            foreach (TabButton tab in tabs)
             {
-                tab.Location = new Point(right - tab.Width, 26);
-                right = tab.Left;
+                tab.Bounds = new Rectangle(left, 0, tab.Width, header.Height);
+                left = tab.Right;
             }
             costumesTab.Selected = true;
-            // A tab always opens its main page (user): all fighters, the Advanced tools, all mods, and a page from its top.
+            // A tab always opens its main page (user): all fighters, the Create tools, all mods, and a page from its top.
             costumesTab.Click += (s, e) => { ShowRoster(); ShowTab(costumesTab); };
             stagesTab.Click += (s, e) => { ShowTab(stagesTab); stagesPage.AutoScrollPosition = Point.Empty; };
-            musicTab.Click += (s, e) => ShowTab(musicTab);
+            musicTab.Click += (s, e) => { openTool = null; ShowTab(musicTab); };
             // all mods, even with something new from a favorite creator (user 2026-10-14: "don't make the browse mod take you to
             // notifications anymore"; the Notifications button is pink instead)
             communityTab.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowAll(); };
-            advancedTab.Click += (s, e) => { openTool = null; ShowTab(advancedTab); };
-            aboutTab.Click += (s, e) => ShowTab(aboutTab);
-            header.Controls.AddRange(new Control[] { logo, title, divider, tagline, costumesTab, stagesTab, musicTab, communityTab, advancedTab, aboutTab });
-
-            // Footer: status, the game folder, buttons.
-            footer.Dock = DockStyle.Bottom;
-            progress.Bounds = new Rectangle(0, 0, ClientSize.Width, 3);
-            // the buttons a little smaller than elsewhere (same text size), so three fit beside the status
-            foreach (FlatButton b in new[] { refresh, disableAll, apply }) b.Size = new Size(TextRenderer.MeasureText(b.Text, b.Font).Width + 24, 32);   // (Restore previous fits in Disable everything's width)
-            LayOutFooter();
-            change.LinkClicked += (s, e) => ChooseGame();
-            footer.Controls.AddRange(new Control[] { progress, status, gameLabel, change, folderButton, refresh, disableAll, apply, lockedCostumes });
+            createTab.Click += (s, e) => { openTool = null; ShowTab(createTab); };
+            settingsTab.Click += (s, e) => { openTool = null; ShowTab(settingsTab); };
+            // the right side, from the right edge in: the folder button, Warnings, the EX update (when there is one), then the status with its
+            // progress bar in what's left after the tabs (LayOutHeader)
+            tabsEnd = left;
+            header.Controls.AddRange(new Control[] { logo, title, costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab, status, progress, lockedCostumes, folderButton });
             lockedCostumes.Click += (s, e) => ShowLockedCostumes();
+            // laid out now and at every new width (the header may already be as wide as it gets, with no Resize to come)
+            header.Resize += (s, e) => LayOutHeader();
+            Load += (s, e) => LayOutHeader();
+            LayOutHeader();
+
+            // Changes waiting (redesign: the bar under Costumes): only while there are some, with Undo and Put in the game.
+            pendingBar.Dock = DockStyle.Bottom;
+            pendingBar.Visible = false;
+            var undo = new FlatButton("Undo");
+            apply.Text = "Put in the game";
+            foreach (FlatButton b in new[] { undo, apply }) b.Size = new Size(TextRenderer.MeasureText(b.Text, b.Font).Width + S(32), S(40));
+            apply.Anchor = undo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            apply.Location = new Point(ClientSize.Width - apply.Width - S(28), S(12));
+            undo.Location = new Point(apply.Left - undo.Width - S(10), S(12));
+            pendingTitle.Location = new Point(S(28), S(21));
+            pendingWhat.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pendingWhat.Bounds = new Rectangle(S(190), S(22), undo.Left - S(200), S(20));
+            pendingBar.Controls.AddRange(new Control[] { pendingTitle, pendingWhat, undo, apply });
+            undo.Click += (s, e) => { if (!locked) Reload(); };
+            apply.Click += async (s, e) => await Apply();
             refresh.Click += async (s, e) => await RefreshAll();
             communityPage.RefreshAll = RefreshAll;   // Browse Mods' own Refresh does the same
             disableAll.Click += async (s, e) => { if (Previous() != null) await RestorePrevious(); else DisableEverything(); };   // or Restore previous
-            apply.Click += async (s, e) => await Apply();
+            change.Click += (s, e) => ChooseGame();
+            openGame.Click += (s, e) => { if (Game.IsGameFolder(game)) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + game + "\""); } catch (Exception) { } };
 
             // A fighter's costumes: back, name, cards.
-            var back = new FlatButton("< All fighters") { Location = new Point(6, 2) };
+            var back = new FlatButton("\u2039  All fighters") { Location = new Point(S(4), S(6)) };
             back.Click += (s, e) => ShowRoster();
-            costumeTitle.Location = new Point(back.Right + 14, 6);
-            var bar = new Clear { Dock = DockStyle.Top, Height = 46 };
-            bar.Controls.Add(back);
-            bar.Controls.Add(costumeTitle);
+            costumeTitle.Location = new Point(back.Right + S(16), S(6));
+            costumeTitle.SizeChanged += (s, e) => costumeSays.Location = new Point(costumeTitle.Right + S(12), S(16));
+            var bar = new Clear { Dock = DockStyle.Top, Height = S(58) };
+            bar.Controls.AddRange(new Control[] { back, costumeTitle, costumeSays });
             costumePage.Controls.Add(costumeCards);
+            costumePage.Controls.Add(preview);   // under the bar, right of the cards
             costumePage.Controls.Add(bar);
-            rosterPage.Resize += (s, e) => LayOutRoster();
-
-            // The Advanced tools (from the page's cards), each with the way back to it.
-            foreach (var view in new[] { Tuple.Create(musicView, (Control)musicPage), Tuple.Create(packagesView, (Control)packagesPage), Tuple.Create(storageView, (Control)storagePage), Tuple.Create(freeCodesView, (Control)freeCodesPage),
-                                       Tuple.Create(oldModsView, (Control)oldModsPage), Tuple.Create(creationView, (Control)creationPage), Tuple.Create(guideView, (Control)guidePage) })
+            bar.TabIndex = 0; costumeCards.TabIndex = 1; preview.TabIndex = 2;   // Tab: top to bottom, left to right
+            var rosterBar = new Clear { Dock = DockStyle.Top, Height = S(58) };
+            var rosterTitle = new Label { Text = "Costumes", AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(S(4), S(6)) };
+            rosterBar.Controls.AddRange(new Control[] { rosterTitle, rosterSays, findFighter, rosterShows });
+            rosterBar.Resize += (s, e) =>
             {
-                var toAdvanced = new FlatButton("< Advanced") { Location = new Point(6, 2) };
+                rosterSays.Location = new Point(rosterTitle.Right + S(12), S(16));
+                rosterShows.Location = new Point(rosterBar.Width - rosterShows.Width - S(4), S(6));
+                findFighter.Location = new Point(rosterShows.Left - findFighter.Width - S(10), S(6));
+            };
+            findFighter.Changed += LayOutRoster;
+            rosterShows.Changed += LayOutRoster;
+            rosterPage.Controls.Add(rosterGrid);
+            rosterPage.Controls.Add(rosterBar);
+            rosterBar.TabIndex = 0; rosterGrid.TabIndex = 1;
+            rosterGrid.Resize += (s, e) => LayOutRoster();
+
+            // The tools (from Create's, Settings' and Music's pages), each with the way back to its tab.
+            foreach (var view in new[] { Tuple.Create(musicView, (Control)musicPage, "music"), Tuple.Create(packagesView, (Control)packagesPage, "packages"), Tuple.Create(storageView, (Control)storagePage, "storage"),
+                                       Tuple.Create(freeCodesView, (Control)freeCodesPage, "freecodes"), Tuple.Create(oldModsView, (Control)oldModsPage, "oldmods"),
+                                       Tuple.Create(creationView, (Control)creationPage, "creation"), Tuple.Create(guideView, (Control)guidePage, "guide") })
+            {
+                TabButton home = ToolTab(view.Item3);
+                var toAdvanced = new FlatButton("\u2039  " + home.Text) { Location = new Point(S(4), S(6)) };
                 backButtons.Add(toAdvanced);
-                toAdvanced.Click += (s, e) => { openTool = null; ShowTab(advancedTab); };
-                var toolBar = new Clear { Dock = DockStyle.Top, Height = 46 };
+                toAdvanced.Click += (s, e) => { openTool = null; ShowTab(home); };
+                var toolBar = new Clear { Dock = DockStyle.Top, Height = S(54) };
                 toolBar.Controls.Add(toAdvanced);
                 view.Item1.Controls.Add(view.Item2);
                 view.Item1.Controls.Add(toolBar);
+                toolBar.TabIndex = 0; view.Item2.TabIndex = 1;
             }
             packagesPage.Changed += () => ReloadKeeping(null);   // a move or a delete there: the rest waiting for Apply stays
             packagesPage.Blocked = () => Pending() > 0 ? "apply or undo the other changes waiting first" : null;
@@ -205,6 +260,7 @@ namespace ExMoreStuff
             musicPage.Working += PageWorking;
             musicPage.Saved += () => musicTabPage.SetGame(game);   // a song saved on Advanced > Music: in Your songs on the Music tab at once (user 2026-10-17)
             musicTabPage.Working += PageWorking;
+            musicTabPage.OpenEditor += () => { openTool = "music"; ShowTab(musicTab); };   // the song editor (was Advanced > Music)
             musicTabPage.Changed += () => { musicPage.SetGame(game); storagePage.SetGame(game); communityPage.SetGame(game); };   // a song set or uninstalled on the Music tab (a song mod: Browse Mods offers it again)
             oldModsPage.Working += PageWorking;
             creationPage.Working += PageWorking;
@@ -213,39 +269,60 @@ namespace ExMoreStuff
             oldModsPage.Changed += () => { ReloadKeeping(null); BeginInvoke((Action)(async () => await TestUntested())); };   // old mods brought in: the rest waiting for Apply stays
             communityPage.Working += busy => { if (!busy) BeginInvoke((Action)(async () => await TestUntested())); };
             communityPage.FooterSays = SetStatus;
-            communityPage.UninstallMod = UninstallMod;   // an install's steps in the footer, its usual line back after
+            communityPage.UninstallMod = UninstallMod;   // an install's steps in the header's status, its usual line back after
             communityPage.Working += busy => { if (!busy) UpdateStatus(); };
             guidePage.Go += GuideGo;
             unlock.Tick += (s, e) => { unlock.Stop(); Lock(false); };
 
-            var credits = new AboutCard(wordmark, typeof(MainForm).Assembly.GetName().Version.ToString());
-            aboutPage.Controls.Add(credits);
+            // Settings (redesign: the Settings board): the game, then About. Disk space and mods put in by hand join it from Create.
+            var gameCard = new Section("Game", new Size(S(640), S(196)));
+            gameLabel.Bounds = new Rectangle(Section.Inset, Section.Below, gameCard.Width - 2 * Section.Inset, S(20));
+            int x = Section.Inset;
+            foreach (FlatButton b in new[] { openGame, change, refresh, disableAll })
+            {
+                b.Location = new Point(x, Section.Below + S(30));
+                x = b.Right + S(8);
+            }
+            tips.SetToolTip(refresh, "Look at the game folder and the Mods folder again, as when EX More Stuff starts");
             // 18+ mods off Browse Mods (user 2026-10-17: "In the about tab, default off, allow users to disable NSFW content from
-            // appearing, and only there")
-            var nsfw = new Toggle("Hide NSFW mods") { Checked = Settings.HideNsfw };
+            // appearing, and only there"; the redesign puts it with the game)
+            var nsfw = new Toggle("Hide NSFW mods") { Checked = Settings.HideNsfw, Location = new Point(Section.Inset, Section.Below + S(84)) };
             tips.SetToolTip(nsfw, "Mods their creators rated on GameBanana for sexual content or themes, nudity, fetish content, intense violence or blood and gore don't show on Browse Mods");
             nsfw.CheckedChanged += (s, e) => { Settings.HideNsfw = nsfw.Checked; communityPage.NsfwChanged(); };
-            aboutPage.Controls.Add(nsfw);
-            aboutPage.Resize += (s, e) =>
-            {
-                credits.Location = new Point((aboutPage.Width - credits.Width) / 2, 8);
-                nsfw.Location = new Point((aboutPage.Width - nsfw.Width) / 2, credits.Bottom + 14);
-            };
+            gameCard.Controls.AddRange(new Control[] { gameLabel, openGame, change, refresh, disableAll, nsfw });
+            var credits = new AboutCard(wordmark, typeof(MainForm).Assembly.GetName().Version.ToString());
+            gameCard.Margin = credits.Margin = new Padding(S(8), S(6), S(8), S(10));
+            this.gameCard = gameCard;
+            this.credits = credits;   // both put on Settings' page by BuildAdvanced
 
             content.Controls.AddRange(new Control[] { rosterPage, costumePage, stagesPage, musicTabPage, communityPage, advancedPage, musicView, packagesView, storageView, freeCodesView, oldModsView, creationView, guideView, aboutPage });
             Controls.Add(content);
-            Controls.Add(footer);
+            Controls.Add(errorNote);
+            Controls.Add(pendingBar);
             Controls.Add(header);
+            header.TabIndex = 0; content.TabIndex = 1; pendingBar.TabIndex = 2;
             // The window opens already drawn: invisible until its first paint is done (the first is slow: GDI+ starting,
             // every tile and picture drawn the first time), then it fades in. The stage pictures are decoded meanwhile.
             Opacity = 0;
             Task.Run(() => { foreach (string code in Stages.Codes) try { Stages.Picture(code); } catch (Exception) { } });
             Shown += (s, e) => FadeIn();
+            // a new window size: the pages made at one width (stages, a fighter's, Create's tools) made again once it settles
+            var relayout = new Timer { Interval = 250 };
+            int builtWidth = 0;
+            relayout.Tick += (s, e) =>
+            {
+                relayout.Stop();
+                if (game == null || content.Width == builtWidth) return;
+                builtWidth = content.Width;
+                BuildStages();
+                BuildAdvanced();
+                if (openFighter != null) ShowCostumes(openFighter);
+            };
+            content.SizeChanged += (s, e) => { if (builtWidth == 0) builtWidth = content.Width; else { relayout.Stop(); relayout.Start(); } };
             Load += async (s, e) => await Start();
             FormClosing += (s, e) =>
             {
-                if (!closingToUpdate && Pending() > 0 && MessageBox.Show(this, "You have changes that aren't applied yet. Close anyway?", Text,
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) e.Cancel = true;
+                if (!closingToUpdate && Pending() > 0 && !Dialog.Ask(this, "Close anyway?", "You have changes that aren't applied yet.", "Close", "Keep open")) e.Cancel = true;
             };
         }
 
@@ -279,7 +356,7 @@ namespace ExMoreStuff
             {
                 if (backdrop != null) backdrop.Dispose();
                 if (musicBackdrop != null) { musicBackdrop.Dispose(); musicBackdrop = null; }
-                backdrop = Theme.Backdrop(art, ClientSize, header.Height, ClientSize.Height - footer.Height);
+                backdrop = Theme.Backdrop(art, ClientSize, header.Height, ClientSize.Height);
             }
             // only the piece being painted: each control the art shows through paints it again under itself (a scroll of
             // Browse Mods: every card, every step)
@@ -288,7 +365,7 @@ namespace ExMoreStuff
                                                                                                       (int)Math.Ceiling(clip.Right), (int)Math.Ceiling(clip.Bottom)));
         }
 
-        // the Music tab's background: the art tinted blue between the header and the footer (user 2026-10-16)
+        // the Music tab's background: the art tinted blue under the header (user 2026-10-16)
         Bitmap musicBackdrop;
 
         Bitmap MusicBackdrop()
@@ -297,7 +374,7 @@ namespace ExMoreStuff
             musicBackdrop = new Bitmap(backdrop);
             using (Graphics g = Graphics.FromImage(musicBackdrop))
             using (var blue = new SolidBrush(Color.FromArgb(110, 20, 70, 200)))
-                g.FillRectangle(blue, 0, header.Height, ClientSize.Width, ClientSize.Height - footer.Height - header.Height);
+                g.FillRectangle(blue, 0, header.Height, ClientSize.Width, ClientSize.Height - header.Height);
             return musicBackdrop;
         }
 
@@ -314,7 +391,7 @@ namespace ExMoreStuff
             // half-written files a crash left (SafeFile: the real ones were never touched): cleared
             SafeFile.CleanUp(Game.PatchFolder(game));
             SafeFile.CleanUp(AppFolders.Root);
-            if (unfinished != null) MessageBox.Show(this, unfinished, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (unfinished != null) errorNote.Say("The last test didn't finish", unfinished);
             await AdoptPackages();
             await ForgetMissingPackages();
             Reload();   // what's installed, right away: the catalog's items join when it comes
@@ -342,11 +419,13 @@ namespace ExMoreStuff
             if (pulled.Count == 0) return;
             string g = game;
             var said = new List<string>();
+            var stuck = new List<string>();
             foreach (Installed r in pulled)
                 try { await Task.Run(() => Installer.Remove(g, r.Item.Key)); said.Add(Weight.Name(r) + " is switched off for now: " + Catalog.PulledWhy(r.Item)); }
-                catch (Exception) { }
+                catch (Exception ex) { stuck.Add(Weight.Name(r) + ": " + ex.Message); }   // still in the game, so the player has to know
             ReloadKeeping(null);
-            if (said.Count > 0) MessageBox.Show(this, string.Join("\n\n", said.Distinct()), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (stuck.Count > 0) errorNote.Say("Couldn't switch off what was pulled for desyncs online", string.Join("\n", stuck));
+            if (said.Count > 0) Dialog.Tell(this, said.Count == 1 ? "A mod is switched off for now" : "Some mods are switched off for now", string.Join("\n\n", said.Distinct()), true);
         }
 
         // The player's own costumes that came in before the costume check (user 2026-10-27: "check installed"): each one's
@@ -393,11 +472,11 @@ namespace ExMoreStuff
                 finally { PageWorking(false); }
                 ReloadKeeping(null);
                 if (fixedOnes + off.Count == 0) return;
-                MessageBox.Show(this, "Your costumes were checked for problems in online matches." +
-                                (fixedOnes > 0 ? "\n\n" + fixedOnes + (fixedOnes == 1 ? " was" : " were") + " fixed." : "") +
-                                (off.Count > 0 ? "\n\nSwitched off, with " + InstallCheck.CantBeFixed + ":\n    " + string.Join("\n    ", off) +
-                                                 "\n\nThey would make online matches go out of sync or crash the game. See " + InstallCheck.ListButton + "." : ""),
-                                Text, MessageBoxButtons.OK, off.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, "Your costumes were checked for problems in online matches",
+                            ((fixedOnes > 0 ? fixedOnes + (fixedOnes == 1 ? " was" : " were") + " fixed." : "") +
+                             (off.Count > 0 ? "\n\nSwitched off, with " + InstallCheck.CantBeFixed + ":\n    " + string.Join("\n    ", off) +
+                                              "\n\nThey would make online matches go out of sync or crash the game. See " + InstallCheck.ListButton + "." : "")).TrimStart('\n'),
+                            off.Count > 0);
             }
             finally { checkingOld = false; }
         }
@@ -436,7 +515,7 @@ namespace ExMoreStuff
             if (!Game.IsGameFolder(game)) return;
             string g = game;
             try { await Task.Run(() => { Installer.AdoptPackages(g); Installer.MergeColorZips(g); }); }   // a pack's colors in one zip (0.92)
-            catch (Exception ex) { MessageBox.Show(this, "Some packages couldn't be put in " + AppFolders.Mods + ": " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("Some packages couldn't be put in " + AppFolders.Mods, ex.Message); }
         }
 
         // Refresh: the game folder and the Mods folder looked at again, as when the program starts (zips sorted into Mods\,
@@ -467,11 +546,12 @@ namespace ExMoreStuff
             bool one = gone.Count == 1;
             string names = string.Join("\n", gone.Take(10).Select(r => "    " + (r.Item.IsStage ? "" : Fighters.Name(r.Item.Fighter) + " ") + r.Item.TitleNamed(r.Shown ?? r.Item.Name))) +
                            (gone.Count > 10 ? "\n    and " + (gone.Count - 10) + " more" : "");
-            var answer = MessageBox.Show(this, (one ? "This package's zip is" : "These " + gone.Count + " packages' zips are") + " gone from your Mods folder:\n\n" + names +
-                    "\n\nDelete " + (one ? "it" : "them") + " from EX More Stuff too? " + (one ? "Its" : "Their") + " files come out of the game, as with the trash can on " + (one ? "its card" : "their cards") + "." +
-                    "\n\nNo: " + (one ? "it stays" : "they stay") + " in the game, and you won't be asked about " + (one ? "it" : "them") + " again.",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer == DialogResult.No)
+            bool delete = Dialog.Ask(this, "Delete " + (one ? "it" : "them") + " from EX More Stuff too?",
+                    (one ? "This package's zip is" : "These " + gone.Count + " packages' zips are") + " gone from your Mods folder:\n\n" + names +
+                    "\n\n" + (one ? "Its" : "Their") + " files come out of the game, as with the trash can on " + (one ? "its card" : "their cards") + "." +
+                    "\n\nKeep: " + (one ? "it stays" : "they stay") + " in the game, and you won't be asked about " + (one ? "it" : "them") + " again.",
+                    "Delete", "Keep", true);
+            if (!delete)
             {
                 Settings.KeptWithoutZip = kept.Concat(gone.Select(r => r.Item.Key)).Distinct().ToList();
                 return;
@@ -486,7 +566,7 @@ namespace ExMoreStuff
                     catch (Exception ex) { lock (problems) problems.Add(r.Item.TitleNamed(r.Shown ?? r.Item.Name) + ": " + ex.Message); }
             });
             if (problems.Count > 0)
-                MessageBox.Show(this, "Some couldn't be deleted:\n\n" + string.Join("\n", problems), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some couldn't be deleted", string.Join("\n", problems));
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -503,25 +583,66 @@ namespace ExMoreStuff
             fade.Start();
         }
 
-        Label tagline;
-
-        // A newer EX More Stuff in the catalog: a link to its page in the header, in the tagline's place (the tabs leave
-        // no room beside it); nothing is downloaded by itself.
+        // A newer EX More Stuff in the catalog: a green button at the header's right, left of the folder button (the status
+        // makes room); nothing is downloaded until it's clicked.
         void ShowProgramUpdate()
         {
             if (Catalog.ProgramVersion == null || Catalog.ProgramVersion <= typeof(MainForm).Assembly.GetName().Version) return;
-            var link = new LinkLabel
-            {
-                Text = "Version " + Catalog.ProgramVersion + " is out  ›", AutoSize = true, BackColor = Color.Transparent,
-                Font = Theme.Bold(9.5f), LinkColor = Theme.GoodText, ActiveLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline,
-            };
-            link.Location = new Point(tagline.Left, tagline.Top + (tagline.Height - TextRenderer.MeasureText(link.Text, link.Font).Height) / 2);
-            tagline.Visible = false;
-            link.LinkClicked += async (s, e) => await UpdateProgram();
+            updateLink = new FlatButton("") { Fill = Color.FromArgb(38, 104, 70), AccessibleName = "Update to EX More Stuff " + Catalog.ProgramVersion };
+            updateLink.Click += async (s, e) => await UpdateProgram();
             string news = Catalog.ProgramNews;   // what it brings, from the catalog (user 2026-10-18)
-            tips.SetToolTip(link, (string.IsNullOrEmpty(news) ? "" : news + "\n\n") + "Get the new EX More Stuff: " + Catalog.ProgramPage);
-            header.Controls.Add(link);
-            link.BringToFront();
+            tips.SetToolTip(updateLink, (string.IsNullOrEmpty(news) ? "" : news + "\n\n") + "Get the new EX More Stuff: " + Catalog.ProgramPage);
+            header.Controls.Add(updateLink);
+            LayOutHeader();
+        }
+
+        FlatButton updateLink;
+        int lockedCount;   // the Warnings button's number
+        int tabsEnd;   // the header's tabs end here
+        PictureBox titleBox;
+        TabButton[] tabs;
+
+        // The header's right side at the window's width: the folder button at the edge, Warnings left of it, the update button ("Update to
+        // 0.98" or just "Update" when the tabs leave less room), the status and its progress bar in the rest. Where even that
+        // doesn't fit (the narrowest window, a big scaling: Update lay over Settings), the wordmark makes room.
+        void LayOutHeader()
+        {
+            if (tabs == null) return;   // not built yet
+            int side = (folderButton.Folder != null ? folderButton.Width + S(12) : 0) + S(14) + S(12) + S(20) +   // the status's (i) at the least
+                       TextRenderer.MeasureText("⚠ " + lockedCount, lockedCostumes.Font).Width + S(24) + S(12) +
+                       (updateLink == null ? 0 : TextRenderer.MeasureText("Update", updateLink.Font).Width + S(28) + S(12));
+            titleBox.Visible = titleBox.Right + S(24) + tabs.Sum(t => t.Width) + side <= header.Width;
+            int left = titleBox.Visible ? titleBox.Right + S(24) : titleBox.Left;
+            foreach (TabButton tab in tabs) { tab.Left = left; left = tab.Right; }
+            tabsEnd = left;
+            int right = header.Width - S(14);
+            folderButton.Location = new Point(right - folderButton.Width, (header.Height - folderButton.Height) / 2);
+            if (folderButton.Folder != null) right = folderButton.Left - S(12);   // a page without a folder: no room kept for it
+            // "⚠ Warnings (3)", or just "⚠ 3" when the tabs need the room (as the update button does). Picked as if the
+            // folder button were there, so it's the same on a page without one and doesn't jump between pages.
+            int room = (folderButton.Folder != null ? right : folderButton.Left - S(12)) - tabsEnd - S(8);
+            foreach (string text in new[] { "⚠ Warnings (" + lockedCount + ")", "⚠ " + lockedCount })
+            {
+                lockedCostumes.Text = text;
+                lockedCostumes.Size = new Size(TextRenderer.MeasureText(text, lockedCostumes.Font).Width + S(24), S(36));
+                if (lockedCostumes.Width <= room) break;
+            }
+            lockedCostumes.Location = new Point(right - lockedCostumes.Width, (header.Height - lockedCostumes.Height) / 2);
+            right = lockedCostumes.Left - S(12);
+            if (updateLink != null)
+            {
+                foreach (string text in new[] { "Update to " + Catalog.ProgramVersion, "Update" })
+                {
+                    updateLink.Text = text;
+                    updateLink.Size = new Size(TextRenderer.MeasureText(text, updateLink.Font).Width + S(28), S(36));
+                    if (right - updateLink.Width >= tabsEnd + S(8)) break;
+                }
+                updateLink.Location = new Point(right - updateLink.Width, (header.Height - updateLink.Height) / 2);
+                right = updateLink.Left - S(12);
+            }
+            status.Bounds = new Rectangle(tabsEnd + S(12), S(12), Math.Max(0, right - tabsEnd - S(12)), S(22));
+            int bar = Math.Min(S(120), status.Width);   // never over the tabs
+            progress.Bounds = new Rectangle(right - bar, S(36), bar, S(4));
         }
 
         // The update link: asked first. On Yes, once nothing is working (an install, Apply, a download ... finishes first,
@@ -538,12 +659,12 @@ namespace ExMoreStuff
             if (updating) return;
             int pending = Pending();
             string exe = Application.ExecutablePath;
-            if (MessageBox.Show(this, "Update to EX More Stuff " + Catalog.ProgramVersion + "?\n\n" +
+            if (!Dialog.Ask(this, "Update to EX More Stuff " + Catalog.ProgramVersion + "?",
                     "EX More Stuff closes" + (locked ? " once what it's doing now is finished" : "") + ", its folder opens with EXMoreStuff.exe selected, " +
                     "and the new version starts downloading in your browser.\n\nOpen the zip and put its EXMoreStuff.exe in place of this one. " +
                     "Your mods, songs and settings stay as they are." +
                     (pending > 0 ? "\n\nYour " + pending + " change" + (pending > 1 ? "s" : "") + " waiting for Apply won't be applied." : ""),
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+                    "Update", "Not now")) return;
             updating = true;
             if (locked) SetStatus("Updating: EX More Stuff closes when what it's doing is finished...");
             var zipUp = Catalog.Reachable(Catalog.ProgramDownload);   // checked meanwhile
@@ -570,13 +691,11 @@ namespace ExMoreStuff
                         Reload();
                         return true;
                     }
-                    MessageBox.Show(this, "That folder has no SSFIV.exe. Choose the game's own folder.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Dialog.Tell(this, "That folder has no SSFIV.exe", "Choose the game's own folder.", true);
                 }
             }
             return Game.IsGameFolder(game);
         }
-
-        int gameLabelRoom;   // the most the game folder's line may take, left of the footer's buttons
 
         // The shrine in blue (developer mode): its red and blue swapped, so the orange turns blue.
         static Image Blue(Image image)
@@ -597,72 +716,70 @@ namespace ExMoreStuff
 
         void ShowGame()
         {
-            gameLabel.Text = "Game folder: " + game;
+            gameLabel.Text = game;
+            tips.SetToolTip(gameLabel, game);
             musicPage.SetGame(game);
-            FitGameLabel();
             ShowFolder();
             ShowLockedButton();
         }
 
-        // the label only as wide as its text (it's see-through, and would hide the Change link under it)
-        void FitGameLabel()
-        {
-            int width = Math.Min(gameLabelRoom, TextRenderer.MeasureText(gameLabel.Text, gameLabel.Font).Width);
-            gameLabel.Width = width;
-            change.Location = new Point(gameLabel.Left + width + 2, gameLabel.Top);
-            change.BringToFront();
-        }
-
         void ShowTab(TabButton tab)
         {
+            errorNote.Visible = false;   // it was about the page left
             costumesTab.Selected = tab == costumesTab;
             stagesTab.Selected = tab == stagesTab;
             musicTab.Selected = tab == musicTab;
             communityTab.Selected = tab == communityTab;
-            advancedTab.Selected = tab == advancedTab;
-            aboutTab.Selected = tab == aboutTab;
+            createTab.Selected = tab == createTab;
+            settingsTab.Selected = tab == settingsTab;
             Invalidate(true);   // the background: blue on the Music tab
-            advancedPage.Visible = tab == advancedTab && openTool == null;
+            bool inTool = openTool != null && tab == ToolTab(openTool);
+            advancedPage.Visible = tab == createTab && !inTool;
             // the Music page's list made again each time it opens: stages docked or added since show (user 2026-10-14: the stage
             // docked, then added, wasn't on it; it was made only at start); the song open and the row picked stay
-            bool musicOpening = !musicView.Visible && tab == advancedTab && openTool == "music";
-            musicView.Visible = tab == advancedTab && openTool == "music";
+            bool musicOpening = !musicView.Visible && inTool && openTool == "music";
+            musicView.Visible = inTool && openTool == "music";
             if (musicOpening) musicPage.SetGame(game);
-            packagesView.Visible = tab == advancedTab && openTool == "packages";
-            storageView.Visible = tab == advancedTab && openTool == "storage";
-            freeCodesView.Visible = tab == advancedTab && openTool == "freecodes";
-            oldModsView.Visible = tab == advancedTab && openTool == "oldmods";
-            creationView.Visible = tab == advancedTab && openTool == "creation";
-            guideView.Visible = tab == advancedTab && openTool == "guide";
+            packagesView.Visible = inTool && openTool == "packages";
+            storageView.Visible = inTool && openTool == "storage";
+            freeCodesView.Visible = inTool && openTool == "freecodes";
+            oldModsView.Visible = inTool && openTool == "oldmods";
+            creationView.Visible = inTool && openTool == "creation";
+            guideView.Visible = inTool && openTool == "guide";
             if (!musicView.Visible) musicPage.StopPlaying();
             stagesPage.Visible = tab == stagesTab;
-            musicTabPage.Visible = tab == musicTab;
+            musicTabPage.Visible = tab == musicTab && !inTool;
             communityPage.Visible = tab == communityTab;
-            aboutPage.Visible = tab == aboutTab;
+            aboutPage.Visible = tab == settingsTab && !inTool;
             rosterPage.Visible = tab == costumesTab && openFighter == null;
             costumePage.Visible = tab == costumesTab && openFighter != null;
             ShowFolder();
         }
 
-        // The footer's folder button: the open page's folder, its name under the icon (pages without one: none).
+        // The header's folder button: the open page's folder, its name under the icon (pages without one: none).
         void ShowFolder()
         {
             string path = null, name = null;
             bool haveGame = Game.IsGameFolder(game);
             if (costumesTab.Selected) path = openFighter != null ? AppFolders.FighterPackages(openFighter) : Path.Combine(AppFolders.Mods, "Characters");
             else if (stagesTab.Selected) path = AppFolders.StagePackages;
-            else if (musicTab.Selected) path = AppFolders.Music;
+            else if (musicTab.Selected) path = AppFolders.Music;   // (its song editor's too)
             else if (communityTab.Selected) path = AppFolders.Mods;
-            else if (aboutTab.Selected) path = AppFolders.Root;
-            else if (advancedTab.Selected)
+            else if (settingsTab.Selected && openTool == "storage") path = haveGame ? Game.PatchFolder(game) : null;
+            else if (settingsTab.Selected && openTool == "oldmods") { path = haveGame ? game : null; name = "Game folder"; }
+            else if (settingsTab.Selected) path = AppFolders.Root;
+            else if (createTab.Selected)
             {
-                if (openTool == null || openTool == "packages") path = AppFolders.Mods;
+                // Free codes and the Uploading Guide are about the player's own mods: their folder too, so the header
+                // keeps its shape from one Create page to the next
+                if (openTool == null || openTool == "packages" || openTool == "freecodes" || openTool == "guide") path = AppFolders.Mods;
                 else if (openTool == "music") path = AppFolders.Music;
                 else if (openTool == "storage" && haveGame) path = Game.PatchFolder(game);
                 else if (openTool == "oldmods" && haveGame) { path = game; name = "Game folder"; }
                 else if (openTool == "creation") path = Path.Combine(AppFolders.Mods, "Characters");
             }
             folderButton.SetFolder(path, name ?? (path == null ? null : Path.GetFileName(path.TrimEnd('\\'))));
+            LayOutHeader();   // with or without its room
             if (path != null) tips.SetToolTip(folderButton, "Open " + path);
         }
 
@@ -684,7 +801,7 @@ namespace ExMoreStuff
         // that can't be fixed (InstallCheck); null: it can
         static string Unusable(Item item) { return PerfTest.Locked(item) ?? (item.IsCostume ? InstallCheck.Warning(item.Key) : null); }
 
-        // a locked costume's words, on its card and in the footer's list
+        // a locked costume's words, on its card and in the Warnings list
         static string SwitchedOff(string name, string why)
         {
             return name + " is switched off and can't be switched on: it has " + InstallCheck.CantBeFixed + ".\n\n" + why;
@@ -740,8 +857,7 @@ namespace ExMoreStuff
             sources.AddRange(AllItems().Where(i => i.IsCostume && i.Fighter == fighter && IsInstalled(i.Key)).OrderBy(i => i.Slot).Select(i => CostumeSwaps.Key(fighter, i.Slot)));
             if (sources.Count == 0)
             {
-                MessageBox.Show(this, "Only a costume you installed can play as " + Fighters.Name(fighter) + "'s Original: install one of " + Fighters.Name(fighter) + "'s first.",
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                errorNote.Say("Only a costume you installed can play as " + Fighters.Name(fighter) + "'s Original", "Install one of " + Fighters.Name(fighter) + "'s first.");
                 return;
             }
             string folder = game, target = CostumeSwaps.Key(fighter, costume), name = CostumeLabel(fighter, costume);
@@ -764,12 +880,12 @@ namespace ExMoreStuff
         }
 
         // A custom stage or costume flagged for its size (Weight), picked to stand in for one of the game's: asked once
-        // more. Yes (the default) goes ahead; nothing is ever stopped by its size alone.
+        // more. Put it in (the default, Enter) goes ahead; nothing is ever stopped by its size alone.
         bool StandInAnyway(Item item)
         {
             Installed record = item == null ? null : installed.FirstOrDefault(r => r.Item.Key == item.Key);
             string warning = record == null ? null : Weight.InGame(game, item, Weight.Name(record));
-            return warning == null || MessageBox.Show(this, warning + "\n\nPut it in anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            return warning == null || Dialog.AskYesFirst(this, "Put it in anyway?", warning, "Put it in", "Cancel");
         }
 
         // Renames of items that stay installed.
@@ -944,8 +1060,8 @@ namespace ExMoreStuff
                 }
                 return;
             }
-            rosterPage.SuspendLayout();
-            rosterPage.Controls.Clear();
+            rosterGrid.SuspendLayout();
+            rosterGrid.Controls.Clear();
             tiles.Clear();
             foreach (int id in Fighters.DisplayOrder)
             {
@@ -954,19 +1070,30 @@ namespace ExMoreStuff
                 Count(tile, code);
                 tiles[code] = tile;
                 tile.Click += (s, e) => ShowCostumes(code);
-                rosterPage.Controls.Add(tile);
+                rosterGrid.Controls.Add(tile);
                 var ignored = LoadPortrait(code, tile);
             }
             LayOutRoster();
-            rosterPage.ResumeLayout();
+            rosterGrid.ResumeLayout();
         }
 
+        // The tiles in the 11 x 4 places of the whole roster at the page's size; Find a fighter and With custom costumes leave
+        // out the others, the rest moving up into the first places (same size, so the page doesn't jump while typing).
         void LayOutRoster()
         {
-            Rectangle area = rosterPage.ClientRectangle;
-            int width = area.Width / RosterColumns, height = area.Height / RosterRows;
-            for (int i = 0; i < rosterPage.Controls.Count; i++)
-                rosterPage.Controls[i].Bounds = new Rectangle(i % RosterColumns * width + 3, i / RosterColumns * height + 3, width - 6, height - 6);
+            Rectangle area = rosterGrid.ClientRectangle;
+            int width = area.Width / RosterColumns, height = area.Height / RosterRows, place = 0;
+            string find = findFighter.Text.Trim();
+            foreach (FighterTile tile in rosterGrid.Controls)
+            {
+                tile.Visible = (find.Length == 0 || tile.FighterName.IndexOf(find, StringComparison.OrdinalIgnoreCase) >= 0) &&
+                               (rosterShows.Selected == 0 || tile.Active + tile.Own + tile.Inactive + tile.Colors > 0);
+                if (!tile.Visible) continue;
+                tile.Bounds = new Rectangle(place % RosterColumns * width + S(3), place / RosterColumns * height + S(3), width - S(6), height - S(6));
+                place++;
+            }
+            int custom = installed.Count(r => r.Item.IsCostume);
+            rosterSays.Text = Fighters.DisplayOrder.Length + " fighters  ·  " + (custom == 0 ? "no custom costumes yet" : custom + " custom costume" + (custom == 1 ? "" : "s") + " installed");
         }
 
         async Task LoadPortrait(string code, FighterTile tile)
@@ -997,20 +1124,37 @@ namespace ExMoreStuff
 
         void ShowCostumes(string code)
         {
+            previewing++;   // the last fighter's preview still on its way isn't shown
             costumeGrid = null;
             openFighter = code;
             costumeTitle.Text = Fighters.Name(code);
             ShowFolder();
-            var cards = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).Select(Card).ToList();
-            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            if (cards.Count == 0) cards.Add(ShadowLabel.Note("No custom costumes for " + Fighters.Name(code) + " yet.", width));
+            var mine = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).ToList();
+            var cards = mine.Select(Card).ToList();
+            preview.Visible = mine.Count > 0;
+            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16) - (mine.Count > 0 ? CostumePreview.PaneWidth : 0);   // (Visible reads false while the page is hidden)
+            int own = cards.Count;
+            // a click on a costume's card shows it in the preview, the first to begin with
+            for (int i = 0; i < mine.Count; i++)
+            {
+                Item item = mine[i];
+                var card = (ItemCard)cards[i];
+                card.Click += async (s, e) => await Preview(item, card);
+            }
+            if (mine.Count > 0) { var ignored = Preview(mine[0], (ItemCard)cards[0]); }
+            costumeSays.Text = own == 0 ? "no custom costumes yet" : own + " custom costume" + (own == 1 ? "" : "s");
+            if (own == 0)
+            {
+                var empty = new EmptyNote("No custom costumes for " + Fighters.Name(code) + " yet", "Find one on Browse Mods, or add a zip you have with Create > Add Mod From File.", "Browse " + Fighters.Name(code) + " costumes", width);
+                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick(code); };
+                cards.Add(empty);
+            }
             // the game's costumes, to have one play as the Original or one of the player's (only on this PC)
             var gameCostumes = Game.IsGameFolder(game) ? CostumeSwaps.GameCostumes(game, code) : new List<int>();
             if (gameCostumes.Count > 0)
             {
                 cards.Add(new Heading("The game's costumes", width));
-                cards.Add(ShadowLabel.Note("Click one to have it play as the Original costume or one you installed. Only you see it, online too. " +
-                                           "The game's alternates and DLC costumes can't stand in for another.", width));
+                cards.Add(ShadowLabel.Note("Pick one to have another costume play in its place. Only you see it, online too.", width));
                 Image portrait;
                 portraits.TryGetValue(code, out portrait);
                 var grid = new CostumeGrid(width) { Costumes = gameCostumes, Fighter = code, Portrait = portrait };
@@ -1072,16 +1216,41 @@ namespace ExMoreStuff
             costumePage.Visible = costumesTab.Selected;
         }
 
+        int previewing;   // which Preview is the latest (one still reading its card's picture doesn't show over a later one)
+        async Task Preview(Item item, ItemCard card)
+        {
+            int mine = ++previewing;
+            foreach (var c in costumeCards.Controls.OfType<ItemCard>().Concat(new[] { card })) { c.Selected = c == card; c.Invalidate(); }
+            Installed record = installed.FirstOrDefault(r => r.Item.Key == item.Key), own = record ?? RemovedRecord(item.Key);
+            // drawn from the game's files when it's in, else from its zip (switched off, or docked)
+            string g = game, docked = own != null && (record == null || own.Source == Docked.Source) && File.Exists(own.Package) ? own.Package : null;
+            Func<CostumeRender.Costume> open = null;
+            if (Game.IsGameFolder(g) && (record != null || docked != null)) open = () => PerfTest.Costume(g, item, docked);
+            Image picture = open == null ? await ReadPicture(item) : null;
+            if (mine != previewing) return;   // another costume or fighter was picked meanwhile
+            preview.Show(g, item.Fighter + "_" + item.Slot.ToString("D2"), CardName(item, own), open, picture);
+        }
+
         void BuildStages()
         {
-            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            var cards = new List<Control> { new Heading("Custom stages", width) };
+            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16);
             var custom = AllItems().Where(i => i.IsStage).OrderBy(i => i.Code).ToList();
-            if (custom.Count == 0) cards.Add(ShadowLabel.Note("No custom stages yet.", width));
+            var title = new PageTitle("Stages", width, "Find more stages");
+            int swapped = wantedReplaced.Count;
+            title.Says.Text = (custom.Count == 0 ? "no custom stages yet" : custom.Count + " custom stage" + (custom.Count == 1 ? "" : "s")) +
+                              (swapped > 0 ? "  ·  " + swapped + " game stage" + (swapped == 1 ? "" : "s") + " replaced on your PC" : "");
+            title.Button.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick("stages"); };
+            var cards = new List<Control> { title, new Heading("Custom stages", width) };
+            if (custom.Count == 0)
+            {
+                var empty = new EmptyNote("No custom stages yet", "Find one on Browse Mods, or add a zip you have with Create > Add Mod From File.", "Browse stages", width);
+                empty.Go.Click += (s, e) => { ShowTab(communityTab); communityPage.ShowPick("stages"); };
+                cards.Add(empty);
+            }
             cards.AddRange(custom.Select(Card));
             cards.Add(new Heading("The game's stages", width));
-            cards.Add(ShadowLabel.Note("Click a stage to replace it with another one. Only you see it, online too. A mod stage brings its own music with it.", width));
-            var grid = new StageGrid(width) { Margin = new Padding(6, 0, 6, 16) };
+            cards.Add(ShadowLabel.Note("Pick one to show another stage in its place. Only you see it, online too. A mod stage brings its own music with it.", width));
+            var grid = new StageGrid(width - S(16)) { Margin = new Padding(S(8), 0, S(8), S(16)) };   // the edges of the title and the note above
             grid.ReplacedBy = code => { string source = Replacement(wantedReplaced, code); return source == null ? null : StageName(source); };
             grid.StageClicked += ChooseReplacement;
             cards.Add(grid);
@@ -1093,64 +1262,69 @@ namespace ExMoreStuff
         {
             // the Music tab lists docked stages too (user 2026-11-18): read again when next shown, a file docked or removed
             if (game != null) musicTabPage.SetGame(game);
-            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 16;
-            var music = new ToolCard
-            {
-                Symbol = "♫", Title = "Music",
-                Detail = "Put your own songs on any stage's or fighter's theme: set where they loop, match the game's volume, and give the game's music back any time.",
-                Margin = new Padding(6),
-            };
-            music.Click += (s, e) => { openTool = "music"; ShowTab(advancedTab); };
+            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16);
             var codes = new ToolCard
             {
                 Symbol = "⇄", Title = "Package codes",
                 Detail = "Change the stage code, costume slot or color number of your own packages (the zip is updated, ready to share), or delete them.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            codes.Click += (s, e) => { openTool = "packages"; ShowTab(advancedTab); };
-            var note = ShadowLabel.Note("Tools for going further. Nothing here is needed to play custom costumes and stages.", width);
+            codes.Click += (s, e) => { openTool = "packages"; ShowTab(createTab); };
             var space = new ToolCard
             {
                 Symbol = "▤", Title = "Disk space",
                 Detail = "How much room your costumes, stages and songs take altogether and each, biggest first.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            space.Click += (s, e) => { openTool = "storage"; storagePage.SetGame(game); ShowTab(advancedTab); };
+            space.Click += (s, e) => { openTool = "storage"; storagePage.SetGame(game); ShowTab(settingsTab); };
             var codesFree = new ToolCard
             {
                 Symbol = "✓", Title = "Free codes",
                 Detail = "Making a costume or stage to share on GameBanana? See which slots and stage codes are free first.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            codesFree.Click += (s, e) => { openTool = "freecodes"; ShowTab(advancedTab); };
+            codesFree.Click += (s, e) => { openTool = "freecodes"; ShowTab(createTab); };
             var fromFile = new ToolCard
             {
                 Symbol = "＋", Title = "Add Mod From File",
                 Detail = "Put in a mod you have as a file (.zip, .rar or .7z): a package made for EX More Stuff, or a skin or stage downloaded from anywhere.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
             fromFile.Click += async (s, e) => await AddFromFile();
             var oldMods = new ToolCard
             {
-                Symbol = "⤓", Title = "Import Your Legacy Mods",   // user 2026-10-14 (was "Old mods")
+                Symbol = "⤓", Title = "Mods put in by hand",   // (was "Import Your Legacy Mods", user 2026-10-14; "Old mods" before that)
                 Detail = "Mods that you previously put in the game's folders: let EX More Stuff manage them?",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            oldMods.Click += (s, e) => { openTool = "oldmods"; oldModsPage.SetGame(game); ShowTab(advancedTab); };
+            oldMods.Click += (s, e) => { openTool = "oldmods"; oldModsPage.SetGame(game); ShowTab(settingsTab); };
             var creation = new ToolCard
             {
                 Symbol = "✎", Title = "Costume creation",
                 Detail = "Costume check: what makes a costume desync online or draw white, fixed into a copy. And pictures of each color for rollback games' character select.",   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            creation.Click += (s, e) => { openTool = "creation"; creationPage.SetGame(game); ShowTab(advancedTab); };
+            creation.Click += (s, e) => { openTool = "creation"; creationPage.SetGame(game); ShowTab(createTab); };
+            // the Character Studio (StudioForm): a game costume copied into a slot of the player's own and changed part by part
+            var studio = new ToolCard
+            {
+                Symbol = "✦", Title = "Character Studio",
+                Detail = "Start from a costume of the game, change each part's colors, glow or hide it, and keep it safe online.",
+                Margin = new Padding(S(6)),
+            };
+            studio.Click += (s, e) =>
+            {
+                if (locked || !Game.IsGameFolder(game)) return;
+                // a costume put in: the lists read again, what waits for Apply stays (as after Package codes)
+                using (var form = new StudioForm(game)) { form.ShowDialog(this); if (form.PutIn) ReloadKeeping(null); }
+            };
             var guide = new ToolCard
             {
                 Symbol = "↑", Title = "Uploading Guide",
                 Detail = "A mod you made, ready to share: dock it, give it a free code and its color pictures.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
-            guide.Click += (s, e) => { openTool = "guide"; ShowTab(advancedTab); };
+            guide.Click += (s, e) => { openTool = "guide"; ShowTab(createTab); };
             // files docked for edits (Docked): first, out of the game while they're made ready to share
             var docked = new List<Control>();
             List<Installed> dockedFiles = Docked.Load();
@@ -1176,12 +1350,18 @@ namespace ExMoreStuff
             costumeLine.MakeFixed();
             stageLine.AlignWith(costumeLine);
             // the tool cards two to a row, each half the page (user: "a lot of empty space on the right")
-            foreach (ToolCard card in new[] { fromFile, oldMods, music, codes, space, codesFree, creation, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
-            var page = new List<Control> { new Heading("Advanced", width), note };
+            foreach (ToolCard card in new[] { fromFile, oldMods, codes, space, codesFree, creation, studio, guide }) card.Width = width / 2 - card.Margin.Horizontal - 1;
+            // Create: the maker tools (the song editor is Music's now: its title row's Song editor)
+            var page = new List<Control> { new PageTitle("Create", width) };
+            ((PageTitle)page[0]).Says.Text = "for making and sharing your own costumes and stages";
             page.AddRange(docked);
-            page.AddRange(new Control[] { fromFile, oldMods, music, codes, space, codesFree, creation, guide,
-                                          new Heading("Performance warnings", width), warnNote, pcNote, stageLine, costumeLine });
+            page.AddRange(new Control[] { studio, fromFile, codes, codesFree, creation, guide });
             Fill(advancedPage, page);
+            // Settings: the game, your mods (disk space, mods put in by hand), the performance warnings, About
+            gameCard.Width = width - S(16);
+            var settings = new List<Control> { new PageTitle("Settings", width), gameCard, new Heading("Your mods", width), space, oldMods,
+                                               new Heading("Performance warnings", width), warnNote, pcNote, stageLine, costumeLine, new Heading("About", width), credits };
+            Fill(aboutPage, settings);
         }
 
         // A warning line changed: the cards' "!" marks follow, once the number stops moving.
@@ -1241,7 +1421,7 @@ namespace ExMoreStuff
                 Detail = by,
                 Note = item.IsStage ? "Others without it see " + Stages.Name(Stages.FallbackCode(item.Code)) : item.IsColor ? "Others without it see color 1" : null,
                 Badge = HasUpdate(item) ? (string.IsNullOrEmpty(item.Version) ? "Update" : "Update to " + item.Version) : null,
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
             card.Use.Checked = Wanted(item);
             // a GameBanana mod: its creator in gold, opening its page, as on Browse Mods (user 2026-10-12)
@@ -1311,12 +1491,12 @@ namespace ExMoreStuff
             if (record != null)
             {
                 card.ShowLink("Rename");
-                card.Link.LinkClicked += (s, e) => RenameItem(item, card);
+                card.Link.Click += (s, e) => RenameItem(item, card);
             }
             else if (off != null)
             {
                 card.ShowLink("Forget");
-                card.Link.LinkClicked += (s, e) => ForgetItem(item);
+                card.Link.Click += (s, e) => ForgetItem(item);
             }
             // a package of the player's (their own, or built from a GameBanana mod): deleted for good from its card
             Installed own = record ?? off;
@@ -1332,7 +1512,7 @@ namespace ExMoreStuff
             {
                 card.ShowBrowse();
                 string key = mod.Groups[1].Value;
-                card.Browse.LinkClicked += (s, e) => { ShowTab(communityTab); communityPage.Highlight(key); };
+                card.Browse.Click += (s, e) => { ShowTab(communityTab); communityPage.Highlight(key); };
             }
             tips.SetToolTip(card, off != null ? "Switch it on to add it again from " + off.Package
                                               : string.IsNullOrEmpty(item.Description) ? item.Title : item.Description);
@@ -1362,7 +1542,7 @@ namespace ExMoreStuff
                 Title = CardName(first, own),
                 Detail = by,
                 Note = colors.Count + " colors (" + colors[0].Color + "-" + colors[colors.Count - 1].Color + "). Others without one see color 1",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
             bool showing = false;
             Action shown = () => { showing = true; card.Use.Checked = colors.Any(Wanted); showing = false; card.Invalidate(); };
@@ -1381,7 +1561,7 @@ namespace ExMoreStuff
             if (colors.Any(c => recordOf(c) != null))
             {
                 card.ShowLink("Rename");
-                card.Link.LinkClicked += (s, e) => RenamePack(colors, card);
+                card.Link.Click += (s, e) => RenamePack(colors, card);
             }
             if (colors.Select(c => recordOf(c) ?? RemovedRecord(c.Key)).Any(r => r != null && r.Source == "file"))
             {
@@ -1474,11 +1654,11 @@ namespace ExMoreStuff
                     }
                 });
             }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(records.Select(r => r.Item.Key).ToArray());
             UpdateStatus(title + " is deleted");
-            if (notes.Count > 0) MessageBox.Show(this, string.Join("\n\n", notes.Distinct()), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (notes.Count > 0) Dialog.Tell(this, title + " is deleted", string.Join("\n\n", notes.Distinct()));
         }
 
         // An effects mod's card: on means it's its fighter's effects (the others go off); Apply puts it in
@@ -1486,7 +1666,7 @@ namespace ExMoreStuff
         {
             bool downloaded = (effect.Id ?? "").StartsWith("gamebanana:");
             string by = string.Join("  ·  ", new[] { downloaded ? "GameBanana" : "Your own package", effect.Author }.Where(t => !string.IsNullOrEmpty(t)));
-            var card = new ItemCard { Title = effect.Name, Detail = by, Margin = new Padding(6) };
+            var card = new ItemCard { Title = effect.Name, Detail = by, Margin = new Padding(S(6)) };
             bool showing = false;
             Action shown = () => { showing = true; card.Use.Checked = EffectOf(wantedEffects, effect.Fighter) == effect.Id; showing = false; card.Invalidate(); };
             shown();
@@ -1524,7 +1704,7 @@ namespace ExMoreStuff
             string g = game;
             PageWorking(true);
             try { await Task.Run(() => Effects.Uninstall(g, effect.Id)); }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(null);
             UpdateStatus(effect.Name + " is deleted");
@@ -1541,9 +1721,9 @@ namespace ExMoreStuff
         void TestMenu(Item item, Installed record, WarningMark mark)
         {
             ContextMenuStrip menu = DarkMenu.Create();
-            if (mark.Message != null) menu.Items.Add(new ToolStripLabel(Wrapped(mark.Message, 64)) { ForeColor = Theme.Warning, Margin = new Padding(6, 6, 6, 4) });
+            if (mark.Message != null) menu.Items.Add(new ToolStripLabel(Wrapped(mark.Message, 64)) { ForeColor = Theme.Warning, Margin = new Padding(S(6), S(6), S(6), S(4)) });
             PerfTest.Result last = PerfTest.Last(item.Key);
-            if (last != null) menu.Items.Add(new ToolStripLabel("Last test: " + Short(last)) { ForeColor = Theme.Muted, Margin = new Padding(6, 4, 6, 4) });
+            if (last != null) menu.Items.Add(new ToolStripLabel("Last test: " + Short(last)) { ForeColor = Theme.Muted, Margin = new Padding(S(6), S(4), S(6), S(4)) });
             var test = new ToolStripMenuItem(item.IsStage ? "Test how it runs on this PC (Hugo vs Poison on it)"
                                                           : "Test how it runs on this PC (" + Fighters.Name(item.Fighter) + " on both sides)");
             test.Click += async (s, e) => await Test(item, record);
@@ -1557,7 +1737,7 @@ namespace ExMoreStuff
                 menu.Items.Add(listen);
             }
             menu.Closed += (s, e) => CharacterPicker.BeginDispose(menu);
-            menu.Show(mark, new Point(0, mark.Height + 2));
+            menu.Show(mark, new Point(0, mark.Height + S(2)));
         }
 
         // Sounds like (user 2026-10-27: "make bison have the mecha bison foley on his raiden costume"): the game costume a
@@ -1574,7 +1754,7 @@ namespace ExMoreStuff
                 choice.Click += (s, e) =>
                 {
                     try { Installer.SetSoundsLike(game, item.Key, pick); }
-                    catch (Exception ex) { MessageBox.Show(this, "Couldn't change it: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                    catch (Exception ex) { errorNote.Say("Couldn't change it", ex.Message); return; }
                     UpdateStatus(pick == 0 ? Fighters.Name(item.Fighter) + "'s costume sounds as usual in rollback games"
                                            : "In rollback games it sounds like " + Fighters.Name(item.Fighter) + "'s " + CostumeLabel(item.Fighter, pick));   // ROLLBACK-NAME
                 };
@@ -1589,7 +1769,7 @@ namespace ExMoreStuff
         async Task ListenTo(Item item, Installed record)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string name = Weight.Name(record), g = game, problem = null;
             Busy(true);
             SetStatus("Playing " + name + " in the game with its music for " + PerfTest.ListenSeconds + " seconds...");
@@ -1597,7 +1777,7 @@ namespace ExMoreStuff
             catch (Exception ex) { problem = ex.Message; }
             finally { Busy(false); }
             UpdateStatus();
-            if (problem != null) MessageBox.Show(this, "Listen to stage didn't finish: " + problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (problem != null) errorNote.Say("Listen to stage didn't finish", problem);
         }
 
         static string Wrapped(string text, int width)
@@ -1619,7 +1799,7 @@ namespace ExMoreStuff
         async Task Test(Item item, Installed record)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string name = Weight.Name(record), g = game, problem = null, didntLoad = null;
             bool flagged = Weight.Lockable(game, item);   // past the lower of its warning lines: failing locks it (user)
             PerfTest.Result result = null;
@@ -1643,17 +1823,18 @@ namespace ExMoreStuff
                 catch (Exception ex) { removing = ex.Message; }
                 string round = RoundMusicMod();   // its round music may have been the last
                 ReloadKeeping(item.Key);
-                MessageBox.Show(this, (result != null ? PerfTest.Describe(name, result) + "\n\n" : name + " didn't load in the game's test on this PC: " + didntLoad + ".\n\n") +
+                Dialog.Tell(this, name + (removing == null ? " is switched off on this PC" : " failed the test"),
+                                (result != null ? PerfTest.Describe(name, result) + "\n\n" : name + " didn't load in the game's test on this PC: " + didntLoad + ".\n\n") +
                                 (removing == null ? "It had a size warning, so it's switched off and can't be switched on on this PC: it could crash the game in a match. A new version of it can be tried again."
                                                   : "It had a size warning and failed, but it couldn't be taken out of the game: " + removing) +
-                                (round != null ? "\n\nNote: " + round + "." : ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                (round != null ? "\n\nNote: " + round + "." : ""), true);
                 return;
             }
             BuildStages();   // the marks' last test
             if (openFighter != null) ShowCostumes(openFighter);
-            if (didntLoad != null) MessageBox.Show(this, name + " didn't load in the game's test on this PC: " + didntLoad + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else if (problem != null) MessageBox.Show(this, "The test didn't finish: " + problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else MessageBox.Show(this, PerfTest.Describe(name, result), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (didntLoad != null) errorNote.Say(name + " didn't load in the game's test on this PC", didntLoad + ".");
+            else if (problem != null) errorNote.Say("The test didn't finish", problem);
+            else Dialog.Tell(this, name + " is tested", PerfTest.Describe(name, result));
         }
 
         // The PC check (user: "the first time the user loads anything or applies anything"): Hugo vs Poison on Blast
@@ -1665,9 +1846,9 @@ namespace ExMoreStuff
         {
             if (pcAsked || PerfTest.PcResult() != null || PerfTest.Blocked() != null) return;
             pcAsked = true;
-            if (MessageBox.Show(this, "First, a quick check of how this PC runs the game: Hugo vs Poison on Blast Furnace, the game's heaviest stage, in the game's own " +
+            if (!Dialog.Ask(this, "First, a quick check of how this PC runs the game", "Hugo vs Poison on Blast Furnace, the game's heaviest stage, in the game's own " +
                     "benchmark. The game opens for about 12 seconds and closes by itself, then EX More Stuff goes on.\n\nCustom stages you test are compared with it.",
-                    Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+                    "Check", "Not now")) return;
             string g = game, problem = null;
             Busy(true);
             try { await Task.Run(() => PerfTest.CheckPc(g, text => BeginInvoke((Action)(() => SetStatus(text))))); }
@@ -1676,7 +1857,7 @@ namespace ExMoreStuff
             BuildAdvanced();   // its line on where this PC stands, and the stages' warning line it set
             RemarkCards(null, EventArgs.Empty);
             if (problem != null)
-                MessageBox.Show(this, "The check didn't finish: " + problem + ". EX More Stuff goes on; it checks again next time.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("The check didn't finish", problem + ". EX More Stuff goes on; it checks again next time.");
         }
 
         static string PcText()
@@ -1731,7 +1912,7 @@ namespace ExMoreStuff
             finally { PageWorking(false); }
             ReloadKeeping(null);
             UpdateStatus(name + " is uninstalled");
-            if (notes.Count > 0) MessageBox.Show(this, string.Join("\n", notes), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (notes.Count > 0) Dialog.Tell(this, name, string.Join("\n", notes));
             return true;
         }
 
@@ -1749,22 +1930,21 @@ namespace ExMoreStuff
                 note = await Task.Run(() => PackagesPanel.PurgeForGood(g, record));
                 if (recycle) PackagesPanel.RecycleZip(record.Package);
             }
-            catch (Exception ex) { MessageBox.Show(this, "It wasn't all deleted: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It wasn't all deleted", ex.Message); }
             finally { PageWorking(false); }
             ReloadKeeping(item.Key);
             UpdateStatus(Describe(item) + " is deleted");
-            if (note != null) MessageBox.Show(this, note, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (note != null) Dialog.Tell(this, Describe(item) + " is deleted", note);
         }
 
         // A removed package of the player's off the list (its zip stays where it is).
         void ForgetItem(Item item)
         {
-            if (MessageBox.Show(this, "Take " + Describe(item) + " off the list? Its zip stays where it is; Add from file brings it back.", Text,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Take " + Describe(item) + " off the list?", "Its zip stays where it is; Add from file brings it back.", "Take it off")) return;
             try { Installer.Forget(game, item.Key); }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "It wasn't taken off: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("It wasn't taken off", ex.Message);
                 return;
             }
             removed = Installer.Removed(game);
@@ -1845,11 +2025,18 @@ namespace ExMoreStuff
             ShowEverythingButton();
             int pending = Pending();
             apply.Enabled = pending > 0 && !locked;   // not while something works
-            string count = installed.Count + " installed" + (replaced.Count > 0 ? ", " + replaced.Count + " replaced" : "");
-            string text = pending > 0
-                ? count + "  ·  " + pending + " change" + (pending > 1 ? "s" : "") + " to apply, then you can close EX More Stuff"
-                : (done != null ? done + "  ·  " : "") + count + "  ·  " + Finished;
-            if (catalogProblem != null) text += "  ·  Catalog unavailable: " + catalogProblem;
+            // the changes bar: how many, and the first few by name (the rest are on their pages)
+            pendingTitle.Text = pending + " change" + (pending > 1 ? "s" : "") + " waiting";
+            var what = AllItems().Where(Changed).Select(i => Describe(i) + (Wanted(i) ? (IsInstalled(i.Key) ? " updated" : " on") : " off")).ToList();
+            int others = pending - what.Count;
+            if (others > 0) what.Add(others + " replacement" + (others > 1 ? "s" : "") + " or rename" + (others > 1 ? "s" : ""));
+            pendingWhat.Text = string.Join("  ·  ", what);
+            pendingWhat.Left = pendingTitle.Right + S(16);
+            pendingWhat.Width = Math.Max(0, pendingBar.Controls.OfType<FlatButton>().Min(b => b.Left) - pendingWhat.Left - S(12));
+            tips.SetToolTip(pendingWhat, string.Join("\n", what));
+            pendingBar.Visible = pending > 0 || busyApplying;
+            string text = done ?? (pending > 0 ? "" : Finished);
+            if (catalogProblem != null) text += (text.Length > 0 ? "  ·  " : "") + "Catalog unavailable: " + catalogProblem;
             SetStatus(text);
         }
 
@@ -1860,33 +2047,13 @@ namespace ExMoreStuff
         }
 
         // While anything works (Apply, an install, a move, a song), nothing else can be started: the tabs, the way back
-        // from an Advanced tool, the footer's buttons and the game folder's link wait, and the page doing the work keeps
+        // from a Create tool, the changes bar, Settings' game buttons, and the page doing the work keeps
         // its own controls off. When it's done they come back after a short pause, so a double click can't land on the
         // next thing.
         readonly List<FlatButton> backButtons = new List<FlatButton>();
         readonly Timer unlock = new Timer { Interval = 400 };
 
         bool locked;
-
-        // the footer's buttons from the right: Warnings (the locked costumes), Apply changes, Disable everything,
-        // Refresh, the game folder; the status and the game folder's line take what's left
-        void LayOutFooter()
-        {
-            int right = ClientSize.Width - 18;
-            if (lockedCostumes.Visible)
-            {
-                lockedCostumes.Size = new Size(TextRenderer.MeasureText(lockedCostumes.Text, lockedCostumes.Font).Width + 24, 32);
-                lockedCostumes.Location = new Point(right - lockedCostumes.Width, 19);
-                right = lockedCostumes.Left - 8;
-            }
-            apply.Location = new Point(right - apply.Width, 19);
-            disableAll.Location = new Point(apply.Left - disableAll.Width - 8, 19);
-            refresh.Location = new Point(disableAll.Left - refresh.Width - 8, 19);
-            folderButton.Location = new Point(refresh.Left - folderButton.Width - 6, 12);
-            status.Bounds = new Rectangle(18, 14, folderButton.Left - 30, 20);
-            gameLabelRoom = folderButton.Left - 94;
-            gameLabel.Bounds = new Rectangle(18, 36, gameLabelRoom, 18);
-        }
 
         // Every mod of this PC that's switched off and can't be switched on, with why, as its card's "!" says it (user
         // 2026-10-27: Samus, pulled, wasn't in the list): a costume the check found problems in that can't be fixed, a mod
@@ -1912,14 +2079,13 @@ namespace ExMoreStuff
         void ShowLockedButton()
         {
             int count = LockedMods().Count;
-            string text = "⚠ Warnings (" + count + ")";
-            if (lockedCostumes.Visible && lockedCostumes.Text == text) return;
-            lockedCostumes.Text = text;
+            if (lockedCostumes.Visible && lockedCount == count) return;
+            lockedCount = count;
+            lockedCostumes.AccessibleName = "Warnings (" + count + ")";
             lockedCostumes.Visible = true;
             tips.SetToolTip(lockedCostumes, count == 0 ? "Nothing is switched off." :
                 count + (count == 1 ? " mod is" : " mods are") + " switched off and can't be switched on. Click to see why.");
-            LayOutFooter();
-            FitGameLabel();
+            LayOutHeader();
         }
 
         void ShowLockedCostumes()
@@ -1934,7 +2100,7 @@ namespace ExMoreStuff
         void Lock(bool on)
         {
             locked = on;
-            costumesTab.Enabled = stagesTab.Enabled = musicTab.Enabled = communityTab.Enabled = advancedTab.Enabled = aboutTab.Enabled = change.Enabled = !on;
+            costumesTab.Enabled = stagesTab.Enabled = musicTab.Enabled = communityTab.Enabled = createTab.Enabled = settingsTab.Enabled = change.Enabled = !on;
             foreach (FlatButton back in backButtons) back.Enabled = !on;
             disableAll.Enabled = refresh.Enabled = !on;
             apply.Enabled = !on && Pending() > 0;
@@ -1950,8 +2116,11 @@ namespace ExMoreStuff
         }
 
         // Apply's work: the pages wait too
+        bool busyApplying;   // the changes bar stays while they go in
+
         void Busy(bool busy)
         {
+            busyApplying = busy;
             content.Enabled = !busy;
             progress.Value = busy ? 0 : -1;
             PageWorking(busy);
@@ -1960,7 +2129,7 @@ namespace ExMoreStuff
         bool GameClosed()
         {
             if (!Game.IsRunning()) return true;
-            MessageBox.Show(this, "Street Fighter IV is running. Close the game, then try again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            errorNote.Say("Street Fighter IV is running", "Close the game, then try again.");
             return false;
         }
 
@@ -1978,7 +2147,7 @@ namespace ExMoreStuff
                 string warning = string.IsNullOrEmpty(off.Package) ? null : Weight.InZip(off.Package, item, Weight.Name(off));
                 if (warning == null) continue;
                 before.Add(item.Key);
-                if (MessageBox.Show(this, warning + "\n\nPut it in anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) continue;
+                if (Dialog.AskYesFirst(this, "Put it in anyway?", warning, "Put it in", "Leave it off")) continue;
                 changes.Remove(item);
                 wanted.Remove(item.Key);
             }
@@ -2094,12 +2263,12 @@ namespace ExMoreStuff
             if (problems.Count > 0)
             {
                 BugReport.Noted("Some changes didn't go through: " + string.Join("; ", problems));
-                MessageBox.Show(this, "Some changes didn't go through:\n\n" + string.Join("\n", problems) + (noted != null ? "\n\n" + noted : ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some changes didn't go through", string.Join("\n", problems) + (noted != null ? "\n\n" + noted : ""));
             }
             else
             {
                 UpdateStatus("Done");
-                if (noted != null) MessageBox.Show(this, noted, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (noted != null) Dialog.Tell(this, "Your changes are in the game", noted);
             }
             await TestUntested();
         }
@@ -2123,9 +2292,9 @@ namespace ExMoreStuff
                 bool one = untested.Count == 1;
                 string which = one ? Weight.Name(untested[0]) + " has a size warning and hasn't been tested on this PC."
                                    : "These have a size warning and haven't been tested on this PC:\n    " + string.Join("\n    ", untested.Select(Weight.Name));
-                if (MessageBox.Show(this, which + "\n\nTest " + (one ? "it" : "them") + " now? The game opens for a few seconds" + (one ? "" : " each") + " and closes by itself. " +
+                if (!Dialog.Ask(this, "Test " + (one ? "it" : "them") + " now?", which + "\n\nThe game opens for a few seconds" + (one ? "" : " each") + " and closes by itself. " +
                         (one ? "If it doesn't load or doesn't keep full speed, it's" : "One that doesn't load or doesn't keep full speed is") + " switched off and can't be " +
-                        "switched on on this PC.\n\nNo: " + (one ? "it stays" : "they stay") + " in, untested.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        "switched on on this PC.\n\nNot now: " + (one ? "it stays" : "they stay") + " in, untested.", "Test", "Not now"))
                 {
                     foreach (Installed r in untested) testDeclined.Add(r.Item.Key);
                     return;
@@ -2221,16 +2390,16 @@ namespace ExMoreStuff
                     // Any slot or code: it only stops at files of that slot EX More Stuff didn't put there (InstallPackage).
                     string warning = Seats.Warning(item);   // the game's, taken on GameBanana, or not free: the player's call
                     if (warning != null && bulk != null) { notAdded.Add(file + ": " + warning); continue; }
-                    if (warning != null && MessageBox.Show(this, file + ": " + warning + ". Add it anyway?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                    if (warning != null && !Dialog.Ask(this, "Add it anyway?", file + ": " + warning + ".", "Add it", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     // a new color of a custom costume shows once that costume is in the game
                     string costume = item.Fighter + "_" + item.Slot.ToString("D2");
                     if (item.IsColor && bulk == null && item.Slot >= Catalog.FirstCustomCostume && !File.Exists(Path.Combine(Game.FolderFor(game, item), costume + ".obj.emo")) &&
-                        MessageBox.Show(this, file + ": " + Fighters.Name(item.Fighter) + " " + item.Slot.ToString("D2") + " isn't in the game, so this color won't show until it is. Add it anyway?",
-                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                        !Dialog.Ask(this, "Add it anyway?", file + ": " + Fighters.Name(item.Fighter) + " " + item.Slot.ToString("D2") + " isn't in the game, so this color won't show until it is.",
+                            "Add it", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     Item there = items.FirstOrDefault(i => installed.Concat(removed).Any(r => r.Item.Key == i.Key));
                     if (there != null && bulk != null) { already.Add(file + "  (" + Describe(there) + ")"); continue; }
-                    if (there != null && MessageBox.Show(this, file + ": " + Describe(there) + (items.Count > 1 ? " and others in it are" : " is") + " already installed. Replace " +
-                            (items.Count > 1 ? "them" : "it") + " with this one?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) { notAdded.Add(file + ": skipped"); continue; }
+                    if (there != null && !Dialog.Ask(this, "Replace " + (items.Count > 1 ? "them" : "it") + " with this one?",
+                            file + ": " + Describe(there) + (items.Count > 1 ? " and others in it are" : " is") + " already installed.", "Replace", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     // a copy in Mods\, so the player's file may move; one picked from inside Mods\ is used as it is, and stays theirs
                     string kept = AppFolders.KeepPackage(path, item);
                     bool theirs = string.Equals(Path.GetFullPath(kept), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
@@ -2281,7 +2450,7 @@ namespace ExMoreStuff
                                 (round != null ? "\n\nNote: " + round + "." : "") +
                                 (notes.Count > 0 ? "\n\nNote: " + string.Join("\n\n", notes) : "");
                 if (notAdded.Count > 0) BugReport.Noted("Add Mod From File, not added: " + string.Join("; ", notAdded));
-                MessageBox.Show(this, report, Text, MessageBoxButtons.OK, notAdded.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, added.Count == 0 ? "Nothing added" : added.Count + (added.Count == 1 ? " file" : " files") + " added", report, notAdded.Count > 0);
             }
             if (added.Count > 0) UpdateStatus(added.Count == 1 && lastDone != null ? lastDone : "Added " + added.Count);
         }
@@ -2327,12 +2496,11 @@ namespace ExMoreStuff
             finally { Busy(false); }
             BuildAdvanced();
             openTool = null;
-            ShowTab(advancedTab);
+            ShowTab(createTab);
             advancedPage.AutoScrollPosition = Point.Empty;
             if (notDocked.Count > 0 || docked.Any(d => d.Contains(" are now ") || d.Contains("fixed: ") || d.Contains("couldn't be fixed")))   // a color pack renumbered (RenumberColors), a costume fixed: said
-                MessageBox.Show(this, (docked.Count > 0 ? "Docked (" + docked.Count + "):\n    " + string.Join("\n    ", docked) : "Nothing docked.") +
-                                (notDocked.Count > 0 ? "\n\nNot docked (" + notDocked.Count + "):\n    " + string.Join("\n    ", notDocked) : ""), Text, MessageBoxButtons.OK,
-                                notDocked.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                Dialog.Tell(this, notDocked.Count > 0 ? "Not all docked" : "Docked", (docked.Count > 0 ? "Docked (" + docked.Count + "):\n    " + string.Join("\n    ", docked) : "Nothing docked.") +
+                                (notDocked.Count > 0 ? "\n\nNot docked (" + notDocked.Count + "):\n    " + string.Join("\n    ", notDocked) : ""), notDocked.Count > 0);
             if (docked.Count > 0) UpdateStatus("Docked " + docked.Count + " for edits");
         }
 
@@ -2346,8 +2514,8 @@ namespace ExMoreStuff
             var shots = item.IsStage ? PerfTest.PreviewPictures(file.Package) : new List<string>();
             var row = new DockedRow
             {
-                Size = new Size(width - 16, DockedRow.RowHeight + (shots.Count > 0 ? DockedRow.ShotsHeight : 0)),
-                Margin = new Padding(8, 4, 8, 4),
+                Size = new Size(width - S(16), DockedRow.RowHeight + (shots.Count > 0 ? DockedRow.ShotsHeight : 0)),
+                Margin = new Padding(S(8), S(4), S(8), S(4)),
                 Title = pack ? Fighters.Name(item.Fighter) + " " + (file.Shown ?? item.Name) : Weight.Name(file),
                 Kind = item.IsStage ? "Stage" : pack ? "Colors" : item.IsColor ? "Color" : "Costume",
                 FilePath = file.Package,
@@ -2363,7 +2531,7 @@ namespace ExMoreStuff
             Func<string, bool> setPicture = shot =>
             {
                 try { PerfTest.UseAsStagePicture(file.Package, item, shot); }
-                catch (Exception ex) { MessageBox.Show(this, "The stage picture wasn't set: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+                catch (Exception ex) { ErrorNote.Show(Form.ActiveForm ?? (Control)row, "The stage picture wasn't set", ex.Message); return false; }
                 byte[] bytes = Installer.PackagePicture(file.Package, item);
                 if (bytes != null) { row.Picture = Pictures.Read(bytes); row.Invalidate(); }
                 UpdateStatus(row.Title + ": stage picture set");
@@ -2382,7 +2550,7 @@ namespace ExMoreStuff
                     for (int i = 0; i < made.Count; i++) File.Copy(made[i], Path.Combine(folder, name + " - preview " + (i + 1) + ".png"), true);
                     UpdateStatus("Saved " + made.Count + (made.Count == 1 ? " picture" : " pictures") + " next to " + Path.GetFileName(file.Package));
                 }
-                catch (Exception ex) { MessageBox.Show(this, "The pictures weren't saved: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                catch (Exception ex) { errorNote.Say("The pictures weren't saved", ex.Message); }
             };
             if (shots.Count > 0)
                 Task.Run(() => shots.Select(p =>
@@ -2412,7 +2580,7 @@ namespace ExMoreStuff
                 row.Code.Text = files.Min(f => f.Item.Color) + "-" + files.Max(f => f.Item.Color);
                 row.Code.ReadOnly = true;
             }
-            row.ColorPictures.Click += (s, e) => { openTool = "creation"; creationPage.SetGame(game); ShowTab(advancedTab); };
+            row.ColorPictures.Click += (s, e) => { openTool = "creation"; creationPage.SetGame(game); ShowTab(createTab); };
             row.Change.Click += async (s, e) =>
             {
                 int start;
@@ -2437,7 +2605,7 @@ namespace ExMoreStuff
                 Docked.Remove(file.Package);
                 if (item.IsStage) try { Directory.Delete(PerfTest.PreviewFolder(file.Package), true); } catch (Exception) { }   // its preview's pictures
                 BuildAdvanced();
-                UpdateStatus(row.Title + " is off Advanced (its file stays where it is)");
+                UpdateStatus(row.Title + " is off Create (its file stays where it is)");
             };
             // its picture, read from the zip in the background
             Task.Run(() => { byte[] bytes = Installer.PackagePicture(file.Package, item); return bytes != null ? Pictures.Read(bytes) : null; }).ContinueWith(t =>
@@ -2454,7 +2622,7 @@ namespace ExMoreStuff
         async Task PreviewStage(Installed file, DockedRow row)
         {
             string blocked = PerfTest.Blocked();
-            if (blocked != null) { MessageBox.Show(this, blocked + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (blocked != null) { errorNote.Say(blocked + "."); return; }
             string g = game, problem = null;
             row.Preview.Enabled = false;
             UpdateStatus("The game opens, pans across the stage and closes by itself...");
@@ -2467,7 +2635,7 @@ namespace ExMoreStuff
             {
                 UpdateStatus("The preview didn't finish: " + problem);
                 BugReport.Noted("Stage preview: " + problem);
-                MessageBox.Show(this, "The preview didn't finish: " + problem + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("The preview didn't finish", problem + ".");
             }
             else UpdateStatus("Preview done: " + row.Title);
         }
@@ -2507,9 +2675,9 @@ namespace ExMoreStuff
                                         : Seats.Costume(item.Fighter, n);
                 };
             grid.Selected = item.IsColor ? first : item.Slot;
-            grid.Width = 13 * 43 - 5;   // thirteen across: room for the legend
-            var panel = new Panel { BackColor = Theme.Card, Padding = new Padding(10), Size = new Size(grid.Width + 20, grid.Height + 20) };
-            grid.Location = new Point(10, 10);
+            grid.Width = 13 * S(43) - S(5);   // thirteen across: room for the legend
+            var panel = new Panel { BackColor = Theme.Card, Padding = new Padding(S(10)), Size = new Size(grid.Width + S(20), grid.Height + S(20)) };
+            grid.Location = new Point(S(10), S(10));
             panel.Controls.Add(grid);
             var drop = new ToolStripDropDown { Padding = Padding.Empty, BackColor = Theme.Card, DropShadowEnabled = true };
             var host = new ToolStripControlHost(panel) { Padding = Padding.Empty, Margin = Padding.Empty, AutoSize = false, Size = panel.Size };
@@ -2522,7 +2690,7 @@ namespace ExMoreStuff
                 row.Code.Text = item.IsColor && files.Count > 1 ? n + "-" + (n + grid.Takes.Max()) : n.ToString(item.IsColor ? "0" : "D2");
                 row.Change.Focus();
             };
-            drop.Show(row.Code, new Point(0, row.Code.Height + 2));
+            drop.Show(row.Code, new Point(0, row.Code.Height + S(2)));
         }
 
         // GameBanana uploaders' stage codes (user 2026-10-21: "B and then just go up the letters. A and T are taken"): B01-B99,
@@ -2564,16 +2732,15 @@ namespace ExMoreStuff
             int lowest = Catalog.FirstColor(colors[0].Item.Slot);
             if (start < lowest || last + shift > Catalog.LastColor)
             {
-                MessageBox.Show(this, "Can't change it: its colors would go past " + lowest + "-" + Catalog.LastColor + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Can't change it", "Its colors would go past " + lowest + "-" + Catalog.LastColor + ".");
                 return;
             }
             string to = "colors " + start + "-" + (last + shift);
-            if (MessageBox.Show(this, "Move " + row.Title + " to " + to + "?\n\nIts zip is rewritten with the new numbers (" + Path.GetFileName(colors[0].Package) + ").",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Move " + row.Title + " to " + to + "?", "Its zip is rewritten with the new numbers (" + Path.GetFileName(colors[0].Package) + ").", "Move")) return;
             // moving up: the highest first, down: the lowest first, so each lands on a number that's free by then
             var order = shift > 0 ? colors.AsEnumerable().Reverse().ToList() : colors;
             try { await Task.Run(() => { foreach (Installed f in order) CodeChange.MoveDocked(f, null, f.Item.Color + shift); }); }
-            catch (Exception ex) { MessageBox.Show(this, "It didn't all move: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { errorNote.Say("It didn't all move", ex.Message); }
             BuildAdvanced();
             UpdateStatus(row.Title + " is now " + to);
         }
@@ -2583,16 +2750,16 @@ namespace ExMoreStuff
             Item item = file.Item;
             string code = row.Code.Text.Trim().ToUpperInvariant();
             int slot = 0;
-            if (!item.IsStage && !int.TryParse(code, out slot)) { MessageBox.Show(this, item.IsColor ? "A color is a number." : "A costume slot is a number.", Text); return; }
+            if (!item.IsStage && !int.TryParse(code, out slot)) { errorNote.Say(item.IsColor ? "A color is a number" : "A costume slot is a number"); return; }
             string problem = CodeChange.DockedProblem(file, code, slot);
-            if (problem != null) { MessageBox.Show(this, "Can't change it: " + problem + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (problem != null) { errorNote.Say("Can't change it", problem + "."); return; }
             string to = item.IsStage ? code : item.IsColor ? "color " + slot : "slot " + slot;
             // the game's, taken on GameBanana, or not free: a warning, the player's call
             string warning = Seats.Warning(new Item { Id = item.Id, Type = item.Type, Fighter = item.Fighter, Slot = item.IsStage ? 0 : slot, Code = item.IsStage ? code : "" });
-            if (MessageBox.Show(this, (warning != null ? warning + ". Use it anyway?\n\n" : "") + "Move " + row.Title + " to " + to + "?\n\nIts zip is rewritten with the new " +
-                    (item.IsStage ? "code" : item.IsColor ? "number" : "slot") + " (" + Path.GetFileName(file.Package) + ").", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, "Move " + row.Title + " to " + to + "?", (warning != null ? warning + ". Use it anyway?\n\n" : "") + "Its zip is rewritten with the new " +
+                    (item.IsStage ? "code" : item.IsColor ? "number" : "slot") + " (" + Path.GetFileName(file.Package) + ").", "Move")) return;
             try { await Task.Run(() => CodeChange.MoveDocked(file, code, slot)); }
-            catch (Exception ex) { MessageBox.Show(this, "It didn't move: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            catch (Exception ex) { errorNote.Say("It didn't move", ex.Message); return; }
             BuildAdvanced();
             UpdateStatus(row.Title + " is now " + to);
         }
@@ -2601,8 +2768,8 @@ namespace ExMoreStuff
         void GuideGo(string where)
         {
             if (where == "addfile") { var ignored = AddFromFile(); }
-            else if (where == "freecodes") { openTool = "freecodes"; ShowTab(advancedTab); }
-            else if (where == "creation") { openTool = "creation"; creationPage.SetGame(game); ShowTab(advancedTab); }
+            else if (where == "freecodes") { openTool = "freecodes"; ShowTab(createTab); }
+            else if (where == "creation") { openTool = "creation"; creationPage.SetGame(game); ShowTab(createTab); }
             else if (where == "browse") { ShowTab(communityTab); communityPage.ShowAll(); }
         }
 
@@ -2614,8 +2781,7 @@ namespace ExMoreStuff
                           (installed.Count > 0 && replaced.Count > 0 ? " and put back " : replaced.Count > 0 ? "Put back " : "") +
                           (replaced.Count > 0 ? "the " + replaced.Count + " game stage" + (replaced.Count > 1 ? "s" : "") + " it replaced" : "");
             if (swapped.Count > 0) what += (what.Length > 0 ? " and put back " : "Put back ") + "the " + swapped.Count + " game costume" + (swapped.Count > 1 ? "s" : "") + " it replaced";
-            if (MessageBox.Show(this, what + "? Their files leave the game, but they stay listed, so you can switch them back on. The game's own files are not touched.",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
+            if (!Dialog.Ask(this, what + "?", "Their files leave the game, but they stay listed, so you can switch them back on. The game's own files are not touched.", "Switch off")) return;
             SaveEverything();   // what was on, for Restore previous
             var problems = new List<string>();
             foreach (Installed record in installed.ToList())
@@ -2647,7 +2813,7 @@ namespace ExMoreStuff
             if (round != null) problems.Add(round);
             Reload();
             if (problems.Count > 0)
-                MessageBox.Show(this, "Some couldn't be switched off:\n\n" + string.Join("\n", problems), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                errorNote.Say("Some couldn't be switched off", string.Join("\n", problems));
         }
 
         // Restore previous (user 2026-10-16: "we need the inverse of that button ... restore previous"): what Disable
@@ -2709,7 +2875,7 @@ namespace ExMoreStuff
             ShowEverythingButton();
         }
 
-        // the footer's button: Disable everything, or Restore previous while something it switched off is still off; its
+        // Settings' button: Disable everything, or Restore previous while something it switched off is still off; its
         // hover says which (wording approved by the user)
         void ShowEverythingButton()
         {

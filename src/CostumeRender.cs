@@ -397,6 +397,8 @@ namespace ExMoreStuff
             public double Cut;
             public bool Blend, Cull, Sss, Shadowed, GlareOn;
             public int Hatch;   // color 12: Hatching, HatchingAlpha1, HatchingOil, or 0
+            public int TextureIndex;   // which of the color's textures (Pick)
+            public string MaterialName;
             public double[] Brush, RimColor, GlareScale, MatDif, MatAmb, MatSpc, MatSss, MatSpec;
         }
 
@@ -469,7 +471,7 @@ namespace ExMoreStuff
         /// the self-shadow map's.</summary>
         static float[] Picture(string game, string fighter, List<CostumePose.Part> parts, List<Texture> textures, Dictionary<string, Material> materials,
                                List<Texture> normals, Dictionary<string, int> layers, int width, int height, int style, double yawDegrees,
-                               int supersample = Supersample, int shadowSize = ShadowSize)
+                               int supersample = Supersample, int shadowSize = ShadowSize, Pick pick = null)
         {
             Stage stage = StageOf(game);
             double yaw = yawDegrees * Math.PI / 180, cy = Math.Cos(yaw), sy = Math.Sin(yaw);
@@ -560,7 +562,7 @@ namespace ExMoreStuff
                     int nml = layers.TryGetValue(sub.Material, out layer) ? layer - textures.Count : -1;
                     var draw = new Draw
                     {
-                        Part = parts[i], Triangles = sub.Triangles, Texture = texture, Material = m, Look = hatch != 0 ? new Look() : SpecialMaterial(fighter, m.Shader, m),
+                        Part = parts[i], Triangles = sub.Triangles, Texture = texture, TextureIndex = tex, MaterialName = sub.Material, Material = m, Look = hatch != 0 ? new Look() : SpecialMaterial(fighter, m.Shader, m),
                         Hatch = hatch, Brush = dark ? Brush11(fighter) : m.Brush, RimColor = dark ? Rim11 : Rim,
                         Blend = m.Blend, Cut = m.Blend ? Math.Max(m.Cut, 0.02) : m.Cut,
                         // EmMaterial::applyRenderStates 0x6ce380: back faces culled unless BackFace or TwoSidedRender
@@ -593,6 +595,8 @@ namespace ExMoreStuff
                           int part = partIndex[draw.Part];
                           double[] o = Scratch.Get().Out;
                           if (!ctx.Shade(draw, frame, part, tri, b, x, y, sw, sh, o)) return;
+                          if (pick != null && x % supersample == supersample / 2 && y % supersample == supersample / 2 && (!draw.Blend || o[3] > 0.5))
+                              pick.Note(x / supersample, y / supersample, draw.Part.Uvs, draw.Triangles, draw.TextureIndex, draw.MaterialName, tri, b);
                           if (!draw.Blend)
                           {
                               depth[at] = (float)z;
@@ -625,6 +629,57 @@ namespace ExMoreStuff
                     image[i * 4 + c] = (float)Sat(v + FilterBlend[c] * (Sat((v - FilterLo[c]) / (FilterHi[c] - FilterLo[c])) - v));
                 }
             return image;
+        }
+
+        /// <summary>What each pixel of a picture shows (the costume editor's click on the fighter): the texture, the spot on
+        /// it (u, v, repeating) and the material, of the nearest surface drawn there (a see-through one when it's mostly
+        /// over); noted from the middle sample of each pixel.</summary>
+        public class Pick
+        {
+            readonly int width, height;
+            readonly int[] texture;
+            readonly float[] u, v;
+            readonly string[] material;
+
+            public Pick(int width, int height)
+            {
+                this.width = width; this.height = height;
+                texture = Enumerable.Repeat(-1, width * height).ToArray();
+                u = new float[width * height]; v = new float[width * height]; material = new string[width * height];
+            }
+
+            public int Width { get { return width; } }
+            public int Height { get { return height; } }
+
+            internal void Note(int x, int y, float[] uvs, int[] triangles, int textureIndex, string materialName, int tri, double[] b)
+            {
+                if (x >= width || y >= height) return;
+                int i0 = triangles[tri * 3], i1 = triangles[tri * 3 + 1], i2 = triangles[tri * 3 + 2], at = y * width + x;
+                u[at] = (float)(b[0] * uvs[i0 * 2] + b[1] * uvs[i1 * 2] + b[2] * uvs[i2 * 2]);
+                v[at] = (float)(b[0] * uvs[i0 * 2 + 1] + b[1] * uvs[i1 * 2 + 1] + b[2] * uvs[i2 * 2 + 1]);
+                texture[at] = textureIndex;
+                material[at] = materialName;
+            }
+
+            /// <summary>What's at (x, y) of the picture, or the nearest pixel that shows the fighter within 3 pixels;
+            /// false when it's all background there. `tu`, `tv` are 0..1 on the texture. A texture number past the
+            /// color's textures is one of the .nml.emb's (some skins keep a part's texture there).</summary>
+            public bool At(int x, int y, out int tex, out double tu, out double tv, out string mat)
+            {
+                tex = -1; tu = tv = 0; mat = null;
+                int best = -1, bestD = int.MaxValue;
+                for (int dy = -3; dy <= 3; dy++)
+                    for (int dx = -3; dx <= 3; dx++)
+                    {
+                        int px = x + dx, py = y + dy, d = dx * dx + dy * dy;
+                        if (px < 0 || py < 0 || px >= width || py >= height || texture[py * width + px] < 0 || d >= bestD) continue;
+                        best = py * width + px; bestD = d;
+                    }
+                if (best < 0) return false;
+                tex = texture[best]; mat = material[best];
+                tu = u[best] - Math.Floor(u[best]); tv = v[best] - Math.Floor(v[best]);
+                return true;
+            }
         }
 
         class ShadowMap
@@ -1147,8 +1202,9 @@ namespace ExMoreStuff
             readonly string game, fighter, stem;
             readonly Func<string, byte[]> read;
             List<CostumePose.Part> parts;
-            readonly List<Texture> normals;
-            readonly Dictionary<string, int> layers;
+            List<Texture> normals;   // read again with the model (a Studio swap adds normal maps)
+            Dictionary<string, int> layers;
+            byte[] normalsRead;
 
             readonly bool gimmicks;   // the fight-worn gimmick parts drawn (CostumePose.WearsGimmicks; the player's answer)
 
@@ -1159,9 +1215,6 @@ namespace ExMoreStuff
                 byte[] emo = read(stem + ".obj.emo");
                 if (emo == null) throw new FileNotFoundException(stem + ".obj.emo is missing");
                 Pose(0, 0, true);
-                byte[] nml = read(stem + ".nml.emb");
-                normals = nml != null ? GameArt.ReadContainer(nml).Select(e => Decode(e.Value)).ToList() : new List<Texture>();
-                layers = NormalLayers(emo);
             }
 
             /// <summary>The fighter's animations (CostumePose.Animations), none without its .obj.ema.</summary>
@@ -1179,6 +1232,10 @@ namespace ExMoreStuff
                 try { parts = ema != null ? CostumePose.Posed(emo, File.ReadAllBytes(ema), read(stem + ".bsr"), fighter, animation, frame, mirror, gimmicks) : CostumePose.ReadEmo(emo, fighter, gimmicks); }
                 // ponytail: the stance failed; the model as it's made. A damaged skeleton isn't drawn at all (its error)
                 catch (Exception ex) when (!(ex is CostumePose.Damaged)) { parts = CostumePose.ReadEmo(emo, fighter, gimmicks); }
+                byte[] nml = read(stem + ".nml.emb");
+                if (normals == null || nml != normalsRead) normals = nml != null ? GameArt.ReadContainer(nml).Select(e => Decode(e.Value)).ToList() : new List<Texture>();
+                normalsRead = nml;
+                layers = NormalLayers(emo);
             }
 
             /// <summary>Color 1-12 as the training stage lights it, `width` x `height`, transparent around the fighter, turned
@@ -1188,21 +1245,29 @@ namespace ExMoreStuff
             {
                 int style = color == 11 || color == 12 ? color : 0;
                 string cc = stem + "_" + (style != 0 ? 1 : color).ToString("D2");
-                if (cc != shownColor)   // the last color's textures kept: the viewer draws it again and again as it turns
+                // the last color's textures kept: the viewer draws it again and again as it turns. The costume editor
+                // (CostumeEdit) hands new files when a color changes, so they're read again then
+                byte[] col = read(cc + ".col.emb"), ownEmm = read(cc + ".obj.emm") ?? read(stem + ".obj.emm");
+                if (cc != shownColor || col != shownCol || ownEmm != shownEmm)
                 {
                     shownColor = null; shownTextures = null; shownMaterials = null;
-                    byte[] col = read(cc + ".col.emb");
                     if (col == null) return null;
                     shownTextures = GameArt.ReadContainer(col).Select(e => Decode(e.Value)).ToList();
-                    byte[] emm = read(cc + ".obj.emm") ?? read(stem + ".obj.emm") ?? GameBytes(stem + ".obj.emm") ?? GameBytes(stem + "_01.obj.emm");
-                    shownMaterials = ReadEmm(emm);
-                    shownColor = cc;
+                    shownMaterials = ReadEmm(ownEmm ?? GameBytes(stem + ".obj.emm") ?? GameBytes(stem + "_01.obj.emm"));
+                    shownColor = cc; shownCol = col; shownEmm = ownEmm;
                 }
-                return ToBitmap(Picture(game, fighter, parts, shownTextures, shownMaterials, normals, layers, width, height, style, yaw,
-                                        quick ? 1 : Supersample, quick ? ShadowSize / 2 : ShadowSize), width, height);
+                var pick = new Pick(width, height);
+                Bitmap drawn = ToBitmap(Picture(game, fighter, parts, shownTextures, shownMaterials, normals, layers, width, height, style, yaw,
+                                                quick ? 1 : Supersample, quick ? ShadowSize / 2 : ShadowSize, pick), width, height);
+                LastPick = pick;
+                return drawn;
             }
 
+            /// <summary>What each pixel of the last picture drawn shows (Pick).</summary>
+            public Pick LastPick { get; private set; }
+
             string shownColor;
+            byte[] shownCol, shownEmm;
             List<Texture> shownTextures;
             Dictionary<string, Material> shownMaterials;
 

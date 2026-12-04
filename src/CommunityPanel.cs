@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -50,10 +51,10 @@ namespace ExMoreStuff
         readonly ToolTip tips = new ToolTip { InitialDelay = 1000 };
 
         // the top of the page stays while the cards change, so the search box keeps its place as you type
-        Heading heading;
-        ShadowLabel note;
-        readonly Clear tools = new Clear { Height = 40, Margin = new Padding(8, 2, 8, 2) };
-        readonly TextBox search = new TextBox { Width = 150, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f) };
+        PageTitle heading;
+        readonly Clear tools = new Clear { Height = S(40), Margin = new Padding(S(8), S(2), S(8), S(2)) };
+        readonly SearchBox searchBox = new SearchBox("Search mods", 240);
+        TextBox search { get { return searchBox.Box; } }
         readonly FlatButton stagesButton = new FlatButton("Stages"), characterButton = new FlatButton("Costumes  ▾");
         readonly FlatButton musicButton = new FlatButton("Music");   // song mods only (user 2026-10-16)
         // only what isn't installed, on top of any other pick (user 2026-10-16: "another search option ... for mods that
@@ -86,7 +87,7 @@ namespace ExMoreStuff
         HashSet<long> newIds = new HashSet<long>();
         bool? newTold;
         readonly FlatButton byDate = new FlatButton("Newest", true), byCount = new FlatButton("Most Downloaded");
-        readonly FlatButton updatesButton = new FlatButton("Updates"), updateAll = new FlatButton("Update all", true) { Margin = new Padding(8, 4, 8, 6), Fill = Theme.Update };
+        readonly FlatButton updatesButton = new FlatButton("Updates"), updateAll = new FlatButton("Update all", true) { Margin = new Padding(S(8), S(4), S(8), S(6)), Fill = Theme.Update };
         HashSet<string> outdated = new HashSet<string>();   // installed mods with a newer version (their keys)
         int updatesTold = -1;
         bool chaining, stopChain;   // Update all running, and asked to stop after the one being updated
@@ -95,9 +96,9 @@ namespace ExMoreStuff
         // Collections (user 2026-10-14): a creator's GameBanana collection of their own mods (GameBanana.Collections), its
         // mods as cards with Install all / New Mods, which install each in turn as Update all does
         readonly FlatButton collectionsButton = new FlatButton("Mod Packs") { Visible = false };   // GameBanana's collections, called Mod Packs (user 2026-10-14)
-        readonly FlatButton collectionAction = new FlatButton("Install all", true) { Margin = new Padding(8, 4, 8, 6) };
+        readonly FlatButton collectionAction = new FlatButton("Install all", true) { Margin = new Padding(S(8), S(4), S(8), S(6)) };
         // Notifications' Install all (user 2026-10-17: "install all for your notifications"): its new mods not in yet, queued
-        readonly FlatButton notifyAction = new FlatButton("Install all", true) { Margin = new Padding(8, 4, 8, 6) };
+        readonly FlatButton notifyAction = new FlatButton("Install all", true) { Margin = new Padding(S(8), S(4), S(8), S(6)) };
         bool notifyChain;
         ShadowLabel collectionNote;
         bool CollectionPicked { get { return pick != null && pick.StartsWith("collection:"); } }
@@ -109,7 +110,7 @@ namespace ExMoreStuff
         int pickerClosedAt;
         bool closedOnButton;
         public Func<string, Image> Portrait;   // the roster's portraits, for the Character list
-        readonly ShadowLabel status = new ShadowLabel { Wrap = false, ForeColor = Theme.Text, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
+        readonly ShadowLabel status = new ShadowLabel { Wrap = false, ForeColor = Theme.Text, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)) };
         readonly Timer typing = new Timer { Interval = 300 };
 
         public CommunityPanel()
@@ -147,7 +148,6 @@ namespace ExMoreStuff
                     closedOnButton = characterButton.ClientRectangle.Contains(characterButton.PointToClient(Cursor.Position));
                 };
             };
-            search.HandleCreated += (s, e) => SendMessage(search.Handle, 0x1501, (IntPtr)1, "Search mods");   // EM_SETCUEBANNER: the grey hint
             search.TextChanged += (s, e) => { if (!quiet) { typing.Stop(); typing.Start(); } };
             typing.Tick += (s, e) => { typing.Stop(); Refilter(); };
             // two sort buttons: the other one switches to it; the one in use turns around (Newest <-> Oldest, Most <-> Least Downloaded)
@@ -193,7 +193,7 @@ namespace ExMoreStuff
                 if (working || loading) { settled.Interval = 3000; settled.Start(); }
                 else if (Visible) Fill(); else { stale = true; Recount(); }   // the tab's dot told too
             };
-            tools.Controls.AddRange(new Control[] { search, refreshButton, stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, byDate, byCount });
+            tools.Controls.AddRange(new Control[] { searchBox, refreshButton, stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, byDate, byCount });
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -508,19 +508,19 @@ namespace ExMoreStuff
         {
             if (heading == null || topWidth != width)
             {
-                if (heading != null) { heading.Dispose(); note.Dispose(); }
+                if (heading != null) heading.Dispose();
                 topWidth = width;
-                heading = new Heading("Browse Mods", width) { Height = 30, Margin = new Padding(6, 0, 6, 2) };   // compact: no empty space above it (user 2026-10-14)
-                // the user's own words, exactly (2026-10-13: "Exactly this nothing more")
-                note = ShadowLabel.Note("Players who use the same stages and costumes will see each other's mods in rollback games.", width);   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
-                tools.Width = width - 16;
-                status.Width = width - 16;
+                heading = new PageTitle("Browse Mods", width);
+                // the user's own words, exactly (2026-10-13: "Exactly this nothing more"), as the title's line
+                heading.Says.Text = "Players who use the same stages and costumes will see each other's mods in rollback games.";   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
+                tools.Width = width - S(16);
+                status.Width = width - S(16);
             }
             byDate.Text = newestFirst ? "Newest" : "Oldest";
             byCount.Text = mostFirst ? "Most Downloaded" : "Least Downloaded";
             byDate.Primary = !byDownloads;
             byCount.Primary = byDownloads;
-            foreach (FlatButton b in new[] { byDate, byCount }) { b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + 30; b.Invalidate(); }
+            foreach (FlatButton b in new[] { byDate, byCount }) { b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + S(30); b.Invalidate(); }
             stagesButton.Text = "Stages";
             characterButton.Text = (ExMoreStuff.Fighters.IsCode(pick ?? "") ? ExMoreStuff.Fighters.Name(pick) : "Costumes") + "  ▾";
             musicButton.Primary = pick == "music";
@@ -547,53 +547,58 @@ namespace ExMoreStuff
             collectionsButton.Text = "Mod Packs";
             collectionsButton.Primary = pick == "packs" || CollectionPicked;
             collectionsButton.Fill = collectionsButton.Primary ? (Color?)null : Theme.Packs;   // soft green; orange while it's the one shown
-            foreach (FlatButton b in new[] { stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, updateAll }) { b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + 30; b.Invalidate(); }
-            refreshButton.Width = TextRenderer.MeasureText("Refreshing...", refreshButton.Font).Width + 30;   // its widest: nothing moves while it works
-            // two rows, each centered (user 2026-10-16): Refresh, the search, Costumes, Stages, Music, Mod Packs; then Newest,
-            // Most Downloaded, Creators, Updates, Notifications. A row too wide for the page goes on over another line.
-            int y = 2;
-            foreach (Control[] row in new[]
+            foreach (FlatButton b in new[] { stagesButton, characterButton, musicButton, notInstalledButton, creatorsButton, collectionsButton, notificationsButton, updatesButton, updateAll }) { b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + S(30); b.Invalidate(); }
+            refreshButton.Width = TextRenderer.MeasureText("Refreshing...", refreshButton.Font).Width + S(30);   // its widest: nothing moves while it works
+            // two rows from the left (redesign: Browse Mods' one toolbar): the search and what kind; then the sort, and on the
+            // right Creators, Updates, Notifications and Refresh. A row too wide for the page goes on over another line.
+            int y = S(2);
+            var rows = new[]
             {
-                new Control[] { refreshButton, search, characterButton, stagesButton, musicButton, notInstalledButton, collectionsButton },
-                new Control[] { byDate, byCount, creatorsButton, updatesButton, notificationsButton },
-            })
+                new Control[] { searchBox, characterButton, stagesButton, musicButton, collectionsButton, notInstalledButton },
+                new Control[] { byDate, byCount },
+            };
+            var right = new Control[] { creatorsButton, updatesButton, notificationsButton, refreshButton }
+                .Where(c => c != updatesButton || outdated.Count > 0 || chaining).ToList();
+            for (int r = 0; r < rows.Length; r++)
             {
-                var line = new List<Control>();
-                Action center = () =>
+                int x = 0;
+                foreach (Control c in rows[r].Where(c => c != collectionsButton || packsShown))
                 {
-                    int x = (tools.Width - (line.Sum(c => c.Width) + 6 * (line.Count - 1))) / 2;
-                    foreach (Control c in line) { c.Location = new Point(Math.Max(0, x), y + (c is FlatButton ? 0 : (36 - c.Height) / 2)); x += c.Width + 6; }
-                    y += 42;
-                    line.Clear();
-                };
-                foreach (Control c in row.Where(c => c == updatesButton ? outdated.Count > 0 || chaining : c != collectionsButton || packsShown))
-                {
-                    if (line.Count > 0 && line.Sum(b => b.Width + 6) + c.Width > tools.Width) center();
-                    line.Add(c);
+                    if (x > 0 && x + c.Width > tools.Width) { x = 0; y += S(42); }
+                    c.Location = new Point(x, y + (c is FlatButton ? 0 : (S(36) - c.Height) / 2));
+                    x += c.Width + S(6);
                 }
-                if (line.Count > 0) center();
+                if (r == 1)
+                {
+                    int at = tools.Width - (right.Sum(c => c.Width + S(6)) - S(6));
+                    if (at < x + S(12)) { y += S(42); at = 0; }
+                    foreach (Control c in right) { c.Location = new Point(at, y); at += c.Width + S(6); }
+                }
+                y += S(42);
             }
-            tools.Height = y - 4;
+            tools.Height = y - S(4);
         }
 
         void Fill()
         {
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            // the room as if the scroll bar were there, shown or not, so the toolbar's right end stays put from one list to the next
+            int full = list.ClientSize.Width + (list.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0);
+            int width = Math.Max(S(400), full - SystemInformation.VerticalScrollBarWidth - S(16));
             stale = false;
             var installed = Recount();
             if (pick == "notifications" && Creators.Unseen(news)) { Creators.Seen(news); installed = Recount(); }   // opened: the tab's heart goes
             if (pick == "updates" && outdated.Count == 0 && !chaining) pick = null;
             LayOutTop(width);
-            var top = pick == "updates" || (chaining && !collectionChain && !notifyChain) ? new Control[] { heading, note, tools, updateAll, status } : new Control[] { heading, note, tools, status };
+            var top = pick == "updates" || (chaining && !collectionChain && !notifyChain) ? new Control[] { heading, tools, updateAll, status } : new Control[] { heading, tools, status };
             // Notifications: Install all over its cards while some aren't in (Stop while it goes)
             int notified = pick == "notifications" ? NotifiedTodo().Count : 0;
             if (pick == "notifications" && (notified > 0 || notifyChain))
             {
                 notifyAction.Text = notifyChain ? (stopChain ? "Stopping..." : "Stop") : "Install all (" + notified + ")";
-                notifyAction.Width = TextRenderer.MeasureText(notifyAction.Text, notifyAction.Font).Width + 36;
+                notifyAction.Width = TextRenderer.MeasureText(notifyAction.Text, notifyAction.Font).Width + S(36);
                 notifyAction.Invalidate();
-                top = new Control[] { heading, note, tools, notifyAction, status };
+                top = new Control[] { heading, tools, notifyAction, status };
             }
             if (Array.IndexOf(top, notifyAction) < 0 && notifyAction.Parent == list) list.Controls.Remove(notifyAction);
             // a picked collection: what it is, and Install all / New Mods / All installed
@@ -605,7 +610,7 @@ namespace ExMoreStuff
                 if (collectionNote != null) collectionNote.Dispose();
                 collectionNote = ShadowLabel.Note(collection.Name + " by " + collection.Owner + ": " + count + (count == 1 ? " mod." : " mods."), width);
                 PackButton(collectionAction, collection, installed);
-                top = new Control[] { heading, note, tools, collectionNote, collectionAction, status };
+                top = new Control[] { heading, tools, collectionNote, collectionAction, status };
             }
             if (Array.IndexOf(top, updateAll) < 0 && updateAll.Parent == list) list.Controls.Remove(updateAll);
             if (Array.IndexOf(top, collectionAction) < 0 && collectionAction.Parent == list) list.Controls.Remove(collectionAction);
@@ -679,7 +684,7 @@ namespace ExMoreStuff
             bool checking = moves == null && entry.Mod.Files.Any(f => f.Waiting);
             var card = new ModCard(entry.Mod.Name, entry.Mod.Author, entry.Mod.Page, entry.Mod.Downloads.ToString("N0") + (entry.Mod.Downloads == 1 ? " download" : " downloads"),
                                    moves != null ? null : Where(entry.Mod), inGame != null ? string.Join(", ", inGame.Into) : null, inGame != null && !current)
-                       { Margin = new Padding(6), Why = pulledWhy != null ? "Switched off for now" : moves != null ? "Compatibility issue" : checking ? (inGame != null ? string.Join(", ", inGame.Into) + "   ·   " : "") +
+                       { Margin = new Padding(S(6)), Why = pulledWhy != null ? "Switched off for now" : moves != null ? "Compatibility issue" : checking ? (inGame != null ? string.Join(", ", inGame.Into) + "   ·   " : "") +
                                                                                                               "GameBanana is checking a new file" : null,
                          WhyDetail = pulledWhy != null ? char.ToUpperInvariant(pulledWhy[0]) + pulledWhy.Substring(1) + "."
                                    : moves != null ? char.ToUpperInvariant(moves[0]) + moves.Substring(1) + " in every costume of that fighter, and online that's a desync. " +
@@ -691,6 +696,7 @@ namespace ExMoreStuff
             GameBanana.Support support;
             if (GameBanana.Supports.TryGetValue(mod.AuthorId, out support)) card.ShowSupport(support, mod.Author, tips);   // their Ko-fi / Patreon
             card.Install.Click += async (s, e) => await Install(mod);
+            if (ModVersions.Picked(mod.Id)) card.HasVersions();   // installed: its button picks another version
             if (card.Uninstall != null)
             {
                 string key = entry.Key;
@@ -825,7 +831,9 @@ namespace ExMoreStuff
 
         // download each version -> unpack -> its costumes (versions as colors) each in its code; its stages each in a code of
         // their own
-        async Task<bool> Install(GameBanana.Mod mod)
+        // `update`: an update or a batch (Update all, a collection, notifications): a mod in versions takes the one picked
+        // before without asking (ModVersions)
+        async Task<bool> Install(GameBanana.Mod mod, bool update = false)
         {
             bool song = IsSong(mod);   // a song mod: nothing goes in the game, so it may be open, and no PC check
             string blocked = song ? (Blocked != null ? Blocked() : null) : CantInstall();
@@ -865,6 +873,9 @@ namespace ExMoreStuff
                     }
                     finally { try { File.Delete(download); } catch (Exception) { } }
                 }
+                // versions with models of their own (with cape, without ...): one goes in its slot, the player picks
+                everything = ModVersions.Pick(mod, files, everything, update, PickVersion);
+                if (everything == null) throw new OperationCanceledException("no version was picked");
                 // a song mod: its music files kept in Mods\Music for the Music tab (nothing goes in the game until a song is picked there)
                 if (IsSong(mod))
                 {
@@ -912,7 +923,7 @@ namespace ExMoreStuff
                         Installed other = records.FirstOrDefault(r => r.Item.IsCostume && r.Item.Fighter == costume.Fighter && r.Item.Slot == slot && r.Item.Id != id);
                         if (other != null)
                             throw new InvalidOperationException("your " + Fighters.Name(other.Item.Fighter) + " " + other.Item.TitleNamed(other.Shown ?? other.Item.Name) +
-                                                                " is in the code this skin shares with everyone; give yours another code in Advanced > Package codes first");
+                                                                " is in the code this skin shares with everyone; give yours another code in Create > Package codes first");
                         string name = Regex.Replace(mod.Name, @"[^\w\s\-\.\(\)]", "").Trim();
                         string zip = Path.Combine(AppFolders.FighterPackages(costume.Fighter), name + " - " + costume.Fighter + " " + slot.ToString("D2") + ".zip");
                         var item = new Item
@@ -986,6 +997,15 @@ namespace ExMoreStuff
             return done != null;
         }
 
+        // which of a mod's versions goes in: its own question, the one picked last time focused (-1: cancelled)
+        int PickVersion(List<GameBanana.ModFile> versions, int last)
+        {
+            var labels = versions.Select(f => ModVersions.Label(f, versions)).ToArray();
+            return Dialog.PickOne(this, "Which version of this costume?",
+                                  "It comes in " + versions.Count + " versions with a look of their own. One goes in its costume slot; to change to another later, click Other version on its card.",
+                                  labels, Math.Max(0, last));
+        }
+
         // Before anything downloads: a seat this mod shares with everyone (a costume slot, a stage code) that one of the
         // player's own packages is in now. The player is asked to move theirs to a free seat (84 down to 80, then 40 down, then 79 down; or
         // a personal U code for a stage); Package codes' move does it (its zip rewritten, its name kept). False: not installed.
@@ -1027,8 +1047,7 @@ namespace ExMoreStuff
             if (target == null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there: there's no free seat to move yours to; uninstall one of yours to make room", true); return false; }
             string problem = CodeChange.Problem(game, other, code, slot);
             if (problem != null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there; it can't move: " + problem, true); return false; }
-            if (MessageBox.Show(FindForm(), seat + " is where " + mod.Name + " goes for everyone. Your " + yours + " is there now.\n\nMove yours to " + target + " and install?",
-                    "EX More Stuff", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+            if (!Dialog.Ask(this, "Move yours to " + target + " and install?", seat + " is where " + mod.Name + " goes for everyone. Your " + yours + " is there now.", "Move and install", "Keep mine"))
             {
                 Say(mod.Name + " wasn't installed: your " + yours + " stays in " + seat);
                 return false;
@@ -1059,7 +1078,7 @@ namespace ExMoreStuff
             foreach (var mod in todo)
             {
                 if (stopChain) break;
-                if (await Install(mod)) done++; else failed.Add(mod.Name);
+                if (await Install(mod, true)) done++; else failed.Add(mod.Name);
                 if (stopChain || mod == todo.Last()) break;
                 Say("Updated " + done + " of " + todo.Count + "; the next in 2 seconds...");
                 await Task.Delay(2000);
@@ -1090,8 +1109,8 @@ namespace ExMoreStuff
             else if (todo.Count > 0) { button.Text = "UPDATE"; button.Sub = todo.Count + (todo.Count == 1 ? " New Mod" : " New Mods"); button.Fill = Theme.Update; }
             else { button.Text = "All installed"; button.Primary = false; }
             button.Enabled = going || (!chaining && todo.Count > 0);
-            button.Size = new Size(Math.Max(TextRenderer.MeasureText(button.Text, button.Font).Width, button.Sub != null ? TextRenderer.MeasureText(button.Sub, Theme.Font(8.5f)).Width : 0) + 36,
-                                   button.Sub != null ? 44 : 36);
+            button.Size = new Size(Math.Max(TextRenderer.MeasureText(button.Text, button.Font).Width, button.Sub != null ? TextRenderer.MeasureText(button.Sub, Theme.Font(8.5f)).Width : 0) + S(36),
+                                   button.Sub != null ? S(44) : S(36));
             tips.SetToolTip(button, anyIn && todo.Count > 0 && !going ? "New in this pack or updated: " + string.Join(", ", todo.Select(e => e.Mod.Name)) : null);
             button.Invalidate();
         }
@@ -1111,11 +1130,11 @@ namespace ExMoreStuff
                 var pack = x.Pack;
                 var members = x.Members;
                 var p = pack;
-                var card = new PackCard(pack.Name, pack.Owner, members.Count) { Margin = new Padding(6) };
+                var card = new PackCard(pack.Name, pack.Owner, members.Count) { Margin = new Padding(S(6)) };
                 card.Page.Page = pack.Page;
                 tips.SetToolTip(card.Page, "Open its page on GameBanana");
                 PackButton(card.Action, pack, installed);
-                card.Action.Location = new Point(12, card.Height - card.Action.Height - 12);
+                card.Action.Location = new Point(S(12), card.Height - card.Action.Height - S(12));
                 card.Action.Click += async (s, e) => await InstallCollection(p);
                 card.Opened += (s, e) => { pick = "collection:" + p.Id; Refilter(); list.AutoScrollPosition = Point.Empty; };   // its mods
                 // its maker: a favorite with the heart, their mods with the gold name, as on a mod card (one of the pack's is theirs)
@@ -1152,7 +1171,7 @@ namespace ExMoreStuff
                 pictures.Add(await image);
             }
             if (card.IsDisposed) return;
-            int w = card.Width - 3, h = 140;
+            int w = card.Width - S(3), h = S(140);
             var whole = new Bitmap(w, h);
             using (Graphics g = Graphics.FromImage(whole))
             {
@@ -1166,8 +1185,8 @@ namespace ExMoreStuff
                 }
                 using (var yellow = new SolidBrush(Theme.Accent))
                 {
-                    g.FillRectangle(yellow, w / 2f - 1.5f, 0, 3, h);
-                    g.FillRectangle(yellow, 0, h / 2f - 1.5f, w, 3);
+                    g.FillRectangle(yellow, w / 2f - S(1.5f), 0, S(3), h);
+                    g.FillRectangle(yellow, 0, h / 2f - S(1.5f), w, S(3));
                 }
             }
             if (card.Picture != null) card.Picture.Dispose();
@@ -1196,7 +1215,7 @@ namespace ExMoreStuff
             for (int i = 0; i < todo.Count && !stopChain; i++)
             {
                 Say("Installing " + (i + 1) + " of " + todo.Count + ": " + todo[i].Name + "...");
-                if (await Install(todo[i])) done++; else failed.Add(todo[i].Name);
+                if (await Install(todo[i], true)) done++; else failed.Add(todo[i].Name);
                 if (stopChain || i == todo.Count - 1) break;
                 await Task.Delay(2000);
             }
@@ -1229,7 +1248,7 @@ namespace ExMoreStuff
             for (int i = 0; i < todo.Count && !stopChain; i++)
             {
                 Say("Installing " + (i + 1) + " of " + todo.Count + ": " + todo[i].Name + "...");
-                if (await Install(todo[i])) done++; else failed.Add(todo[i].Name);
+                if (await Install(todo[i], true)) done++; else failed.Add(todo[i].Name);
                 if (stopChain || i == todo.Count - 1) break;
                 await Task.Delay(2000);
             }
@@ -1263,6 +1282,14 @@ namespace ExMoreStuff
             if (!loaded) return;   // it shows once the list is in
             Refilter();
             list.AutoScrollPosition = Point.Empty;
+        }
+
+        /// <summary>Only one kind: a fighter's code (a fighter's page with none yet), or "stages" (Stages' Find more stages).</summary>
+        public void ShowPick(string what)
+        {
+            ShowAll();
+            pick = what;
+            if (loaded) Refilter();
         }
 
         /// <summary>One creator's mods, favorite or not (their gold name clicked on a costume or stage card; user
@@ -1504,7 +1531,7 @@ namespace ExMoreStuff
     class ModCard : Clear, ISolidBelow
     {
         // under the picture, clear of the rounded edge, it's plain card color: its buttons paint that, not the card again
-        public Color? SolidUnder(Rectangle r) { return new Rectangle(10, 142, Width - 20, Height - 152).Contains(r) ? Theme.CardSolid : (Color?)null; }
+        public Color? SolidUnder(Rectangle r) { return new Rectangle(S(10), S(142), Width - S(20), Height - S(152)).Contains(r) ? Theme.CardSolid : (Color?)null; }
 
         public Image Picture;
         readonly FittedPicture fitted = new FittedPicture();   // Picture scaled once (a scroll paints the card many times)
@@ -1539,7 +1566,7 @@ namespace ExMoreStuff
         public void ShowSection(string category)
         {
             section = SectionIcon(category);
-            Warning.Location = new Point(Width - 38 - (section != null ? 40 : 0), 12);
+            Warning.Location = new Point(Width - S(38) - (section != null ? S(40) : 0), S(12));
             Invalidate();
         }
         public readonly PageButton Page = new PageButton();   // its page on GameBanana
@@ -1551,11 +1578,11 @@ namespace ExMoreStuff
         // a disposed object" (user 2026-10-14)
         ToolTip whyTip;
         bool whyShown;
-        Rectangle WhyArea { get { return new Rectangle(12, 210, Width - 24, 22); } }
+        Rectangle WhyArea { get { return new Rectangle(S(12), S(210), Width - S(24), S(22)); } }
 
         /// <summary>A click on its picture: GameBanana's picture full size (user 2026-11-17).</summary>
         public event EventHandler PictureClicked;
-        bool OnPicture(Point p) { return PictureClicked != null && Picture != null && p.Y >= 1 && p.Y < 141; }
+        bool OnPicture(Point p) { return PictureClicked != null && Picture != null && p.Y >= 1 && p.Y < S(140) + 1; }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
@@ -1571,7 +1598,7 @@ namespace ExMoreStuff
             if (over == whyShown) return;
             whyShown = over;
             if (whyTip == null) whyTip = new ToolTip();
-            if (over) whyTip.Show(WhyDetail, this, WhyArea.Left, WhyArea.Bottom + 4); else whyTip.Hide(this);
+            if (over) whyTip.Show(WhyDetail, this, WhyArea.Left, WhyArea.Bottom + S(4)); else whyTip.Hide(this);
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -1593,70 +1620,95 @@ namespace ExMoreStuff
         /// <summary>The creator's Ko-fi and Patreon (GameBanana.Supports), left of the page icon (user 2026-10-14).</summary>
         public void ShowSupport(GameBanana.Support support, string creator, ToolTip tips)
         {
-            int right = Page.Left - 2;
+            int right = Page.Left - S(2);
             foreach (var button in SupportButton.For(support))
             {
                 button.Location = new Point(right - button.Width, Page.Top);
-                right = button.Left - 2;
+                right = button.Left - S(2);
                 tips.SetToolTip(button, "Support " + creator + " on " + (button.Kofi ? "Ko-fi" : "Patreon"));
                 Controls.Add(button);
             }
         }
 
+        // a screen reader's card: its lines, the why (only on hover otherwise), whether it's on the game
+        protected override string Spoken
+        {
+            get
+            {
+                var lines = new[] { title, "by " + author.Text, extra, FileSize, Why ?? goes, WhyDetail, into != null ? (outdated ? "installed, an update is out" : "installed") : null,
+                                    Warning.Visible ? Warning.AccessibleDescription : null };
+                return string.Join(". ", lines.Where(l => !string.IsNullOrEmpty(l)));
+            }
+        }
+
         public ModCard(string title, string authorName, string page, string extra, string goes, string into, bool outdated)
         {
+            Clickable(AccessibleRole.ListItem);
             this.title = title;
             this.outdated = outdated;
             this.extra = extra;
             this.goes = goes;
             this.into = into;
-            Size = new Size(286, 292);
-            Warning.Location = new Point(Width - 38, 12);
+            Size = new Size(S(286), S(292));
+            Warning.Location = new Point(Width - S(38), S(12));
             Controls.Add(Warning);
             author = new GoldName(string.IsNullOrEmpty(authorName) ? "its maker" : authorName);
             author.Click += (s, e) => { var handler = AuthorClicked; if (handler != null) handler(this, e); };
-            int by = TextRenderer.MeasureText("by ", Theme.Font(9f)).Width - 4;
+            int by = TextRenderer.MeasureText("by ", Theme.Font(9f)).Width - S(4);
             // between "by" and the gold name: the heart that makes the creator a favorite (or not)
-            Heart.Location = new Point(12 + by - 2, 182);
+            Heart.Location = new Point(S(12) + by - S(2), S(182));
             Controls.Add(Heart);
-            author.Location = new Point(Heart.Right + 1, 181);
-            author.Width = Math.Min(author.Width, Width - 24 - by - 62);
+            author.Location = new Point(Heart.Right + 1, S(181));
+            author.Width = Math.Min(author.Width, Width - S(24) - by - S(62));
             Controls.Add(author);
             Install = new FlatButton(into == null ? "Install" : outdated ? "Update" : "Installed", into == null || outdated);
             if (into != null && outdated) Install.Fill = Theme.Update;   // purple, as the tab's update dot (user 2026-10-13)
-            Install.Location = new Point(12, Height - Install.Height - 12);
+            Install.Location = new Point(S(12), Height - Install.Height - S(12));
             Controls.Add(Install);
             if (into != null)   // installed: Uninstall beside it (user 2026-10-16)
             {
-                Uninstall = new FlatButton("Uninstall") { Location = new Point(Install.Right + 6, Install.Top) };
+                Uninstall = new FlatButton("Uninstall") { Location = new Point(Install.Right + S(6), Install.Top) };
                 Controls.Add(Uninstall);
             }
             Page.Page = page;
-            Page.Location = new Point(Width - 12 - Page.Width, Install.Top + (Install.Height - Page.Height) / 2 + 4);   // a little low (user 2026-10-16)
+            Page.Location = new Point(Width - S(12) - Page.Width, Install.Top + (Install.Height - Page.Height) / 2 + S(4));   // a little low (user 2026-10-16)
             Controls.Add(Page);
         }
 
         public readonly FlatButton Uninstall;   // on an installed mod's card only
 
         // a sound's preview: ▶ on its picture's lower left (■ while it plays)
-        public readonly FlatButton Listen = new FlatButton("\u25B6") { Size = new Size(40, 34), Visible = false };
+        public readonly FlatButton Listen = new FlatButton("\u25B6") { Size = new Size(S(40), S(34)), Visible = false };
         public string PreviewUrl;
 
         public void ShowListen(bool playing)
         {
             Listen.Text = playing ? "\u25A0" : "\u25B6";
             Listen.Primary = playing;
-            if (!Listen.Visible) { Listen.Location = new Point(10, 100); Controls.Add(Listen); Listen.Visible = true; Listen.BringToFront(); }
+            if (!Listen.Visible) { Listen.Location = new Point(S(10), S(100)); Controls.Add(Listen); Listen.Visible = true; Listen.BringToFront(); }
             Listen.Invalidate();
         }
 
         public void Enable(bool on)
         {
             if (Uninstall != null) Uninstall.Enabled = on;
-            Install.Enabled = on && goes != null && (into == null || outdated) && !notReady;
+            Install.Enabled = on && goes != null && (into == null || outdated || versions) && !notReady;
         }
 
-        bool notReady;
+        bool notReady, versions;
+
+        /// <summary>It comes in versions with models of their own (ModVersions): installed, its button says Other version
+        /// and picks another.</summary>
+        public void HasVersions()
+        {
+            versions = true;
+            if (into == null || outdated) return;
+            Install.Text = "Other version";
+            Install.Width = Math.Max(Install.Width, TextRenderer.MeasureText(Install.Text, Install.Font).Width + S(36));
+            Install.AccessibleName = "Other version";
+            if (Uninstall != null) Uninstall.Left = Install.Right + S(6);
+            Install.Enabled = true;
+        }
 
         /// <summary>Not installed, and its file still checking (or in its first 2 minutes): the button says so, greyed
         /// (user 2026-10-15: "say Not Ready").</summary>
@@ -1664,7 +1716,7 @@ namespace ExMoreStuff
         {
             notReady = true;
             Install.Text = "Not Ready";
-            Install.Width = Math.Max(Install.Width, TextRenderer.MeasureText(Install.Text, Install.Font).Width + 36);
+            Install.Width = Math.Max(Install.Width, TextRenderer.MeasureText(Install.Text, Install.Font).Width + S(36));
             Install.Enabled = false;
         }
 
@@ -1681,29 +1733,29 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.CardSolid)) g.FillPath(fill, path);
                 g.SetClip(path);
-                var picture = new RectangleF(1, 1, Width - 3, 140);
+                var picture = new RectangleF(1, 1, Width - S(3), S(140));
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 fitted.Draw(g, Picture, picture);
                 g.ResetClip();
-                if (section != null) g.DrawImage(section, new Rectangle(Width - 41, 5, 34, 34));   // its GameBanana section, in the corner
+                if (section != null) g.DrawImage(section, new Rectangle(Width - S(41), S(5), S(34), S(34)));   // its GameBanana section, in the corner
                 Color edge = flash > 0 && flash % 6 < 3 ? Theme.AccentHover : into != null ? Color.FromArgb(150, Theme.Accent) : Theme.Line;
-                using (var pen = new Pen(edge, flash > 0 ? 2f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(edge, flash > 0 ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
-            Theme.Draw(g, title, Theme.Bold(10f), Theme.Text, new Rectangle(12, 146, Width - 24, 38), TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, "by", Theme.Font(9f), Theme.Muted, new Rectangle(12, 182, 30, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, title, Theme.Bold(10f), Theme.Text, new Rectangle(S(12), S(146), Width - S(24), S(38)), TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, "by", Theme.Font(9f), Theme.Muted, new Rectangle(S(12), S(182), S(30), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (extra != "")
-                Theme.Draw(g, "·   " + extra, Theme.Font(8.5f), Theme.Muted, new Rectangle(author.Right + 6, 182, Width - author.Right - 18, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                Theme.Draw(g, "·   " + extra, Theme.Font(8.5f), Theme.Muted, new Rectangle(author.Right + S(6), S(182), Width - author.Right - S(18), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (!string.IsNullOrEmpty(FileSize) && FileSize != "-")   // the file's size under the downloads (user 2026-10-16)
             {
-                int at = author.Right + 6 + TextRenderer.MeasureText(g, "·   ", Theme.Font(8.5f), Size.Empty, TextFormatFlags.NoPadding).Width;
-                Theme.Draw(g, FileSize, Theme.Font(8.5f), Theme.Muted, new Rectangle(at, 200, Width - at - 12, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                int at = author.Right + S(6) + TextRenderer.MeasureText(g, "·   ", Theme.Font(8.5f), Size.Empty, TextFormatFlags.NoPadding).Width;
+                Theme.Draw(g, FileSize, Theme.Font(8.5f), Theme.Muted, new Rectangle(at, S(200), Width - at - S(12), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
             string where = Why ?? into ?? goes ?? "Nothing EX More Stuff can install";   // just whose it is (user: no "Goes in"); a reason first
-            Theme.Draw(g, where, Theme.Font(9f), Why != null ? Theme.Warning : into != null ? Theme.GoodText : goes != null ? Theme.Text : Theme.Muted, new Rectangle(12, 216, Width - 24, 30),
+            Theme.Draw(g, where, Theme.Font(9f), Why != null ? Theme.Warning : into != null ? Theme.GoodText : goes != null ? Theme.Text : Theme.Muted, new Rectangle(S(12), S(216), Width - S(24), S(30)),
                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
     }
@@ -1729,7 +1781,7 @@ namespace ExMoreStuff
         bool down, dragged;
         int hover, pressed;                     // the arrow under the pointer / pressed: -1 left, 1 right, 0 none
         const float MostZoom = 8f;              // up to 8 times its own size
-        const int ArrowSize = 52;
+        static readonly int ArrowSize = S(52);
         public event EventHandler Closed;
 
         public FullPicture(string name, string first, Func<string, Task<Image>> load)
@@ -1747,7 +1799,7 @@ namespace ExMoreStuff
         public int Count { get { return sources.Count; } }
         public int Shown { get { return at; } }
 
-        Rectangle Area { get { return new Rectangle(16, 16, Math.Max(1, Width - 32), Math.Max(1, Height - 32)); } }
+        Rectangle Area { get { return new Rectangle(S(16), S(16), Math.Max(1, Width - S(32)), Math.Max(1, Height - S(32))); } }
         float Fitted { get { return picture == null ? 1 : Math.Min(1f, Math.Min(Area.Width / (float)picture.Width, Area.Height / (float)picture.Height)); } }
 
         /// <summary>Every picture on the mod's page, in its order: the one shown keeps its place among them (first when it
@@ -1797,7 +1849,7 @@ namespace ExMoreStuff
         Rectangle Arrow(int side)
         {
             int y = (Height - ArrowSize) / 2;
-            return side < 0 ? new Rectangle(20, y, ArrowSize, ArrowSize) : new Rectangle(Width - 20 - ArrowSize, y, ArrowSize, ArrowSize);
+            return side < 0 ? new Rectangle(S(20), y, ArrowSize, ArrowSize) : new Rectangle(Width - S(20) - ArrowSize, y, ArrowSize, ArrowSize);
         }
 
         int ArrowAt(Point p) { return sources.Count < 2 ? 0 : Arrow(-1).Contains(p) ? -1 : Arrow(1).Contains(p) ? 1 : 0; }
@@ -1870,7 +1922,7 @@ namespace ExMoreStuff
             if (over != hover) { hover = over; Invalidate(); }
             if (!down) Pointer(e.Location);
             if (!down || picture == null) return;
-            if (!dragged && Math.Abs(e.X - downAt.X) + Math.Abs(e.Y - downAt.Y) < 5) return;
+            if (!dragged && Math.Abs(e.X - downAt.X) + Math.Abs(e.Y - downAt.Y) < S(5)) return;
             dragged = true;
             left = startAt.X + e.X - downAt.X;
             top = startAt.Y + e.Y - downAt.Y;
@@ -1922,15 +1974,15 @@ namespace ExMoreStuff
             {
                 Rectangle r = Arrow(side);
                 using (var fill = new SolidBrush(Color.FromArgb(hover == side ? 210 : 140, 24, 24, 28))) g.FillEllipse(fill, r);
-                int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, d = side * 5;
-                using (var pen = new Pen(Color.FromArgb(hover == side ? 255 : 220, 255, 255, 255), 3f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
-                    g.DrawLines(pen, new[] { new Point(cx - d, cy - 10), new Point(cx + d, cy), new Point(cx - d, cy + 10) });
+                int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, d = side * S(5);
+                using (var pen = new Pen(Color.FromArgb(hover == side ? 255 : 220, 255, 255, 255), S(3f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                    g.DrawLines(pen, new[] { new Point(cx - d, cy - S(10)), new Point(cx + d, cy), new Point(cx - d, cy + S(10)) });
             }
             // which one of how many, below
             string count = (at + 1) + " / " + sources.Count;
             Font font = Theme.Font(10f);
             Size size = TextRenderer.MeasureText(count, font);
-            var pill = new RectangleF((Width - size.Width - 24) / 2f, Height - 16 - size.Height - 8, size.Width + 24, size.Height + 8);
+            var pill = new RectangleF((Width - size.Width - S(24)) / 2f, Height - S(16) - size.Height - S(8), size.Width + S(24), size.Height + S(8));
             using (var path = Theme.Rounded(pill, pill.Height / 2))
             using (var fill = new SolidBrush(Color.FromArgb(170, 24, 24, 28)))
                 g.FillPath(fill, path);
@@ -1959,7 +2011,7 @@ namespace ExMoreStuff
     class PackCard : Clear, ISolidBelow
     {
         // under the picture, clear of the rounded edge, it's plain card color: its buttons paint that, not the card again
-        public Color? SolidUnder(Rectangle r) { return new Rectangle(10, 142, Width - 20, Height - 152).Contains(r) ? Theme.CardSolid : (Color?)null; }
+        public Color? SolidUnder(Rectangle r) { return new Rectangle(S(10), S(142), Width - S(20), Height - S(152)).Contains(r) ? Theme.CardSolid : (Color?)null; }
 
         public Image Picture;
         readonly FittedPicture fitted = new FittedPicture();   // Picture scaled once
@@ -1971,38 +2023,42 @@ namespace ExMoreStuff
         readonly GoldName owner;
         bool hover;
 
+        protected override string Spoken { get { return title + ", a mod pack by " + owner.Text + ", " + count; } }
+        protected override void Press() { var handler = Opened; if (handler != null) handler(this, EventArgs.Empty); }
+
         public PackCard(string name, string ownerName, int mods)
         {
+            Clickable(AccessibleRole.PushButton);
             title = name;
             count = mods + (mods == 1 ? " mod" : " mods");
-            Size = new Size(286, 292);
+            Size = new Size(S(286), S(292));
             // "by", the heart, the maker's name in gold: as a mod card has them
-            Heart.Location = new Point(12 + TextRenderer.MeasureText("by ", Theme.Font(9f)).Width - 4 - 2, 182);
+            Heart.Location = new Point(S(12) + TextRenderer.MeasureText("by ", Theme.Font(9f)).Width - S(4) - S(2), S(182));
             Controls.Add(Heart);
-            owner = new GoldName(string.IsNullOrEmpty(ownerName) ? "its maker" : ownerName) { Location = new Point(Heart.Right + 1, 181) };
-            owner.Width = Math.Min(owner.Width, Width - 24 - owner.Left - 60);
+            owner = new GoldName(string.IsNullOrEmpty(ownerName) ? "its maker" : ownerName) { Location = new Point(Heart.Right + 1, S(181)) };
+            owner.Width = Math.Min(owner.Width, Width - S(24) - owner.Left - S(60));
             owner.Click += (s, e) => { var handler = OwnerClicked; if (handler != null) handler(this, e); };
             Controls.Add(owner);
-            Action.Location = new Point(12, Height - Action.Height - 12);
+            Action.Location = new Point(S(12), Height - Action.Height - S(12));
             Controls.Add(Action);
-            Page.Location = new Point(Width - 12 - Page.Width, Height - 12 - 36 + (36 - Page.Height) / 2 + 4);   // a little low (user 2026-10-16)
+            Page.Location = new Point(Width - S(12) - Page.Width, Height - S(12) - S(36) + (S(36) - Page.Height) / 2 + S(4));   // a little low (user 2026-10-16)
             Controls.Add(Page);
         }
 
         /// <summary>Its maker's Ko-fi and Patreon, left of the page icon.</summary>
         public void ShowSupport(GameBanana.Support support, string creator, ToolTip tips)
         {
-            int right = Page.Left - 2;
+            int right = Page.Left - S(2);
             foreach (var button in SupportButton.For(support))
             {
                 button.Location = new Point(right - button.Width, Page.Top);
-                right = button.Left - 2;
+                right = button.Left - S(2);
                 tips.SetToolTip(button, "Support " + creator + " on " + (button.Kofi ? "Ko-fi" : "Patreon"));
                 Controls.Add(button);
             }
         }
 
-        bool OnOpener(Point p) { return p.Y < 180; }   // the picture and the name
+        bool OnOpener(Point p) { return p.Y < S(180); }   // the picture and the name
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -2031,20 +2087,20 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.CardSolid)) g.FillPath(fill, path);
                 g.SetClip(path);
-                var picture = new RectangleF(1, 1, Width - 3, 140);
+                var picture = new RectangleF(1, 1, Width - S(3), S(140));
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 fitted.Draw(g, Picture, picture, true);
                 g.ResetClip();
                 using (var pen = new Pen(hover ? Theme.AccentHover : Theme.Line)) g.DrawPath(pen, path);
             }
-            Theme.Draw(g, title, Theme.Bold(10f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(12, 146, Width - 24, 38),
+            Theme.Draw(g, title, Theme.Bold(10f), hover ? Theme.AccentHover : Theme.Text, new Rectangle(S(12), S(146), Width - S(24), S(38)),
                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, "by", Theme.Font(9f), Theme.Muted, new Rectangle(12, 182, 30, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            Theme.Draw(g, "·   " + count, Theme.Font(8.5f), Theme.Muted, new Rectangle(owner.Right + 6, 182, Width - owner.Right - 18, 22),
+            Theme.Draw(g, "by", Theme.Font(9f), Theme.Muted, new Rectangle(S(12), S(182), S(30), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, "·   " + count, Theme.Font(8.5f), Theme.Muted, new Rectangle(owner.Right + S(6), S(182), Width - owner.Right - S(18), S(22)),
                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }

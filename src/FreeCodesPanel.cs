@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -16,13 +17,13 @@ namespace ExMoreStuff
         bool read, reading;
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
         readonly FlatButton character = new FlatButton("Character  ▾");
-        readonly TextBox slot = new TextBox { Width = 64, MaxLength = 2, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f), TextAlign = HorizontalAlignment.Center };
-        readonly TextBox stage = new TextBox { Width = 76, MaxLength = 3, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
+        readonly TextBox slot = new TextBox { AccessibleName = "Slot", Width = S(64), MaxLength = 2, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f), TextAlign = HorizontalAlignment.Center };
+        readonly TextBox stage = new TextBox { AccessibleName = "Stage code", Width = S(76), MaxLength = 3, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                TextAlign = HorizontalAlignment.Center, CharacterCasing = CharacterCasing.Upper };
         readonly ShadowLabel slotAnswer = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight }, stageAnswer = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight };
-        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4), Visible = false };
-        readonly SeatGrid grid = new SeatGrid { Margin = new Padding(8, 4, 8, 4) };
-        readonly Clear costumeRow = new Clear { Height = 44, Margin = new Padding(8, 6, 8, 2) }, stageRow = new Clear { Height = 44, Margin = new Padding(8, 10, 8, 2) };
+        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)), Visible = false };
+        readonly SeatGrid grid = new SeatGrid { Margin = new Padding(S(8), S(4), S(8), S(4)) };
+        readonly Clear costumeRow = new Clear { Height = S(44), Margin = new Padding(S(8), S(6), S(8), S(2)) }, stageRow = new Clear { Height = S(44), Margin = new Padding(S(8), S(10), S(8), S(2)) };
         ShadowLabel note, stageNote;
         Heading heading;
         int builtWidth;
@@ -43,25 +44,25 @@ namespace ExMoreStuff
             costumeRow.Controls.AddRange(new Control[] { character, slotLabel, slot, slotAnswer });
             stageLabel = new ShadowLabel { Text = "Stage code", Wrap = false, Height = ShadowLabel.LineHeight };
             stageRow.Controls.AddRange(new Control[] { stageLabel, stage, stageAnswer });
-            character.Location = new Point(0, 4);
+            character.Location = new Point(0, S(4));
             costumeRow.Resize += (s, e) => LayOutRows();
             stageRow.Resize += (s, e) => LayOutRows();
         }
 
         readonly ShadowLabel slotLabel, stageLabel;
 
-        const int RowHeight = 44;
+        static readonly int RowHeight = S(44);
 
         void LayOutRows()
         {
-            int line = ShadowLabel.LineHeight, y = (RowHeight - line) / 2 + 2;
-            foreach (ShadowLabel label in new[] { slotLabel, stageLabel }) label.Width = TextRenderer.MeasureText(label.Text, label.Font).Width + 8;
-            slotLabel.Location = new Point(character.Right + 18, y);
-            slot.Location = new Point(slotLabel.Right + 2, (RowHeight - slot.Height) / 2);
-            slotAnswer.Bounds = new Rectangle(slot.Right + 14, y, Math.Max(10, costumeRow.Width - slot.Right - 14), slotAnswer.Height);
+            int line = ShadowLabel.LineHeight, y = (RowHeight - line) / 2 + S(2);
+            foreach (ShadowLabel label in new[] { slotLabel, stageLabel }) label.Width = TextRenderer.MeasureText(label.Text, label.Font).Width + S(8);
+            slotLabel.Location = new Point(character.Right + S(18), y);
+            slot.Location = new Point(slotLabel.Right + S(2), (RowHeight - slot.Height) / 2);
+            slotAnswer.Bounds = new Rectangle(slot.Right + S(14), y, Math.Max(S(10), costumeRow.Width - slot.Right - S(14)), slotAnswer.Height);
             stageLabel.Location = new Point(0, y);
-            stage.Location = new Point(stageLabel.Right + 2, (RowHeight - stage.Height) / 2);
-            stageAnswer.Bounds = new Rectangle(stage.Right + 14, y, Math.Max(10, stageRow.Width - stage.Right - 14), stageAnswer.Height);
+            stage.Location = new Point(stageLabel.Right + S(2), (RowHeight - stage.Height) / 2);
+            stageAnswer.Bounds = new Rectangle(stage.Right + S(14), y, Math.Max(S(10), stageRow.Width - stage.Right - S(14)), stageAnswer.Height);
             FitAnswer(slotAnswer, costumeRow);
             FitAnswer(stageAnswer, stageRow);
         }
@@ -70,7 +71,7 @@ namespace ExMoreStuff
         static void FitAnswer(ShadowLabel label, Clear row)
         {
             int line = ShadowLabel.LineHeight;
-            bool two = TextRenderer.MeasureText(label.Text, label.Font).Width + 4 > label.Width;
+            bool two = TextRenderer.MeasureText(label.Text, label.Font).Width + S(4) > label.Width;
             label.Wrap = two;
             label.Height = two ? 2 * line : line;
             label.Invalidate();
@@ -112,15 +113,15 @@ namespace ExMoreStuff
         void Build()
         {
             builtWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             if (heading != null) { heading.Dispose(); note.Dispose(); stageNote.Dispose(); }
             heading = new Heading("Free codes", width);
             note = ShadowLabel.Note("Making a costume or stage to share on GameBanana? Check its code here first. Costume slots " + Catalog.FirstCustomCostume + "-" + Catalog.LastShared +
                         " are for sharing; " + Catalog.FirstPersonal + "-" + Catalog.LastPersonal + " are kept for players' own mods. A slot or code the game has, one a mod on GameBanana already uses, " +
                         "one kept for players' own mods or one that isn't free shows a warning. Hover a taken seat to see whose it is.", width);
             stageNote = ShadowLabel.Note("Stage codes are three letters or digits that aren't one of the game's (C01-C99 are the catalog's); U12, 1U2, 12U ... are kept for players' own mods.", width);
-            foreach (Control c in new Control[] { costumeRow, stageRow, status }) c.Width = width - 16;
-            grid.Width = width - 16;
+            foreach (Control c in new Control[] { costumeRow, stageRow, status }) c.Width = width - S(16);
+            grid.Width = width - S(16);
             list.SuspendLayout();
             list.Controls.Clear();
             foreach (Control c in new Control[] { heading, note, status, costumeRow, grid, stageRow, stageNote }) { list.Controls.Add(c); list.SetFlowBreak(c, true); }
@@ -132,7 +133,7 @@ namespace ExMoreStuff
         void ShowSeats()
         {
             character.Text = Fighters.Name(fighter) + "  ▾";
-            character.Width = TextRenderer.MeasureText(character.Text, character.Font).Width + 36;
+            character.Width = TextRenderer.MeasureText(character.Text, character.Font).Width + S(36);
             character.Invalidate();
             LayOutRows();
             grid.Fighter = fighter;
@@ -171,7 +172,7 @@ namespace ExMoreStuff
         public int First = Catalog.FirstCustomCostume, Last = Catalog.LastSlot;
         public Func<int, Seats.Answer> Answer;
         public int[] Takes = { 0 };
-        const int Chip = 38, Gap = 5, LegendHeight = 34, Swatch = 16;
+        static readonly int Chip = S(38), Gap = S(5), LegendHeight = S(34), Swatch = S(16);
         readonly ToolTip tip = new ToolTip { InitialDelay = 200 };
         int hover;
 
@@ -187,14 +188,31 @@ namespace ExMoreStuff
             int x = 0;
             foreach (ShadowLabel word in words)
             {
-                word.Width = TextRenderer.MeasureText(word.Text, word.Font).Width + 8;
-                word.Left = x + Swatch + 6;
-                x = word.Right + 16;
+                word.Width = TextRenderer.MeasureText(word.Text, word.Font).Width + S(8);
+                word.Left = x + Swatch + S(6);
+                x = word.Right + S(16);
             }
             Controls.AddRange(words);
+            Clickable(AccessibleRole.Table);
+            ArrowKeys = true;
         }
 
-        int LegendTop { get { return Height - LegendHeight + 10; } }
+        // the keyboard: the arrow keys go over the seats (whose each is, said as the pointer's tip says it), Space or Enter picks
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover > 0 ? hover - First : -1, Count, PerRow);
+            if (to >= 0) { hover = First + to; Invalidate(); Said(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press() { var picked = Picked; if (hover > 0 && picked != null) picked(hover); }
+
+        protected override string Spoken
+        {
+            get { return hover == 0 || (Fighter == null && Answer == null) ? "Slots: the arrow keys go over them" : hover.ToString("D2") + ": " + AnswerFor(hover).Text; }
+        }
+
+        int LegendTop { get { return Height - LegendHeight + S(10); } }
 
         int PerRow { get { return Math.Max(1, (Width + Gap) / (Chip + Gap)); } }
         int Count { get { return Last - First + 1; } }
@@ -255,18 +273,18 @@ namespace ExMoreStuff
                            : kind == Seats.Kind.NotFree ? Theme.Well : Theme.Card;
                 Color text = kind == Seats.Kind.Held ? Theme.OnAccent : kind == Seats.Kind.Personal ? Color.White
                            : kind == Seats.Kind.NotFree ? Color.FromArgb(90, Theme.Muted) : Theme.GoodText;
-                using (var path = Theme.Rounded(new RectangleF(chip.X + 0.5f, chip.Y + 0.5f, chip.Width - 1, chip.Height - 1), 6))
+                using (var path = Theme.Rounded(new RectangleF(chip.X + 0.5f, chip.Y + 0.5f, chip.Width - 1, chip.Height - 1), S(6)))
                 {
                     bool taking = Taking(n);
                     using (var brush = new SolidBrush(taking ? ControlPaint.Light(fill, 0.15f) : fill)) g.FillPath(brush, path);
                     Color edge = n == Selected || (taking && Takes.Length > 1) ? Theme.AccentHover : taking ? Color.FromArgb(120, 255, 255, 255) : Theme.Line;
-                    using (var pen = new Pen(edge, n == Selected || (taking && Takes.Length > 1) ? 2f : 1f)) g.DrawPath(pen, path);
+                    using (var pen = new Pen(edge, n == Selected || (taking && Takes.Length > 1) ? S(2f) : 1f)) g.DrawPath(pen, path);
                 }
                 Theme.Draw(g, n.ToString("D2"), Theme.Bold(9.5f), text, chip, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             // the legend's swatches (its words are labels)
             for (int i = 0; i < Legend.Length; i++)
-                using (var path = Theme.Rounded(new RectangleF(words[i].Left - Swatch - 6, LegendTop, Swatch, Swatch), 4))
+                using (var path = Theme.Rounded(new RectangleF(words[i].Left - Swatch - S(6), LegendTop, Swatch, Swatch), S(4)))
                 using (var brush = new SolidBrush(Legend[i].Item1)) { g.FillPath(brush, path); using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path); }
         }
     }

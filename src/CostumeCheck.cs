@@ -110,6 +110,9 @@ namespace ExMoreStuff
             return bones;
         }
 
+        /// <summary>The model's bone names, by node number.</summary>
+        public static List<string> BoneNames(byte[] emo) { return Skeleton(emo).Select(b => b.Name).ToList(); }
+
         /// <summary>How many materials the model takes (part table +2; 0 means 256, EmModelData 0x718ad0).</summary>
         static int MaterialCapacity(byte[] emo)
         {
@@ -123,12 +126,81 @@ namespace ExMoreStuff
         {
             int pt = I32(emo, 0xc);
             for (int p = 0; p < BitConverter.ToInt16(emo, pt); p++)
+                foreach (int model in PartModels(emo, pt + I32(emo, pt + 8 + p * 4))) yield return model;
+        }
+
+        // the model records of the part record at `po`
+        static IEnumerable<int> PartModels(byte[] emo, int po)
+        {
+            for (int g = 0; g < I32(emo, po); g++)
             {
-                int po = pt + I32(emo, pt + 8 + p * 4);
-                for (int g = 0; g < I32(emo, po); g++)
+                int go = po + I32(emo, po + 4 + g * 4);
+                for (int r = 0; r < U16(emo, go + 6); r++) yield return go + I32(emo, go + 8 + r * 4);
+            }
+        }
+
+        // the bones (by number in the model's skeleton) the submeshes of the part record at `po` skin to
+        static IEnumerable<int> PartNodes(byte[] emo, int po)
+        {
+            return PartModels(emo, po).SelectMany(m => Submeshes(emo, m))
+                .SelectMany(s => Enumerable.Range(0, U16(emo, s + 4)).Select(k => U16(emo, s + 38 + U16(emo, s + 2) * 2 + k * 2))).Distinct();
+        }
+
+        /// <summary>For the Character Studio's swap of a part from another costume of the fighter: the bones the part record
+        /// at `po` of `donor` skins to that `emo` lacks (its own cloth bones: it can't come over), and whether some of the
+        /// others rest elsewhere in `emo` (it comes over bent to them).</summary>
+        public static List<string> Fit(byte[] donor, int po, byte[] emo, out bool bent)
+        {
+            List<Bone> theirs = Skeleton(donor), mine = Skeleton(emo);
+            var myBy = mine.Select((b, i) => new { b, i }).GroupBy(x => x.b.Name.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().i);
+            var missing = new List<string>();
+            bent = false;
+            foreach (int n in PartNodes(donor, po).Where(n => n < theirs.Count))
+            {
+                int m;
+                if (!myBy.TryGetValue(theirs[n].Name.ToUpperInvariant(), out m)) { missing.Add(theirs[n].Name); continue; }
+                float[] a = World(theirs, n), b = World(mine, m);
+                if (Enumerable.Range(0, 16).Any(k => Math.Abs(a[k] - b[k]) > 1e-3)) bent = true;
+            }
+            return missing;
+        }
+
+        /// <summary>The part record at `po` of `emo`, a copy of `donor`'s, skinned to `emo`'s bones (Fit found them all):
+        /// its node lists renumbered by name, its mesh moved from where `donor`'s bones rest to where `emo`'s do.</summary>
+        public static void Rebone(byte[] emo, int po, byte[] donor)
+        {
+            List<Bone> theirs = Skeleton(donor), mine = Skeleton(emo);
+            var myBy = mine.Select((b, i) => new { b, i }).GroupBy(x => x.b.Name.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().i);
+            Func<int, int> to = n => n < theirs.Count ? myBy[theirs[n].Name.ToUpperInvariant()] : n;
+            var change = new Dictionary<int, float[]>();   // donor bone -> its rest moved onto mine
+            foreach (int n in PartNodes(emo, po).Where(n => n < theirs.Count)) change[n] = Multiply(Inverse(World(theirs, n)), World(mine, to(n)));
+            foreach (int model in PartModels(emo, po))
+            {
+                int vCount = U16(emo, model + 0x10), vSize = U16(emo, model + 0x12), vOff = I32(emo, model + 0x14);
+                var done = new HashSet<int>();
+                foreach (int sub in Submeshes(emo, model))
                 {
-                    int go = po + I32(emo, po + 4 + g * 4);
-                    for (int r = 0; r < U16(emo, go + 6); r++) yield return go + I32(emo, go + 8 + r * 4);
+                    int idxCount = U16(emo, sub + 2), nodeCount = U16(emo, sub + 4), list = sub + 38 + idxCount * 2;
+                    var nodeList = Enumerable.Range(0, nodeCount).Select(k => U16(emo, list + k * 2)).ToArray();
+                    if (vSize >= 64)
+                        for (int k = 0; k < idxCount; k++)
+                        {
+                            int v = U16(emo, sub + 38 + k * 2);
+                            if (v >= vCount || !done.Add(v)) continue;
+                            int o = model + vOff + v * vSize;
+                            float[] w = { BitConverter.ToSingle(emo, o + 52), BitConverter.ToSingle(emo, o + 56), BitConverter.ToSingle(emo, o + 60), 0 };
+                            w[3] = 1 - w[0] - w[1] - w[2];
+                            var mat = new double[16];
+                            for (int j = 0; j < 4; j++)
+                            {
+                                int id = emo[o + 48 + j];
+                                if (w[j] == 0 || id >= nodeList.Length || !change.ContainsKey(nodeList[id])) continue;
+                                for (int q = 0; q < 16; q++) mat[q] += w[j] * change[nodeList[id]][q];
+                            }
+                            Transform(emo, o, mat, true);
+                            Transform(emo, o + 12, mat, false);
+                        }
+                    for (int k = 0; k < nodeCount; k++) Buffer.BlockCopy(BitConverter.GetBytes((ushort)to(nodeList[k])), 0, emo, list + k * 2, 2);
                 }
             }
         }
@@ -743,6 +815,24 @@ namespace ExMoreStuff
             int s = I32(emo, 16), nodes = s + I32(emo, s + 8), inverseAt = I32(emo, s + 0x1c), inverse = s + inverseAt;
             var oldWorld = Enumerable.Range(0, mine.Count).Select(i => World(mine, i)).ToList();
             int changed = 0;
+            // a gameplay or effects bone on another parent than the stand-in's (Bison's Alternate 3: RFN on RLeg2, the
+            // Original's on RToe; tester 2026-12-04, the Studio's copy refused): hung on the same parent, as the game's
+            // node links have it (parent, first child, next sibling), when that parent is there and comes before it
+            var mineBy = ByName(mine);
+            for (int i = 0; i < mine.Count; i++)
+            {
+                Bone b = mine[i], t;
+                if (!need.ContainsKey(b.Name.ToUpperInvariant()) || !theirBy.TryGetValue(b.Name.ToUpperInvariant(), out t) || t.Parent < 0 || b.Parent < 0) continue;
+                string want = ParentName(theirs, t);
+                if (want == ParentName(mine, b)) continue;
+                Bone np;
+                if (!mineBy.TryGetValue(want, out np)) continue;
+                int to = mine.IndexOf(np);
+                if (to >= i) continue;   // a parent after it: the game may work the nodes out in order
+                Relink(emo, nodes, i, b.Parent, to);
+                b.Parent = to;
+                changed++;
+            }
             foreach (Bone b in mine)
             {
                 Bone t;
@@ -793,6 +883,57 @@ namespace ExMoreStuff
                 }
             }
             return changed;
+        }
+
+        // node `i` moved from parent `from` to parent `to` in the skeleton's links: out of `from`'s children (its first child
+        // or a sibling's next), in as `to`'s last child
+        static void Relink(byte[] emo, int nodes, int i, int from, int to)
+        {
+            const int None = 0xFFFF;
+            Func<int, int, int> get = (n, f) => U16(emo, nodes + n * 80 + f * 2);
+            Action<int, int, int> set = (n, f, v) => Buffer.BlockCopy(BitConverter.GetBytes((ushort)v), 0, emo, nodes + n * 80 + f * 2, 2);
+            int next = get(i, 2);
+            if (get(from, 1) == i) set(from, 1, next);
+            else
+                for (int k = get(from, 1), guard = 0; k != None && guard < 4096; k = get(k, 2), guard++)
+                    if (get(k, 2) == i) { set(k, 2, next); break; }
+            set(i, 0, to);
+            set(i, 2, None);
+            if (get(to, 1) == None) set(to, 1, i);
+            else
+            {
+                int k = get(to, 1);
+                for (int guard = 0; get(k, 2) != None && guard < 4096; guard++) k = get(k, 2);
+                set(k, 2, i);
+            }
+        }
+
+        /// <summary>For the Character Studio: every costume model in `files` (by name, "RYU_30.obj.emo") and its .shd.emo
+        /// aligned to the game's costume 01 (Align: the stand-in a player without the costume sees), what changed added to
+        /// `done`. Returns why one still isn't safe online (a gameplay bone missing or on another parent, IK records laid
+        /// out otherwise), or null.</summary>
+        public static string MakeSafe(string game, IDictionary<string, byte[]> files, List<string> done)
+        {
+            var problems = new List<string>();
+            foreach (string model in files.Keys.Where(n => Model.IsMatch(n)).ToList())
+            {
+                string fighter = model.Substring(0, 3).ToUpperInvariant(), stem = model.Substring(0, 6);
+                byte[] standIn = Stock(game, fighter, 1);
+                if (standIn == null) { done.Add(stem + ": the game's " + fighter + "_01.obj.emo wasn't found, not aligned"); continue; }
+                string shdFile = SkinImport.GameFile(game, fighter, fighter + "_01.shd.emo");
+                foreach (var part in new[] { new { Name = ".obj.emo", Stock = standIn }, new { Name = ".shd.emo", Stock = shdFile != null ? File.ReadAllBytes(shdFile) : null } })
+                {
+                    byte[] data;
+                    if (part.Stock == null || !files.TryGetValue(stem + part.Name, out data)) continue;
+                    data = (byte[])Unwrap(data).Clone();
+                    int bones = Align(data, part.Stock);
+                    files[stem + part.Name] = data;
+                    if (bones > 0) done.Add(stem + part.Name + ": " + bones + " locator-chain bones set to costume 01's, the mesh moved with them");
+                }
+                var left = LocatorDifferences(files[stem + ".obj.emo"], standIn, Unkeyed(game, fighter)).Where(d => d.Level != "EFFECTS" && d.Size != "noise").ToList();   // (as Check: noise alone is no fault)
+                if (left.Count > 0) problems.Add(stem.ToUpperInvariant() + " can't be made safe online (against costume 01): " + string.Join(", ", left.Select(d => d.Bone == "IK" ? d.What : d.Bone + " " + d.What)));
+            }
+            return problems.Count == 0 ? null : string.Join("; ", problems);
         }
 
         static void Transform(byte[] d, int o, double[] m, bool point)
@@ -954,7 +1095,7 @@ namespace ExMoreStuff
                 return "that's the costume itself, and it stays as it is. Pick another place.";
             // EX More Stuff's own folder may be inside the game's (user 2026-11-08: Bogart Willey's _Mods\EX More Stuff, where every
             // fix on install was refused and 20 fixable costumes were locked): a copy there isn't loaded by the game
-            if (game != null && InGame(game, t) && !InGame(AppFolders.Root, t)) return "that's inside the game's folder. Pick a place outside it; the copy goes into the game with Advanced > Add Mod From File.";
+            if (game != null && InGame(game, t) && !InGame(AppFolders.Root, t)) return "that's inside the game's folder. Pick a place outside it; the copy goes into the game with Create > Add Mod From File.";
             return null;
         }
 

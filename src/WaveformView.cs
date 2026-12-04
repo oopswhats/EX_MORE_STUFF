@@ -3,12 +3,14 @@
 // its handle at the bottom; what's before it is left out, user 2026-10-21: "if i have a song with a particularly boring
 // intro i cant skip it"), the play cursor,
 // a time ruler. Mouse wheel zooms around the pointer (to single samples), a middle or right drag scrolls, a click
-// places the cursor, dragging a marker moves it (snapped to the nearest zero crossing when Snap is on).
+// places the cursor, dragging a marker moves it (snapped to the nearest zero crossing when Snap is on). From the
+// keyboard: Up and Down pick the play cursor or a marker, Left and Right move it 10 ms (Shift: 1 s, Ctrl: one sample).
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -22,6 +24,7 @@ namespace ExMoreStuff
         long cursor = 0, playhead = -1;
         enum Drag { None, Start, End, SongStart, Pan, Cursor }
         Drag drag;
+        Drag picked = Drag.Cursor;      // what the arrow keys move
         int dragX;
         double dragView0;
         public bool Snap = true;
@@ -35,7 +38,46 @@ namespace ExMoreStuff
         public WaveformView()
         {
             Cursor = Cursors.Cross;
-            TabStop = true;
+            Clickable(AccessibleRole.Slider);
+            ArrowKeys = true;
+            AccessibleName = "Waveform";
+            AccessibleDescription = "Up and Down pick the play cursor, loop start, loop end or song start; Left and Right move it 10 ms, with Shift 1 second, with Ctrl one sample";
+        }
+
+        static readonly Drag[] Markers = { Drag.Cursor, Drag.Start, Drag.End, Drag.SongStart };
+        static string Named(Drag d) { return d == Drag.Start ? "Loop start" : d == Drag.End ? "Loop end" : d == Drag.SongStart ? "Song start" : "Play cursor"; }
+        long At(Drag d) { return d == Drag.Start ? loopStart : d == Drag.End ? loopEnd : d == Drag.SongStart ? songStart : cursor; }
+
+        protected override string Spoken { get { return frames == 0 ? "Waveform, no song" : "Waveform: " + Named(picked) + " at " + Time(At(picked) / (double)Song.Rate); } }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (frames == 0 || e.Handled) return;
+            int i = Array.IndexOf(Markers, picked);
+            if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+                picked = Markers[(i + (e.KeyCode == Keys.Down ? 1 : Markers.Length - 1)) % Markers.Length];
+            else if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right)
+            {
+                int step = e.Control ? 1 : e.Shift ? Song.Rate : Song.Rate / 100;
+                int to = (int)At(picked) + (e.KeyCode == Keys.Right ? step : -step);
+                switch (picked)
+                {
+                    case Drag.Start: LoopStart = to; break;
+                    case Drag.End: LoopEnd = to; break;
+                    case Drag.SongStart: SongStart = to; break;
+                    default: CursorFrame = to; break;
+                }
+                if (picked == Drag.Cursor) { if (CursorMoved != null) CursorMoved(); }
+                else if (Changed != null) Changed();
+            }
+            else return;
+            e.Handled = true;
+            // the one it moves stays in sight
+            int x = X(At(picked));
+            if (x < 0 || x > Width) { view0 = At(picked) - Width / 2.0 * perPixel; ClampView(); }
+            Invalidate();
+            Said();
         }
 
         public int LoopStart { get { return loopStart; } set { loopStart = Clamp(value, 0, Math.Max(0, loopEnd - 1)); songStart = Math.Min(songStart, loopStart); Invalidate(); } }
@@ -143,10 +185,10 @@ namespace ExMoreStuff
             dragView0 = view0;
             if (e.Button == MouseButtons.Middle || e.Button == MouseButtons.Right) { drag = Drag.Pan; Cursor = Cursors.SizeWE; return; }
             // the song start's handle is at the bottom: there it wins over a loop marker in the same place
-            bool nearSong = Math.Abs(e.X - X(songStart)) <= 6, low = e.Y >= Height - 22;
-            if (nearSong && (low || (Math.Abs(e.X - X(loopStart)) > 6 && Math.Abs(e.X - X(loopEnd)) > 6))) drag = Drag.SongStart;
-            else if (Math.Abs(e.X - X(loopStart)) <= 6) drag = Drag.Start;
-            else if (Math.Abs(e.X - X(loopEnd)) <= 6) drag = Drag.End;
+            bool nearSong = Math.Abs(e.X - X(songStart)) <= S(6), low = e.Y >= Height - S(22);
+            if (nearSong && (low || (Math.Abs(e.X - X(loopStart)) > S(6) && Math.Abs(e.X - X(loopEnd)) > S(6)))) drag = Drag.SongStart;
+            else if (Math.Abs(e.X - X(loopStart)) <= S(6)) drag = Drag.Start;
+            else if (Math.Abs(e.X - X(loopEnd)) <= S(6)) drag = Drag.End;
             else { drag = Drag.Cursor; CursorFrame = FrameAt(e.X); if (CursorMoved != null) CursorMoved(); }
         }
 
@@ -177,7 +219,7 @@ namespace ExMoreStuff
                     if (CursorMoved != null) CursorMoved();
                     return;
             }
-            Cursor = Math.Abs(e.X - X(loopStart)) <= 6 || Math.Abs(e.X - X(loopEnd)) <= 6 || Math.Abs(e.X - X(songStart)) <= 6 ? Cursors.SizeWE : Cursors.Cross;
+            Cursor = Math.Abs(e.X - X(loopStart)) <= S(6) || Math.Abs(e.X - X(loopEnd)) <= S(6) || Math.Abs(e.X - X(songStart)) <= S(6) ? Cursors.SizeWE : Cursors.Cross;
         }
 
         protected override void OnMouseUp(MouseEventArgs e) { drag = Drag.None; Cursor = Cursors.Cross; }
@@ -188,7 +230,7 @@ namespace ExMoreStuff
         {
             int f = Clamp((int)FrameAt(x), 0, frames);
             if (!Snap || pcm == null || (ModifierKeys & Keys.Shift) != 0) return f;
-            return SnapFrame(f, (int)Math.Min(Song.Rate / 100, 6 * perPixel));
+            return SnapFrame(f, (int)Math.Min(Song.Rate / 100, S(6) * perPixel));
         }
 
         /// <summary>The nearest frame (within `reach`) where both channels cross zero or are silent, or the frame itself.</summary>
@@ -219,7 +261,7 @@ namespace ExMoreStuff
                 Theme.Draw(g, "Open a song or a game theme", Theme.Font(10f), Theme.Muted, ClientRectangle, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
-            const int ruler = 20;
+            int ruler = S(20);
             int lane = (Height - ruler) / 2;
             // the loop region tinted
             int xs = X(loopStart), xe = X(loopEnd);
@@ -228,7 +270,7 @@ namespace ExMoreStuff
             {
                 int mid = ruler + lane * c + lane / 2;
                 using (var axis = new Pen(Color.FromArgb(40, 255, 255, 255))) g.DrawLine(axis, 0, mid, Width, mid);
-                DrawChannel(g, c, mid, lane / 2 - 3);
+                DrawChannel(g, c, mid, lane / 2 - S(3));
             }
             DrawRuler(g, ruler);
             // what's before the song's start: dimmed, left out
@@ -240,12 +282,12 @@ namespace ExMoreStuff
             // the two parts named (Tom 2026-11-02 missed that the green line ends an intro, on each layer)
             DrawPart(g, X(songStart), xs, ruler, "intro (plays once)");
             DrawPart(g, xs, xe, ruler, "loop");
-            DrawMarker(g, loopStart, StartColor, "loop start");
-            DrawMarker(g, loopEnd, EndColor, "loop end");
+            DrawMarker(g, loopStart, StartColor, "loop start", Focused && picked == Drag.Start);
+            DrawMarker(g, loopEnd, EndColor, "loop end", Focused && picked == Drag.End);
             DrawSongStart(g);
             int xc = X(cursor);
-            using (var pen = new Pen(Color.FromArgb(160, 255, 255, 255)) { DashStyle = DashStyle.Dot }) g.DrawLine(pen, xc, ruler, xc, Height);
-            if (playhead >= 0) using (var pen = new Pen(Color.White, 2f)) g.DrawLine(pen, X(playhead), ruler, X(playhead), Height);
+            using (var pen = new Pen(Color.FromArgb(160, 255, 255, 255), Focused && picked == Drag.Cursor ? S(3f) : 1) { DashStyle = DashStyle.Dot }) g.DrawLine(pen, xc, ruler, xc, Height);
+            if (playhead >= 0) using (var pen = new Pen(Color.White, S(2f))) g.DrawLine(pen, X(playhead), ruler, X(playhead), Height);
         }
 
         void DrawChannel(Graphics g, int c, int mid, int half)
@@ -262,7 +304,7 @@ namespace ExMoreStuff
                     {
                         var p = new PointF((float)((f - view0) / perPixel), mid - pcm[f * 2 + c] * half / 32768f);
                         if (f > f0) g.DrawLine(f < loopStart || f >= loopEnd ? introPen : loopPen, prev, p);
-                        if (perPixel < 0.25) g.FillRectangle(Brushes.White, p.X - 1, p.Y - 1, 2, 2);
+                        if (perPixel < 0.25) g.FillRectangle(Brushes.White, p.X - 1, p.Y - 1, S(2), S(2));
                         prev = p;
                     }
                     return;
@@ -294,29 +336,30 @@ namespace ExMoreStuff
 
         void DrawRuler(Graphics g, int height)
         {
-            using (var band = new SolidBrush(Color.FromArgb(28, 30, 36))) g.FillRectangle(band, 1, 1, Width - 2, height - 1);
+            using (var band = new SolidBrush(Color.FromArgb(28, 30, 36))) g.FillRectangle(band, 1, 1, Width - S(2), height - 1);
             double secondsPerPixel = perPixel / Song.Rate;
             double[] steps = { 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60 };
             double step = 60;
-            foreach (var s in steps) if (s / secondsPerPixel >= 80) { step = s; break; }
+            foreach (var s in steps) if (s / secondsPerPixel >= S(80)) { step = s; break; }
             double t0 = view0 / Song.Rate, t1 = (view0 + Width * perPixel) / Song.Rate;
             Font font = Theme.Font(7.5f);
             using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255)))
                 for (double t = Math.Ceiling(t0 / step) * step; t <= t1; t += step)
                 {
                     int x = X(t * Song.Rate);
-                    g.DrawLine(pen, x, height - 6, x, height);
-                    Theme.Draw(g, Time(t, step < 1), font, Theme.Muted, new Rectangle(x + 3, 2, 90, height - 4), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    g.DrawLine(pen, x, height - S(6), x, height);
+                    Theme.Draw(g, Time(t, step < 1), font, Theme.Muted, new Rectangle(x + S(3), S(2), S(90), height - S(4)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 }
         }
 
-        void DrawMarker(Graphics g, int frame, Color colour, string label)
+        // `picked`: the one the arrow keys move, drawn thicker
+        void DrawMarker(Graphics g, int frame, Color colour, string label, bool picked)
         {
             int x = X(frame);
-            if (x < -40 || x > Width + 40) return;
-            using (var pen = new Pen(colour, 2f)) g.DrawLine(pen, x, 0, x, Height);
-            using (var brush = new SolidBrush(colour)) g.FillPolygon(brush, new[] { new Point(x - 6, 0), new Point(x + 6, 0), new Point(x, 9) });
-            Theme.Draw(g, label, Theme.Bold(7.5f), colour, new Rectangle(x + 5, Height - 18, 80, 16), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (x < -S(40) || x > Width + S(40)) return;
+            using (var pen = new Pen(colour, picked ? S(4f) : S(2f))) g.DrawLine(pen, x, 0, x, Height);
+            using (var brush = new SolidBrush(colour)) g.FillPolygon(brush, new[] { new Point(x - S(6), 0), new Point(x + S(6), 0), new Point(x, S(9)) });
+            Theme.Draw(g, label, Theme.Bold(7.5f), colour, new Rectangle(x + S(5), Height - S(18), S(80), S(16)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
 
         // a part's name, centred in what shows of it just under the ruler; left out when it doesn't fit
@@ -324,18 +367,18 @@ namespace ExMoreStuff
         {
             Font font = Theme.Bold(7.5f);
             int a = Math.Max(0, from), b = Math.Min(Width, to), w = TextRenderer.MeasureText(label, font).Width;
-            if (b - a < w + 16) return;
-            Theme.Draw(g, label, font, Theme.Muted, new Rectangle(a, ruler + 2, b - a, 16), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (b - a < w + S(16)) return;
+            Theme.Draw(g, label, font, Theme.Muted, new Rectangle(a, ruler + S(2), b - a, S(16)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
         // the song's start: a white line, its handle (an upward triangle) at the bottom, its label above the loop ones
         void DrawSongStart(Graphics g)
         {
             int x = X(songStart);
-            if (x < -40 || x > Width + 40) return;
-            using (var pen = new Pen(SongStartColor, 2f) { DashStyle = DashStyle.Dash }) g.DrawLine(pen, x, 20, x, Height);
-            using (var brush = new SolidBrush(SongStartColor)) g.FillPolygon(brush, new[] { new Point(x - 7, Height), new Point(x + 7, Height), new Point(x, Height - 11) });
-            Theme.Draw(g, "song start", Theme.Bold(7.5f), SongStartColor, new Rectangle(x + 5, Height - 34, 80, 16), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (x < -S(40) || x > Width + S(40)) return;
+            using (var pen = new Pen(SongStartColor, Focused && picked == Drag.SongStart ? S(4f) : S(2f)) { DashStyle = DashStyle.Dash }) g.DrawLine(pen, x, S(20), x, Height);
+            using (var brush = new SolidBrush(SongStartColor)) g.FillPolygon(brush, new[] { new Point(x - S(7), Height), new Point(x + S(7), Height), new Point(x, Height - S(11)) });
+            Theme.Draw(g, "song start", Theme.Bold(7.5f), SongStartColor, new Rectangle(x + S(5), Height - S(34), S(80), S(16)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
 
         public static string Time(double seconds, bool fine = true)
@@ -365,11 +408,11 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, ClientRectangle);
             using (var pen = new Pen(Theme.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-            Theme.Draw(g, "The seam, up close", Theme.Bold(7.5f), Theme.Muted, new Rectangle(6, 2, Width - 12, 16), TextFormatFlags.Left);
+            Theme.Draw(g, "The seam, up close", Theme.Bold(7.5f), Theme.Muted, new Rectangle(S(6), S(2), Width - S(12), S(16)), TextFormatFlags.Left);
             if (pcm == null || end <= start) return;
             Smooth(g);
-            int frames = pcm.Length / 2, mid = Width / 2, top = 18;
-            float half = (Height - top - 4) / 4f;
+            int frames = pcm.Length / 2, mid = Width / 2, top = S(18);
+            float half = (Height - top - S(4)) / 4f;
             for (int c = 0; c < 2; c++)
             {
                 float axis = top + half + c * 2 * half;

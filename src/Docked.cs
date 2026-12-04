@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -79,7 +80,7 @@ namespace ExMoreStuff
         public Image Picture;
         public string Title, Kind, FilePath;
         bool Stage { get { return Kind == "Stage"; } }
-        public readonly TextBox Code = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
+        public readonly TextBox Code = new TextBox { AccessibleName = "Slot or stage code", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                      CharacterCasing = CharacterCasing.Upper, TextAlign = HorizontalAlignment.Center };
         // (user 2026-10-21: "change "change" to "confirm" and "remove" to "remove docked file"", the unused stage code its own button)
         public readonly FlatButton Change = new FlatButton("Confirm"), Remove = new FlatButton("Remove docked file"), ColorPictures = new FlatButton("Color pictures") { Visible = false },
@@ -94,12 +95,15 @@ namespace ExMoreStuff
         public readonly FlatButton SavePictures = new FlatButton("Save pictures") { Visible = false };   // (where: its tooltip; a longer name didn't fit at 1000 wide)
         // taller (user 2026-10-21: "you can make the dock thing bigger vertically"): its name, kind and file across the top,
         // its buttons in a row along the bottom
-        public const int RowHeight = 140, ShotsHeight = 112, ThumbWidth = 176, ThumbHeight = 99;
+        public static readonly int RowHeight = S(140), ShotsHeight = S(112), ThumbWidth = S(176), ThumbHeight = S(99);
+
+        protected override string Spoken { get { return Title + ". " + Kind + ", docked for edits. " + FilePath; } }
 
         public DockedRow()
         {
+            Clickable(AccessibleRole.ListItem);
             Controls.AddRange(new Control[] { Code, Change, Remove, ColorPictures, Preview, UnusedCode, ShowFile, SavePictures });
-            SavePictures.Width = TextRenderer.MeasureText(SavePictures.Text, SavePictures.Font).Width + 36;
+            SavePictures.Width = TextRenderer.MeasureText(SavePictures.Text, SavePictures.Font).Width + S(36);
             for (int i = 0; i < Thumbs.Length; i++)
             {
                 int n = i;
@@ -139,42 +143,42 @@ namespace ExMoreStuff
 
         void Arrange()
         {
-            int h = RowHeight, y = h - 14 - Change.Height;   // the button row; the pictures go under the card
-            Remove.Location = new Point(Width - Remove.Width - 14, y);
-            Change.Location = new Point(Remove.Left - Change.Width - 8, y);
-            Code.Bounds = new Rectangle(Change.Left - 74, y + (Change.Height - 28) / 2, 64, 28);
-            int left = Code.Left - 66 - 12;   // left of the code box's label
+            int h = RowHeight, y = h - S(14) - Change.Height;   // the button row; the pictures go under the card
+            Remove.Location = new Point(Width - Remove.Width - S(14), y);
+            Change.Location = new Point(Remove.Left - Change.Width - S(8), y);
+            Code.Bounds = new Rectangle(Change.Left - S(74), y + (Change.Height - S(28)) / 2, S(64), S(28));
+            int left = Code.Left - S(66) - S(12);   // left of the code box's label
             foreach (var shown in new[] { Tuple.Create(UnusedCode, unused), Tuple.Create(Preview, preview), Tuple.Create(ColorPictures, pictures) })
             {
                 FlatButton b = shown.Item1;
                 if (!shown.Item2) continue;   // (its own flag: Visible is false until the card shows)
                 b.Location = new Point(left - b.Width, y);
-                left = b.Left - 8;
+                left = b.Left - S(8);
             }
-            ShowFile.Bounds = new Rectangle(160, 64, Math.Max(40, TextRight - 160), 18);
-            for (int i = 0; i < Thumbs.Length; i++) Thumbs[i].Bounds = new Rectangle(160 + i * (ThumbWidth + 10), h - 2, ThumbWidth, ThumbHeight);
-            SavePictures.Location = new Point(160 + Thumbs.Length * (ThumbWidth + 10) + 6, h - 2 + (ThumbHeight - SavePictures.Height) / 2);
+            ShowFile.Bounds = new Rectangle(S(160), S(64), Math.Max(S(40), TextRight - S(160)), S(18));
+            for (int i = 0; i < Thumbs.Length; i++) Thumbs[i].Bounds = new Rectangle(S(160) + i * (ThumbWidth + S(10)), h - S(2), ThumbWidth, ThumbHeight);
+            SavePictures.Location = new Point(S(160) + Thumbs.Length * (ThumbWidth + S(10)) + S(6), h - S(2) + (ThumbHeight - SavePictures.Height) / 2);
             Invalidate();
         }
 
-        int TextRight { get { return Width - 14; } }
+        int TextRight { get { return Width - S(14); } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Color.FromArgb(150, Theme.OwnBadge))) g.DrawPath(pen, path);
             }
-            var picture = new RectangleF(10, 10, 136, RowHeight - 20);
+            var picture = new RectangleF(S(10), S(10), S(136), RowHeight - S(20));
             using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
             if (Picture != null) Theme.Fit(g, Picture, picture, false);
-            int x = 160, right = Math.Max(x + 40, TextRight);
-            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(x, 14, right - x, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Kind + "   ·   docked for edits", Theme.Font(9f), Theme.Accent, new Rectangle(x, 40, right - x, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            Theme.Draw(g, Stage ? "Code" : Kind == "Color" || Kind == "Colors" ? "Color" : "Slot", Theme.Font(9f), Theme.Muted, new Rectangle(Code.Left - 60, Code.Top, 54, Code.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            int x = S(160), right = Math.Max(x + S(40), TextRight);
+            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(x, S(14), right - x, S(24)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Kind + "   ·   docked for edits", Theme.Font(9f), Theme.Accent, new Rectangle(x, S(40), right - x, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, Stage ? "Code" : Kind == "Color" || Kind == "Colors" ? "Color" : "Slot", Theme.Font(9f), Theme.Muted, new Rectangle(Code.Left - S(60), Code.Top, S(54), Code.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -184,7 +188,7 @@ namespace ExMoreStuff
         public Image Picture;
         bool hover;
 
-        public ShotThumb() { Cursor = Cursors.Hand; }
+        public ShotThumb() { Cursor = Cursors.Hand; Clickable(AccessibleRole.PushButton); AccessibleName = "Picture, full size"; }
 
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
@@ -207,7 +211,7 @@ namespace ExMoreStuff
         readonly IList<string> paths;
         int at;
         Image shown;
-        const int Side = 64;   // the arrows' strips
+        static readonly int Side = S(64);   // the arrows' strips
         readonly Func<string, bool> setPicture;
         readonly FlatButton use = new FlatButton("Use as stage picture", true) { Visible = false };
         readonly string current;
@@ -231,7 +235,7 @@ namespace ExMoreStuff
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            int width = Math.Min(area.Width * 85 / 100, 1600);
+            int width = Math.Min(area.Width * 85 / 100, S(1600));
             ClientSize = new Size(width, width * 9 / 16);
             Load(at);
         }
@@ -252,12 +256,12 @@ namespace ExMoreStuff
             if (setPicture == null) return;
             bool already = current != null && string.Equals(Path.GetFullPath(current), Path.GetFullPath(paths[at]), StringComparison.OrdinalIgnoreCase);
             use.Text = already ? "This is the stage picture" : "Use as stage picture";
-            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + 36;
+            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + S(36);
             use.Enabled = !already;
             PlaceUse();
         }
 
-        void PlaceUse() { use.Location = new Point((ClientSize.Width - use.Width) / 2, ClientSize.Height - use.Height - 16); }
+        void PlaceUse() { use.Location = new Point((ClientSize.Width - use.Width) / 2, ClientSize.Height - use.Height - S(16)); }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitleBar(Handle); }
 
@@ -296,9 +300,9 @@ namespace ExMoreStuff
             foreach (int side in new[] { -1, 1 })
             {
                 float cx = side < 0 ? Side / 2f : ClientSize.Width - Side / 2f, cy = ClientSize.Height / 2f;
-                using (var round = new SolidBrush(Color.FromArgb(140, 0, 0, 0))) g.FillEllipse(round, cx - 22, cy - 22, 44, 44);
-                using (var pen = new Pen(Color.White, 3f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
-                    g.DrawLines(pen, new[] { new PointF(cx - 4 * side, cy - 9), new PointF(cx + 5 * side, cy), new PointF(cx - 4 * side, cy + 9) });
+                using (var round = new SolidBrush(Color.FromArgb(140, 0, 0, 0))) g.FillEllipse(round, cx - S(22), cy - S(22), S(44), S(44));
+                using (var pen = new Pen(Color.White, S(3f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
+                    g.DrawLines(pen, new[] { new PointF(cx - S(4) * side, cy - S(9)), new PointF(cx + S(5) * side, cy), new PointF(cx - S(4) * side, cy + S(9)) });
             }
         }
 
@@ -326,23 +330,23 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int width = 560;
+            int width = S(560);
             string title = paths.Count == 1 ? "Dock " + Path.GetFileName(paths[0]) + " for edits?" : "Dock these " + paths.Count + " files for edits?";
-            const string text = "Docked, it stays out of the game and off the character and stage lists. Its card waits at the top of Advanced while you " +
-                                "make it ready to share: its color pictures and its code (Advanced > Uploading Guide says how). The file stays where it is and " +
+            const string text = "Docked, it stays out of the game and off the character and stage lists. Its card waits at the top of Create while you " +
+                                "make it ready to share: its color pictures and its code (Create > Uploading Guide says how). The file stays where it is and " +
                                 "the edits go into it. Its card goes when you remove it, or when the file is gone the next time EX More Stuff opens.";
-            int height = TextRenderer.MeasureText(text, Theme.Font(9.5f), new Size(width - 44, 0), TextFormatFlags.WordBreak).Height + 8;
-            ClientSize = new Size(width, 60 + height + 66);
+            int height = TextRenderer.MeasureText(text, Theme.Font(9.5f), new Size(width - S(44), 0), TextFormatFlags.WordBreak).Height + S(8);
+            ClientSize = new Size(width, S(60) + height + S(66));
             var heading = new Label { Text = title, AutoSize = false, AutoEllipsis = true, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text,
-                                      Bounds = new Rectangle(22, 18, width - 44, 30) };
-            var about = new Label { Text = text, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(22, 54, width - 44, height) };
+                                      Bounds = new Rectangle(S(22), S(18), width - S(44), S(30)) };
+            var about = new Label { Text = text, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(S(22), S(54), width - S(44), height) };
             var add = new FlatButton("Add to the game", true);
             var dock = new FlatButton("Dock for edits");
             var cancel = new FlatButton("Cancel");
-            int top = ClientSize.Height - 54;
-            add.Location = new Point(width - 22 - add.Width, top);
-            dock.Location = new Point(add.Left - 10 - dock.Width, top);
-            cancel.Location = new Point(dock.Left - 10 - cancel.Width, top);
+            int top = ClientSize.Height - S(54);
+            add.Location = new Point(width - S(22) - add.Width, top);
+            dock.Location = new Point(add.Left - S(10) - dock.Width, top);
+            cancel.Location = new Point(dock.Left - S(10) - cancel.Width, top);
             add.Click += (s, e) => { Picked = Choice.Add; DialogResult = DialogResult.OK; };
             dock.Click += (s, e) => { Picked = Choice.Dock; DialogResult = DialogResult.OK; };
             cancel.Click += (s, e) => { Picked = Choice.Cancel; DialogResult = DialogResult.Cancel; };

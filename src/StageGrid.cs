@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -18,7 +19,8 @@ namespace ExMoreStuff
             "LAB", "RVR", "VCN", "CNX", "JUR",
             "BRX", "VNX", "TRN", "DET", null,
         };
-        const int Columns = 5, Rows = 6, Gap = 12, NameHeight = 30;
+        const int Columns = 5, Rows = 6;
+        static readonly int Gap = S(12), NameHeight = S(30);
         readonly Image[] pictures = new Image[Grid.Length];
         int hover = -1;
 
@@ -32,6 +34,28 @@ namespace ExMoreStuff
             for (int i = 0; i < Grid.Length; i++)
                 if (Grid[i] != null)
                     try { pictures[i] = Stages.Picture(Grid[i]); } catch (Exception) { }
+            Clickable(AccessibleRole.Table);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys move the orange edge from stage to stage, Space or Enter replaces it
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover, Grid.Length, Columns, i => Grid[i] != null);
+            if (to >= 0) { hover = to; Invalidate(); Said(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press() { if (hover >= 0 && StageClicked != null) StageClicked(Grid[hover]); }
+
+        protected override string Spoken
+        {
+            get
+            {
+                if (hover < 0) return "Stages: the arrow keys pick one";
+                string by = ReplacedBy(Grid[hover]);
+                return Stages.Name(Grid[hover]) + (by != null ? ", plays as " + by : "");
+            }
         }
 
         int CardWidth { get { return (Width - (Columns - 1) * Gap) / Columns; } }
@@ -72,7 +96,7 @@ namespace ExMoreStuff
                 if (Grid[i] == null) continue;
                 Rectangle r = Card(i);
                 string replacement = ReplacedBy(Grid[i]);
-                using (var path = Theme.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 8))
+                using (var path = Theme.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), S(8)))
                 {
                     using (var fill = new SolidBrush(i == hover ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
                     g.SetClip(path);
@@ -82,21 +106,25 @@ namespace ExMoreStuff
                     if (replacement != null)
                     {
                         // What it plays as, on a band across the bottom of the picture.
-                        var band = new Rectangle(r.X, picture.Bottom - 26, r.Width, 26);
+                        var band = new Rectangle(r.X, picture.Bottom - S(26), r.Width, S(26));
                         using (var shade = new SolidBrush(Color.FromArgb(225, Theme.Well))) g.FillRectangle(shade, band);
                         Theme.Draw(g, "Plays as " + replacement, Theme.Bold(8.5f), Theme.GoodText,
-                            new Rectangle(band.X + 8, band.Y, band.Width - 16, band.Height), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                            new Rectangle(band.X + S(8), band.Y, band.Width - S(16), band.Height), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                     }
                     g.ResetClip();
                     if (replacement != null)
                         // replaced: a thick white border, seen at a glance (user)
-                        using (var inner = Theme.Rounded(new RectangleF(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), 7))
-                        using (var pen = new Pen(Color.White, 4f)) g.DrawPath(pen, inner);
+                        using (var inner = Theme.Rounded(new RectangleF(r.X + S(2), r.Y + S(2), r.Width - S(4), r.Height - S(4)), S(7)))
+                        using (var pen = new Pen(Color.White, S(4f))) g.DrawPath(pen, inner);
                     else
-                        using (var pen = new Pen(i == hover ? Theme.Accent : Theme.Line, i == hover ? 2f : 1f)) g.DrawPath(pen, path);
+                        using (var pen = new Pen(i == hover ? Theme.Accent : Theme.Line, i == hover ? S(2f) : 1f)) g.DrawPath(pen, path);
                 }
-                Theme.Draw(g, Stages.Name(Grid[i]), Theme.Font(9f), Theme.Text, new Rectangle(r.X + 6, r.Y + PictureHeight, r.Width - 12, NameHeight),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                // a long name (Skyscraper Under Construction) a size smaller on two lines rather than cut off
+                string name = Stages.Name(Grid[i]);
+                var line = new Rectangle(r.X + S(6), r.Y + PictureHeight, r.Width - S(12), NameHeight);
+                bool fits = TextRenderer.MeasureText(name, Theme.Font(9f)).Width <= line.Width;
+                Theme.Draw(g, name, fits ? Theme.Font(9f) : Theme.Font(8f), Theme.Text, line,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | (fits ? 0 : TextFormatFlags.WordBreak));
             }
         }
     }

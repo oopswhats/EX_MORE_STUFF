@@ -66,7 +66,7 @@ static class ShotTest
                     Save("stages_scrolled");
                     Call("ShowTab", Field("musicTab"));
                     Save("music_tab");
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     break;
                 case 5:
                     Save("advanced");
@@ -87,12 +87,11 @@ static class ShotTest
                             break;
                         }
                     advanced.AutoScrollPosition = Point.Empty;
-                    SetField("openTool", "music");
-                    Call("ShowTab", Field("advancedTab"));
+                    SetField("openTool", "music"); Call("ShowTab", Field("musicTab"));
                     break;
-                case 6: Save("music"); SetField("openTool", "packages"); Call("ShowTab", Field("advancedTab")); break;
-                case 7: Save("packages"); SetField("openTool", "storage"); Call("ShowTab", Field("advancedTab")); break;
-                case 8: Save("storage"); SetField("openTool", "freecodes"); Call("ShowTab", Field("advancedTab")); break;
+                case 6: Save("music"); SetField("openTool", "packages"); Call("ShowTab", Field("createTab")); break;
+                case 7: Save("packages"); SetField("openTool", "storage"); Call("ShowTab", Field("settingsTab")); break;
+                case 8: Save("storage"); SetField("openTool", "freecodes"); Call("ShowTab", Field("createTab")); break;
                 case 9:
                 {
                     Save("freecodes");
@@ -101,13 +100,13 @@ static class ShotTest
                     ((Control)Inner(page9, "stage")).Text = "B01";
                     break;
                 }
-                case 10: Save("freecodes_check"); SetField("openTool", "oldmods"); Call("ShowTab", Field("advancedTab")); break;
+                case 10: Save("freecodes_check"); SetField("openTool", "oldmods"); Call("ShowTab", Field("settingsTab")); break;
                 case 11:
                     Save("oldmods");
                     SetField("openTool", "creation");
                     var creation = Field("creationPage");   // as its card does: the game folder first
                     creation.GetType().GetMethod("SetGame").Invoke(creation, new[] { Field("game") });
-                    Call("ShowTab", Field("advancedTab"));
+                    Call("ShowTab", Field("createTab"));
                     break;
                 case 12:
                     Save("creation");
@@ -119,8 +118,7 @@ static class ShotTest
                                 .Invoke(row, new object[] { new MouseEventArgs(MouseButtons.Left, 1, 14 + i * 50 + 20, 58 + 30, 0) });
                     Save("creation_picked");
                     // Share a mod: the guide, top and bottom
-                    SetField("openTool", "guide");
-                    Call("ShowTab", Field("advancedTab"));
+                    SetField("openTool", "guide"); Call("ShowTab", Field("createTab"));
                     Save("guide");
                     var guideList = (ScrollableControl)Inner(Field("guidePage"), "list");
                     guideList.AutoScrollPosition = new Point(0, 3000);
@@ -131,7 +129,7 @@ static class ShotTest
                     Call("ShowTab", Field("communityTab"));
                     // the delete question, as a package's trash can asks it
                     ask = (Form)Activator.CreateInstance(form.GetType().Assembly.GetType("ExMoreStuff.DeleteDialog"),
-                        "Stage U01 - STG BLD Frozen No Reactions", "It's taken out of the game and out of EX More Stuff. Songs you put on U01 go with it.\n\nThe original mod file you added is untouched.");
+                        "Stage U01 - STG BLD Frozen No Reactions", "It's taken out of the game and out of EX More Stuff. Songs you put on U01 go with it.\n\nThe original mod file you added is untouched.", "Delete");   // (reflection fills no optional argument)
                     ask.Show(form);   // shot next step, once it has drawn (at once it comes out black)
                     break;
                 case 15:
@@ -149,13 +147,13 @@ static class ShotTest
                     Save(ask, "dock_dialog");
                     ask.Close();
                     Save("community_scrolled");
-                    ((Control)Inner(Field("communityPage"), "search")).Text = "akuma";   // the search waits 0.3 s for more typing
+                    SearchText(Field("communityPage"), "akuma");   // the search waits 0.3 s for more typing
                     break;
                 case 17:
                 {
                     Save("community_search");
                     var page15 = Field("communityPage");
-                    ((Control)Inner(page15, "search")).Text = "";
+                    SearchText(page15, "");
                     // the Character list, drawn on its own (it drops down in a window of its own), then Blanka picked
                     var pickerType = page15.GetType().Assembly.GetType("ExMoreStuff.CharacterPicker");
                     var picker = (Control)Activator.CreateInstance(pickerType, true);
@@ -209,7 +207,7 @@ static class ShotTest
                     var shot = new Bitmap(creators.Width, creators.Height);
                     creators.DrawToBitmap(shot, new Rectangle(0, 0, creators.Width, creators.Height));
                     shot.Save(Path.Combine(folder, "creator_picker.png"), ImageFormat.Png);
-                    Call("ShowTab", Field("aboutTab"));
+                    Call("ShowTab", Field("settingsTab"));
                     break;
                 }
                 case 22:
@@ -237,6 +235,13 @@ static class ShotTest
     static object Field(string name)
     {
         return form.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+    }
+
+    // Browse Mods' search: the shared SearchBox (its TextBox is Box)
+    static void SearchText(object page, string text)
+    {
+        object box = Inner(page, "searchBox");
+        ((Control)box.GetType().GetField("Box").GetValue(box)).Text = text;
     }
 
     static object Inner(object owner, string name)
