@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace ExMoreStuff
 {
     // The Character Studio's check and save (mockup StudioSave): what makes the costume safe online, each a line that holds
-    // or not (Studio.Checks), the colors still as the game's costume has them, then the 12 color pictures drawn and the
+    // or not (Studio.Checks), the colors still as the game's costume has them, then the color pictures drawn and the
     // costume put in the game or its zip saved for GameBanana.
     class StudioSave : Form
     {
@@ -53,7 +53,7 @@ namespace ExMoreStuff
             left.Controls.AddRange(new Control[] { keep, title, sub, Heading("Check"), summary, checks, untouched });
 
             var right = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Button, Padding = new Padding(16) };
-            var pictures = Note("12 color pictures drawn by EX More Stuff for character select go into it first.");
+            var pictures = Note(PerfTest.ColorCount + " color pictures drawn by EX More Stuff for character select go into it first.");
             var after = Note("Players without it see " + Fighters.Name(record.Item.Fighter) + "'s Original. Your studio file stays, so you can open it and change it again.");
             foreach (Label l in new[] { pictures, after, status }) l.MaximumSize = new Size(320, 0);
             foreach (FlatButton b in new[] { install, zip }) { b.Size = new Size(320, 40); b.Margin = new Padding(0, 6, 0, 6); }
@@ -132,7 +132,7 @@ namespace ExMoreStuff
             keep.Enabled = true;
             if (problem != null) { status.ForeColor = Theme.Warning; status.Text = "It wasn't saved: " + problem; zip.Enabled = ok; install.Enabled = ok && record.Source == Docked.Source; return; }
             status.ForeColor = Theme.GoodText;
-            status.Text = share ? "Saved " + Path.GetFileName(target) + ", its 12 color pictures in it." : "It's in your game, its 12 color pictures in its zip.";
+            status.Text = share ? "Saved " + Path.GetFileName(target) + ", its " + PerfTest.ColorCount + " color pictures in it." : "It's in your game, its " + PerfTest.ColorCount + " color pictures in its zip.";
             PutIn |= !share;
             zip.Enabled = true;
             install.Text = PutIn ? "It's in your game" : install.Text;

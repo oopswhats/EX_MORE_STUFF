@@ -1309,7 +1309,7 @@ namespace ExMoreStuff
             })).ToList();
         }
 
-        /// <summary>The 12 color pictures drawn (CostumeRender, never the game) and put into the costume's zip.</summary>
+        /// <summary>The color pictures (PerfTest.ColorCount, 1-10) drawn (CostumeRender, never the game) and put into the costume's zip.</summary>
         public static void Pictures(string game, Installed record, Action<string> say)
         {
             var files = Files(game, record);
