@@ -152,7 +152,7 @@ namespace ExMoreStuff
                     double shade = Math.Min(2.5, Math.Max(px[i * 4], Math.Max(px[i * 4 + 1], px[i * 4 + 2])) / mean), k = keep * shade + (1 - keep);
                     px[i * 4] = Byte(color.B * k); px[i * 4 + 1] = Byte(color.G * k); px[i * 4 + 2] = Byte(color.R * k);
                 }
-                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(dds)));
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(dds, px, area));
             }
             return col;
         }
@@ -191,7 +191,7 @@ namespace ExMoreStuff
                 if (px == null || from == null || sw != w || sh != h) continue;
                 byte[] area = Area(emo, fighter, part, t, w, h);
                 for (int i = 0; i < area.Length; i++) if (area[i] != 0) Buffer.BlockCopy(from, i * 4, px, i * 4, 4);
-                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(textures[t], px, area));
             }
             return col;
         }
@@ -314,7 +314,7 @@ namespace ExMoreStuff
                 if (px == null || (stock != null && (from == null || sw != w || sh != h))) continue;
                 byte[] area = Area(emo, fighter, part, t, w, h);
                 for (int i = 0; i < area.Length; i++) if (area[i] != 0) px[i * 4 + 3] = from != null ? from[i * 4 + 3] : (byte)255;
-                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(textures[t], px, area));
             }
             return col;
         }
@@ -496,6 +496,7 @@ namespace ExMoreStuff
                 byte[] px = format != null ? GameArt.DecodePixels(textures[t], out w, out h) : null;
                 byte[] from = stock != null && t < stock.Count && CostumeEdit.Format(stock[t]) != null ? GameArt.DecodePixels(stock[t], out sw, out sh) : null;
                 if (px == null || (color == Color.Empty && (from == null || sw != w || sh != h))) continue;
+                var area = new byte[w * h];   // what changed
                 foreach (TrimLine line in group)
                 {
                     bool glows = emm != null && IsGlowing(emm, line.Part);
@@ -505,12 +506,13 @@ namespace ExMoreStuff
                     for (int i = 0; i < w * h; i++)
                     {
                         if (under[i] == 0 && on[i] == 0) continue;
+                        area[i] = 255;
                         if (color == Color.Empty) { Buffer.BlockCopy(from, i * 4, px, i * 4, 4); continue; }
                         if (on[i] != 0) { px[i * 4] = hot.B; px[i * 4 + 1] = hot.G; px[i * 4 + 2] = hot.R; px[i * 4 + 3] = 255; }
                         else if (!glows) px[i * 4 + 3] = 0;   // Emission_PS: alpha 0 is the plain texture, unlit
                     }
                 }
-                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(textures[t], px, area));
             }
             return col;
         }

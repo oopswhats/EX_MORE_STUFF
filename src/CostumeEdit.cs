@@ -503,6 +503,46 @@ namespace ExMoreStuff
             }
         }
 
+        /// <summary>`dds` with its top level now `bgra` (the same size), encoded again only where `changed` (a byte a pixel,
+        /// nonzero) touches a 4x4 block, at every mip level; every other block kept byte for byte (the Character Studio's
+        /// edits touch a part of a texture: a whole 1024 x 1024 encode takes seconds).</summary>
+        public static byte[] Patched(byte[] dds, byte[] bgra, byte[] changed)
+        {
+            string format = Format(dds);
+            Size size = SizeOf(dds);
+            int mips = Mips(dds), block = format == "DXT1" ? 8 : 16;
+            bool dxt = format != null && format != "ARGB";
+            int bytes = 0;
+            for (int m = 0, lw = size.Width, lh = size.Height; m < mips; m++, lw = Math.Max(1, lw / 2), lh = Math.Max(1, lh / 2))
+                bytes += Math.Max(1, (lw + 3) / 4) * Math.Max(1, (lh + 3) / 4) * block;
+            if (!dxt || dds.Length < 128 + bytes) return Dds(bgra, size.Width, size.Height, format ?? "DXT5", mips);   // ponytail: 32-bit ones whole
+            var o = (byte[])dds.Clone();
+            byte[] level = bgra, mask = changed;
+            int at = 128, w = size.Width, h = size.Height;
+            for (int m = 0; m < mips; m++)
+            {
+                if (m > 0)
+                {
+                    level = Half(level, w, h);
+                    int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
+                    var half = new byte[nw * nh];
+                    for (int y = 0; y < nh; y++)
+                        for (int x = 0; x < nw; x++)
+                            for (int k = 0; k < 4 && half[y * nw + x] == 0; k++) half[y * nw + x] = mask[Math.Min(2 * y + k / 2, h - 1) * w + Math.Min(2 * x + k % 2, w - 1)];
+                    mask = half; w = nw; h = nh;
+                }
+                for (int by = 0; by < h; by += 4)
+                    for (int bx = 0; bx < w; bx += 4, at += block)
+                    {
+                        bool touched = false;
+                        for (int y = by; y < Math.Min(by + 4, h) && !touched; y++)
+                            for (int x = bx; x < Math.Min(bx + 4, w) && !touched; x++) touched = mask[y * w + x] != 0;
+                        if (touched) Buffer.BlockCopy(Block(level, w, h, bx, by, format), 0, o, at, block);
+                    }
+            }
+            return o;
+        }
+
         static byte[] Half(byte[] px, int w, int h)
         {
             int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
