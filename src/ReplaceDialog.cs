@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -26,7 +27,7 @@ namespace ExMoreStuff
                              Func<string, Image> picture, Func<string, string, string> problem, string about = null, string self = "Original", string thing = "stage")
         {
             use.Text = "Use this " + thing;
-            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + 36;
+            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + S(36);
             this.stage = stage;
             this.name = name;
             this.problem = problem;
@@ -35,30 +36,30 @@ namespace ExMoreStuff
             Font = Theme.Font(9f);
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            ClientSize = new Size(880, 650);
+            ClientSize = new Size(S(880), S(650));
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
 
-            var preview = new PictureBox { Image = picture(stage), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well, Bounds = new Rectangle(24, 24, 240, 135) };
-            var title = new Label { Text = "Replace " + name(stage), AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text, Location = new Point(284, 20) };
+            var preview = new PictureBox { Image = picture(stage), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well, Bounds = new Rectangle(S(24), S(24), S(240), S(135)) };
+            var title = new Label { Text = "Replace " + name(stage), AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text, Location = new Point(S(284), S(20)) };
             var aboutLabel = new Label
             {
                 Text = about ?? "Pick what you'd like to see whenever " + name(stage) + " is played. EX More Stuff puts a converted copy in its " +
                        "place; the game's own files are kept and come back when you choose the original again.\n\n" +
                        "Only you see it, online too: your opponent sees their own " + name(stage) + ". Its music stays the same.",
-                AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(286, 60, 570, 100),
+                AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(S(286), S(60), S(570), S(100)),
             };
 
-            var list = new ScrollList { Bounds = new Rectangle(14, 178, 852, 396), Padding = new Padding(2) };
+            var list = new ScrollList { Bounds = new Rectangle(S(14), S(178), S(852), S(396)), Padding = new Padding(S(2)) };
             AddTile(list, null, picture(stage), self, name(stage));
             foreach (string source in sources) AddTile(list, source, picture(source), null, name(source));
 
-            status.Bounds = new Rectangle(24, 590, 520, 44);
+            status.Bounds = new Rectangle(S(24), S(590), S(520), S(44));
             var cancel = new FlatButton("Cancel");
-            use.Location = new Point(ClientSize.Width - use.Width - 24, 594);
-            cancel.Location = new Point(use.Left - cancel.Width - 10, 594);
+            use.Location = new Point(ClientSize.Width - use.Width - S(24), S(594));
+            cancel.Location = new Point(use.Left - cancel.Width - S(10), S(594));
             cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; };
             use.Click += (s, e) => { if (use.Enabled) DialogResult = DialogResult.OK; };
             Controls.AddRange(new Control[] { preview, title, aboutLabel, list, status, cancel, use });
@@ -76,7 +77,7 @@ namespace ExMoreStuff
 
         void AddTile(ScrollList list, string code, Image picture, string note, string title)
         {
-            var tile = new StageTile { Code = code, Picture = picture, Note = note, Title = title, Size = new Size(194, 142), Margin = new Padding(6) };
+            var tile = new StageTile { Code = code, Picture = picture, Note = note, Title = title, Size = new Size(S(194), S(142)), Margin = new Padding(S(6)) };
             tile.Click += (s, e) => Pick(code);
             tiles.Add(tile);
             list.Controls.Add(tile);
@@ -130,32 +131,32 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            int pictureHeight = (Width - 2) * 9 / 16;
-            var card = new RectangleF(1, 1, Width - 3, Height - 3);
-            using (var path = Theme.Rounded(card, 8))
+            int pictureHeight = (Width - S(2)) * 9 / 16;
+            var card = new RectangleF(1, 1, Width - S(3), Height - S(3));
+            using (var path = Theme.Rounded(card, S(8)))
             {
                 using (var fill = new SolidBrush(hover && Enabled ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
                 g.SetClip(path);
-                var picture = new Rectangle(1, 1, Width - 2, pictureHeight);
+                var picture = new Rectangle(1, 1, Width - S(2), pictureHeight);
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 if (Picture != null) Theme.Fit(g, Picture, picture, false);
                 if (!Enabled) using (var dim = new SolidBrush(Color.FromArgb(170, Theme.Base))) g.FillRectangle(dim, ClientRectangle);
                 g.ResetClip();
                 Color line = Selected ? Theme.Accent : hover && Enabled ? Color.FromArgb(120, Theme.Accent) : Theme.Line;
-                using (var pen = new Pen(line, Selected ? 2.5f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(line, Selected ? S(2.5f) : 1f)) g.DrawPath(pen, path);
             }
             if (Note != null)
             {
                 Font font = Theme.Bold(8f);
-                int w = TextRenderer.MeasureText(Note, font).Width + 10;
-                var pill = new RectangleF(8, 8, w, 20);
-                using (var path = Theme.Rounded(pill, 10))
+                int w = TextRenderer.MeasureText(Note, font).Width + S(10);
+                var pill = new RectangleF(S(8), S(8), w, S(20));
+                using (var path = Theme.Rounded(pill, S(10)))
                 using (var brush = new SolidBrush(Color.FromArgb(220, Theme.Well)))
                     g.FillPath(brush, path);
                 Theme.Draw(g, Note, font, Theme.Text, Rectangle.Round(pill), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             Theme.Draw(g, Title, Selected ? Theme.Bold(9f) : Theme.Font(9f), Enabled ? (Selected ? Theme.AccentHover : Theme.Text) : Theme.Muted,
-                new Rectangle(8, pictureHeight + 2, Width - 16, Height - pictureHeight - 4), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                new Rectangle(S(8), pictureHeight + S(2), Width - S(16), Height - pictureHeight - S(4)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 }

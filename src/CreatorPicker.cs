@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -27,7 +28,8 @@ namespace ExMoreStuff
         readonly List<Row> rows;
         readonly int favoritesCount;
 
-        const int ListWidth = 360, RowHeight = 40, Pad = 12, Header = 50, MostRows = 12;
+        const int MostRows = 12;
+        static readonly int ListWidth = S(360), RowHeight = S(40), Pad = S(12), Header = S(50);
         int hover = -1, scroll;
         bool overHeart;
 
@@ -43,9 +45,9 @@ namespace ExMoreStuff
         int Places { get { return rows.Count + 1; } }   // Favorites, then the creators
         int Shown { get { return Math.Min(MostRows, Places); } }
 
-        Rectangle Cell(int place) { return new Rectangle(Pad, Header + (place - scroll) * RowHeight, Width - Pad * 2, RowHeight - 4); }
+        Rectangle Cell(int place) { return new Rectangle(Pad, Header + (place - scroll) * RowHeight, Width - Pad * 2, RowHeight - S(4)); }
 
-        static Rectangle HeartArea(Rectangle cell) { return new Rectangle(cell.Right - 32, cell.Y, 28, cell.Height); }
+        static Rectangle HeartArea(Rectangle cell) { return new Rectangle(cell.Right - S(32), cell.Y, S(28), cell.Height); }
 
         int At(Point p)
         {
@@ -94,8 +96,8 @@ namespace ExMoreStuff
             Smooth(g);
             using (var fill = new SolidBrush(Theme.Strip)) g.FillRectangle(fill, ClientRectangle);
             using (var pen = new Pen(Theme.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-            Theme.Draw(g, "Creators", Theme.Bold(13f), Theme.Text, new Rectangle(Pad + 4, 12, 300, 30), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, Pad, Header - 8, Width - Pad, Header - 8);
+            Theme.Draw(g, "Creators", Theme.Bold(13f), Theme.Text, new Rectangle(Pad + S(4), S(12), S(300), S(30)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, Pad, Header - S(8), Width - Pad, Header - S(8));
             for (int place = scroll; place < Math.Min(Places, scroll + Shown); place++)
             {
                 Rectangle cell = Cell(place);
@@ -103,15 +105,15 @@ namespace ExMoreStuff
                 string key = row != null ? row.Key : FavoritesKey;
                 bool chosen = key == Selected;
                 if (chosen || place == hover)
-                    using (var path = Theme.Rounded(cell, 8))
+                    using (var path = Theme.Rounded(cell, S(8)))
                     using (var brush = new SolidBrush(chosen ? Color.FromArgb(70, Theme.Accent) : Color.FromArgb(22, 255, 255, 255)))
                     {
                         g.FillPath(brush, path);
                         if (chosen) using (var pen = new Pen(Theme.Accent)) g.DrawPath(pen, path);
                     }
                 // the picture on the left: the creator's profile picture, or a heart for Favorites
-                var face = new Rectangle(cell.X + 6, cell.Y + 3, cell.Height - 6, cell.Height - 6);
-                using (var path = Theme.Rounded(face, 6))
+                var face = new Rectangle(cell.X + S(6), cell.Y + S(3), cell.Height - S(6), cell.Height - S(6));
+                using (var path = Theme.Rounded(face, S(6)))
                 {
                     using (var well = new SolidBrush(Theme.Well)) g.FillPath(well, path);
                     Image picture = row != null && !string.IsNullOrEmpty(row.Picture) && Picture != null ? Picture(row.Picture) : null;
@@ -129,15 +131,15 @@ namespace ExMoreStuff
                 }
                 int count = row != null ? row.Count : favoritesCount;
                 Theme.Draw(g, row != null ? row.Name : "Favorites", Theme.Bold(10f), row != null || count > 0 ? Theme.Text : Theme.Muted,
-                           new Rectangle(face.Right + 10, cell.Y, cell.Width - face.Width - 96, cell.Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                Theme.Draw(g, count.ToString(), Theme.Font(9f), chosen ? Theme.AccentHover : Theme.Muted, new Rectangle(cell.Right - 76, cell.Y, 36, cell.Height),
+                           new Rectangle(face.Right + S(10), cell.Y, cell.Width - face.Width - S(96), cell.Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                Theme.Draw(g, count.ToString(), Theme.Font(9f), chosen ? Theme.AccentHover : Theme.Muted, new Rectangle(cell.Right - S(76), cell.Y, S(36), cell.Height),
                            TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
                 if (row != null) HeartButton.Draw(g, HeartArea(cell), row.Favorite, place == hover && overHeart, 11f);
             }
             if (Places > Shown)   // a thin bar showing where in a long list this is
             {
-                int track = Shown * RowHeight, bar = Math.Max(20, track * Shown / Places), at = Header + (track - bar) * scroll / (Places - Shown);
-                using (var brush = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(brush, Width - 6, at, 3, bar);
+                int track = Shown * RowHeight, bar = Math.Max(S(20), track * Shown / Places), at = Header + (track - bar) * scroll / (Places - Shown);
+                using (var brush = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(brush, Width - S(6), at, S(3), bar);
             }
         }
 
@@ -149,7 +151,7 @@ namespace ExMoreStuff
             drop.Items.Add(host);
             picker.Picked += key => { drop.Close(); picked(key); };
             drop.Closed += (s, e) => CharacterPicker.BeginDispose(drop);
-            drop.Show(under, new Point(0, under.Height + 4));
+            drop.Show(under, new Point(0, under.Height + S(4)));
             picker.Focus();   // so the mouse wheel scrolls it
             return drop;
         }

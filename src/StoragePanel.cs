@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -127,7 +128,7 @@ namespace ExMoreStuff
         {
             stale = false;
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             long other;
             var uses = Gather(out other);
             long largest = uses.Count > 0 ? uses[0].Total : 1;
@@ -141,7 +142,7 @@ namespace ExMoreStuff
             foreach (Use u in uses)
                 controls.Add(new StorageRow
                 {
-                    Size = new Size(width, 64), Margin = new Padding(6, 3, 6, 3),
+                    Size = new Size(width, S(64)), Margin = new Padding(S(6), S(3), S(6), S(3)),
                     Title = u.Title, Kind = u.Kind, Bytes = u.Total, Share = u.Total / (double)Math.Max(1, largest),
                 });
             list.SuspendLayout();
@@ -166,8 +167,8 @@ namespace ExMoreStuff
 
         static ShadowLabel Line(string text, int width, Font font, Color color)
         {
-            var line = new ShadowLabel { Text = text, ForeColor = color, Font = font, Margin = new Padding(8, 4, 8, 6) };
-            line.Size = new Size(width - 16, TextRenderer.MeasureText(text, font, new Size(width - 18, 0), TextFormatFlags.WordBreak).Height + 6);
+            var line = new ShadowLabel { Text = text, ForeColor = color, Font = font, Margin = new Padding(S(8), S(4), S(8), S(6)) };
+            line.Size = new Size(width - S(16), TextRenderer.MeasureText(text, font, new Size(width - S(18), 0), TextFormatFlags.WordBreak).Height + S(6));
             return line;
         }
     }
@@ -183,18 +184,18 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 9))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(9)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            int right = Width - 124;
-            Theme.Draw(g, Title, Theme.Bold(10f), Theme.Text, new Rectangle(14, 8, right - 24, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Kind, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 30, right - 24, 16), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            var track = new RectangleF(14, Height - 13, right - 24, 4);
+            int right = Width - S(124);
+            Theme.Draw(g, Title, Theme.Bold(10f), Theme.Text, new Rectangle(S(14), S(8), right - S(24), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Kind, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(30), right - S(24), S(16)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            var track = new RectangleF(S(14), Height - S(13), right - S(24), S(4));
             using (var back = new SolidBrush(Theme.Well)) g.FillRectangle(back, track);
             using (var bar = new SolidBrush(Theme.Accent)) g.FillRectangle(bar, track.X, track.Y, (float)(track.Width * Math.Max(0.01, Math.Min(1, Share))), track.Height);
-            Theme.Draw(g, StoragePanel.Megabytes(Bytes), Theme.Bold(11f), Theme.Text, new Rectangle(right, 0, 110, Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, StoragePanel.Megabytes(Bytes), Theme.Bold(11f), Theme.Text, new Rectangle(right, 0, S(110), Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
     }
 }

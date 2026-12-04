@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -24,19 +25,19 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int width = 560;
+            int width = S(560);
             string text = what;
-            int height = TextRenderer.MeasureText(text, Theme.Font(9.5f), new Size(width - 44, 0), TextFormatFlags.WordBreak).Height + 8;
-            ClientSize = new Size(width, 60 + height + 66);
+            int height = TextRenderer.MeasureText(text, Theme.Font(9.5f), new Size(width - S(44), 0), TextFormatFlags.WordBreak).Height + S(8);
+            ClientSize = new Size(width, S(60) + height + S(66));
 
             var heading = new Label { Text = verb + " " + title + "?", AutoSize = false, AutoEllipsis = true, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text,
-                                      Bounds = new Rectangle(22, 18, width - 44, 30) };
-            var about = new Label { Text = text, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(22, 54, width - 44, height) };
+                                      Bounds = new Rectangle(S(22), S(18), width - S(44), S(30)) };
+            var about = new Label { Text = text, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted, Bounds = new Rectangle(S(22), S(54), width - S(44), height) };
             var cancel = new FlatButton("Cancel");
             var delete = new FlatButton(verb, true);
-            int top = ClientSize.Height - 54;
-            delete.Location = new Point(width - 22 - delete.Width, top);
-            cancel.Location = new Point(delete.Left - 10 - cancel.Width, top);
+            int top = ClientSize.Height - S(54);
+            delete.Location = new Point(width - S(22) - delete.Width, top);
+            cancel.Location = new Point(delete.Left - S(10) - cancel.Width, top);
             delete.Click += (s, e) => { Picked = Choice.Delete; DialogResult = DialogResult.OK; };
             cancel.Click += (s, e) => { Picked = Choice.Cancel; DialogResult = DialogResult.Cancel; };
             Controls.AddRange(new Control[] { heading, about, delete, cancel });

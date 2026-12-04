@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -47,43 +48,43 @@ namespace ExMoreStuff
             Font = Theme.Font(9f);
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            ClientSize = new Size(1160, 820);
-            MinimumSize = new Size(900, 700);
+            ClientSize = new Size(S(1160), S(820));
+            MinimumSize = new Size(S(900), S(700));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
 
-            var panel = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Theme.Card, Padding = new Padding(22) };
+            var panel = new Panel { Dock = DockStyle.Right, Width = S(380), BackColor = Theme.Card, Padding = new Padding(S(22)) };
             var left = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Well };
             picture.Dock = DockStyle.Fill;
             info.Dock = DockStyle.Bottom;
-            info.Height = 30;
-            info.Padding = new Padding(14, 0, 0, 8);
+            info.Height = S(30);
+            info.Padding = new Padding(S(14), 0, 0, S(8));
             left.Controls.Add(picture);
             left.Controls.Add(info);
 
-            int y = 22, x = 22, w = panel.Width - 44;
-            panel.Controls.Add(Small("Color", x, y)); y += 24;
-            int cell = (w - 5 * 6) / 6;
+            int y = S(22), x = S(22), w = panel.Width - S(44);
+            panel.Controls.Add(Small("Color", x, y)); y += S(24);
+            int cell = (w - 5 * S(6)) / 6;
             for (int i = 0; i < colorButtons.Length; i++)
             {
                 int c = i + 1;
-                var b = new FlatButton(c.ToString()) { Size = new Size(cell, 40), Location = new Point(x + i % 6 * (cell + 6), y + i / 6 * 46) };
+                var b = new FlatButton(c.ToString()) { Size = new Size(cell, S(40)), Location = new Point(x + i % 6 * (cell + S(6)), y + i / 6 * S(46)) };
                 b.Click += (s, e) => { color = c; Changed(); };
                 colorButtons[i] = b;
                 panel.Controls.Add(b);
             }
-            y += 2 * 46 + 12;
-            panel.Controls.Add(Small("Stance", x, y)); y += 24;
-            stance.Bounds = new Rectangle(x, y, w, 30);
+            y += 2 * S(46) + S(12);
+            panel.Controls.Add(Small("Stance", x, y)); y += S(24);
+            stance.Bounds = new Rectangle(x, y, w, S(30));
             stance.DrawMode = DrawMode.OwnerDrawFixed;   // in the app's colors, the box and its list
-            stance.ItemHeight = 24;
+            stance.ItemHeight = S(24);
             stance.DrawItem += (s, e) =>
             {
                 if (e.Index < 0) return;
                 bool lit = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
                 using (var back = new SolidBrush(lit ? Theme.ButtonHover : Theme.Button)) e.Graphics.FillRectangle(back, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, stance.Items[e.Index].ToString(), stance.Font, Rectangle.Inflate(e.Bounds, -6, 0), stance.Enabled ? Theme.Text : Theme.Muted,
+                TextRenderer.DrawText(e.Graphics, stance.Items[e.Index].ToString(), stance.Font, Rectangle.Inflate(e.Bounds, -S(6), 0), stance.Enabled ? Theme.Text : Theme.Muted,
                                       TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
             stance.SelectedIndexChanged += (s, e) =>
@@ -94,38 +95,38 @@ namespace ExMoreStuff
                 loading = false;
                 Changed();
             };
-            panel.Controls.Add(stance); y += 46;
+            panel.Controls.Add(stance); y += S(46);
             panel.Controls.Add(Small("Frame", x, y));
-            frameText.Bounds = new Rectangle(x + w - 160, y, 160, 22); frameText.TextAlign = ContentAlignment.TopRight;
-            panel.Controls.Add(frameText); y += 24;
-            frame.Bounds = new Rectangle(x, y, w, 28);
+            frameText.Bounds = new Rectangle(x + w - S(160), y, S(160), S(22)); frameText.TextAlign = ContentAlignment.TopRight;
+            panel.Controls.Add(frameText); y += S(24);
+            frame.Bounds = new Rectangle(x, y, w, S(28));
             frame.ValueChanged += Moved;
-            panel.Controls.Add(frame); y += 44;
+            panel.Controls.Add(frame); y += S(44);
             panel.Controls.Add(Small("Turn", x, y));
-            turnText.Bounds = new Rectangle(x + w - 220, y, 220, 22); turnText.TextAlign = ContentAlignment.TopRight;
-            panel.Controls.Add(turnText); y += 24;
-            turn.Bounds = new Rectangle(x, y, w, 28);
+            turnText.Bounds = new Rectangle(x + w - S(220), y, S(220), S(22)); turnText.TextAlign = ContentAlignment.TopRight;
+            panel.Controls.Add(turnText); y += S(24);
+            turn.Bounds = new Rectangle(x, y, w, S(28));
             turn.Value = (int)CostumeRender.YawDegrees;
             turn.ValueChanged += Moved;
-            panel.Controls.Add(turn); y += 44;
-            panel.Controls.Add(Small("Side", x, y)); y += 24;
-            side1.Bounds = new Rectangle(x, y, (w - 6) / 2, 40);
-            side2.Bounds = new Rectangle(x + (w - 6) / 2 + 6, y, (w - 6) / 2, 40);
+            panel.Controls.Add(turn); y += S(44);
+            panel.Controls.Add(Small("Side", x, y)); y += S(24);
+            side1.Bounds = new Rectangle(x, y, (w - S(6)) / 2, S(40));
+            side2.Bounds = new Rectangle(x + (w - S(6)) / 2 + S(6), y, (w - S(6)) / 2, S(40));
             side1.Click += (s, e) => { mirror = true; Changed(); };
             side2.Click += (s, e) => { mirror = false; Changed(); };
             panel.Controls.Add(side1); panel.Controls.Add(side2);
 
             foreach (FlatButton b in new[] { saveAll, save, reset })
             {
-                b.Size = new Size(w, 40);
+                b.Size = new Size(w, S(40));
                 b.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
                 panel.Controls.Add(b);
             }
             panel.Layout += (s, e) =>
             {
-                saveAll.Location = new Point(x, panel.ClientSize.Height - 22 - 40);
-                save.Location = new Point(x, saveAll.Top - 48);
-                reset.Location = new Point(x, save.Top - 56);
+                saveAll.Location = new Point(x, panel.ClientSize.Height - S(22) - S(40));
+                save.Location = new Point(x, saveAll.Top - S(48));
+                reset.Location = new Point(x, save.Top - S(56));
             };
             reset.Click += (s, e) =>
             {
@@ -144,7 +145,7 @@ namespace ExMoreStuff
             picture.Cursor = Cursors.SizeWE;
             picture.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && turn.Enabled) { dragX = e.X; dragTurn = turn.Value; } };
             picture.MouseUp += (s, e) => dragX = -1;
-            picture.MouseMove += (s, e) => { if (dragX >= 0) turn.Value = ((dragTurn - (e.X - dragX) / 2) % 360 + 360) % 360; };
+            picture.MouseMove += (s, e) => { if (dragX >= 0) turn.Value = ((dragTurn - (e.X - dragX) / S(2)) % 360 + 360) % 360; };
 
             Controls.Add(left);
             Controls.Add(panel);
@@ -154,7 +155,7 @@ namespace ExMoreStuff
 
         static Label Small(string text, int x = 0, int y = 0)
         {
-            return new Label { Text = text, AutoSize = false, Bounds = new Rectangle(x, y, 200, 22), BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9.5f) };
+            return new Label { Text = text, AutoSize = false, Bounds = new Rectangle(x, y, S(200), S(22)), BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9.5f) };
         }
 
         int Frames(int animation) { return animation >= 0 && animation < animations.Count ? animations[animation].Value : 1; }
@@ -337,8 +338,9 @@ namespace ExMoreStuff
     // its card's picture. Only the last costume and color asked are drawn.
     class CostumePreview : Clear
     {
-        public const int PaneWidth = 380;
-        const int Gap = 20, Pad = 16, DrawWidth = 450, DrawHeight = 600;
+        public static readonly int PaneWidth = S(380);
+        const int DrawWidth = 450, DrawHeight = 600;
+        static readonly int Gap = S(20), Pad = S(16);
         readonly Label name = new Label { AutoEllipsis = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(11f) };
         readonly Label info = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9f) };
         readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well };
@@ -387,20 +389,20 @@ namespace ExMoreStuff
             base.OnLayout(e);
             if (colorButtons[colorButtons.Length - 1] == null) return;   // still being made
             int x = Gap + Pad, w = Width - x - Pad, y = Pad;
-            name.Bounds = new Rectangle(x, y, w - 70, 26);
-            info.Bounds = new Rectangle(x + w - 70, y + 4, 70, 22);
+            name.Bounds = new Rectangle(x, y, w - S(70), S(26));
+            info.Bounds = new Rectangle(x + w - S(70), y + S(4), S(70), S(22));
             info.TextAlign = ContentAlignment.MiddleRight;
-            int cell = (w - 5 * 6) / 6, below = 2 * 42 + 12 + 36 + Pad;
-            picture.Bounds = new Rectangle(x, y + 36, w, Math.Max(120, Height - Gap - y - 36 - below - 12));
+            int cell = (w - 5 * S(6)) / 6, below = S(2 * 42 + 12 + 36) + Pad;
+            picture.Bounds = new Rectangle(x, y + S(36), w, Math.Max(S(120), Height - Gap - y - S(36) - below - S(12)));
             for (int i = 0; i < colorButtons.Length; i++)
-                colorButtons[i].Bounds = new Rectangle(x + i % 6 * (cell + 6), picture.Bottom + 12 + i / 6 * 42, cell, 36);
-            view.Location = new Point(x, picture.Bottom + 12 + 2 * 42 + 6);
+                colorButtons[i].Bounds = new Rectangle(x + i % 6 * (cell + S(6)), picture.Bottom + S(12) + i / 6 * S(42), cell, S(36));
+            view.Location = new Point(x, picture.Bottom + S(12) + 2 * S(42) + S(6));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Smooth(e.Graphics);
-            using (var path = Theme.Rounded(new RectangleF(Gap, 0, Width - Gap - 1, Height - Gap), 12))
+            using (var path = Theme.Rounded(new RectangleF(Gap, 0, Width - Gap - 1, Height - Gap), S(12)))
             using (var fill = new SolidBrush(Theme.Card)) e.Graphics.FillPath(fill, path);
         }
 
@@ -495,11 +497,11 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             Smooth(g);
             float r = Height / 2f, cx = r + (maximum == 0 ? 0 : (Width - Height) * (float)value / maximum);
-            using (var track = Theme.Rounded(new RectangleF(r, r - 3, Width - Height, 6), 3))
+            using (var track = Theme.Rounded(new RectangleF(r, r - S(3), Width - Height, S(6)), S(3)))
             using (var brush = new SolidBrush(Theme.Button)) g.FillPath(brush, track);
-            using (var brush = new SolidBrush(Enabled ? Theme.Accent : Theme.Off)) g.FillRectangle(brush, r, r - 3, cx - r, 6);
-            using (var brush = new SolidBrush(Enabled ? (Focused ? Theme.AccentHover : Theme.Accent) : Theme.Off)) g.FillEllipse(brush, cx - r + 4, 4, Height - 8, Height - 8);
-            if (Focused) using (var pen = new Pen(Theme.Text, 1.5f)) g.DrawEllipse(pen, cx - r + 3, 3, Height - 6, Height - 6);
+            using (var brush = new SolidBrush(Enabled ? Theme.Accent : Theme.Off)) g.FillRectangle(brush, r, r - S(3), cx - r, S(6));
+            using (var brush = new SolidBrush(Enabled ? (Focused ? Theme.AccentHover : Theme.Accent) : Theme.Off)) g.FillEllipse(brush, cx - r + S(4), S(4), Height - S(8), Height - S(8));
+            if (Focused) using (var pen = new Pen(Theme.Text, 1.5f)) g.DrawEllipse(pen, cx - r + S(3), S(3), Height - S(6), Height - S(6));
         }
     }
 }

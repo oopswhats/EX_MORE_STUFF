@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -17,7 +18,7 @@ namespace ExMoreStuff
         string game;
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
         readonly FlatButton import = new FlatButton("Import old mods", true);
-        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
+        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)) };
         List<ModScan.Found> found = new List<ModScan.Found>();
         int filledWidth;
         bool stale, scanning;
@@ -39,10 +40,10 @@ namespace ExMoreStuff
         public OldModsPanel()
         {
             Controls.Add(list);
-            import.Margin = new Padding(8, 4, 8, 8);
+            import.Margin = new Padding(S(8), S(4), S(8), S(8));
             import.Click += async (s, e) => await Import();
-            fixFolder.Margin = new Padding(8, 4, 8, 4);
-            stop.Margin = new Padding(8, 4, 8, 4);
+            fixFolder.Margin = new Padding(S(8), S(4), S(8), S(4));
+            stop.Margin = new Padding(S(8), S(4), S(8), S(4));
             fixFolder.Click += async (s, e) => await FixFolder();
             stop.Click += (s, e) =>
             {
@@ -185,7 +186,7 @@ namespace ExMoreStuff
         void Show(List<ModScan.Found> mods)
         {
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             int stages = mods.Count(m => m.Kind == ModScan.Kind.Stage), costumes = mods.Count(m => m.Kind == ModScan.Kind.Costume);
             var controls = new List<Control>
             {
@@ -196,20 +197,20 @@ namespace ExMoreStuff
             };
             import.Enabled = stages + costumes > 0;
             import.Text = stages + costumes > 0 ? "Import legacy mods (" + (stages + costumes) + ")" : "Import legacy mods";
-            import.Width = TextRenderer.MeasureText(import.Text, import.Font).Width + 36;
+            import.Width = TextRenderer.MeasureText(import.Text, import.Font).Width + S(36);
             controls.Add(import);
             controls.Add(ShadowLabel.Note("Or a folder of mods you downloaded (zip, rar or 7z files): each is checked, fixed where it can be, and added " +
                                           "to EX More Stuff. One that can't be fixed is switched off, so it can't make online matches go out of sync.", width));
             fixFolder.Enabled = !stop.Visible;
             controls.Add(fixFolder);
             controls.Add(stop);
-            status.Width = width - 16;
+            status.Width = width - S(16);
             controls.Add(status);
             if (mods.Count == 0 && !scanning) controls.Add(ShadowLabel.Note("No legacy mods found: everything in the game's folders is the game's own or EX More Stuff's.", width));
             foreach (var m in mods)
                 controls.Add(new OldModRow
                 {
-                    Size = new Size(width, 64), Margin = new Padding(6, 3, 6, 3), Title = m.What,
+                    Size = new Size(width, S(64)), Margin = new Padding(S(6), S(3), S(6), S(3)), Title = m.What,
                     Detail = m.Files.Count + " file" + (m.Files.Count > 1 ? "s" : "") + "   ·   " + m.Files[0] + (m.Files.Count > 1 ? " ..." : "") + "   ·   " + m.Newest.ToString("d MMM yyyy"),
                     State = m.CanImport ? (m.Kind == ModScan.Kind.Stage ? "Stage: can be imported" : "Costume: can be imported") : "Stays as it is",
                     CanImport = m.CanImport,
@@ -230,7 +231,7 @@ namespace ExMoreStuff
                     string where = record.Item.IsStage ? "Stage " + record.Item.Code : Fighters.Name(record.Item.Fighter) + " " + record.Item.Slot.ToString("D2");
                     var row = new ImportedRow
                     {
-                        Size = new Size(width, 64), Margin = new Padding(6, 3, 6, 3), Title = record.Shown ?? record.Item.Name,
+                        Size = new Size(width, S(64)), Margin = new Padding(S(6), S(3), S(6), S(3)), Title = record.Shown ?? record.Item.Name,
                         Detail = can ? where : where + "   ·   Its original files aren't in Mods\\Legacy mods backup any more",
                     };
                     row.PutBack.Enabled = can;
@@ -335,39 +336,39 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int width = 600, pad = 22;
+            int width = S(600), pad = S(22);
             const int shown = 10;   // more than this: "and N more"
             string list = string.Join("\n", mods.Take(shown).Select(m => "    " + m)) + (mods.Count > shown ? "\n    and " + (mods.Count - shown) + " more" : "");
             string moved = "Their files will be moved to EX More Stuff's folders: each becomes a package in Mods, and its original files go to Mods\\Legacy mods backup.";
             Func<string, Font, int, int> tall = (t, f, w) => TextRenderer.MeasureText(t, f, new Size(w, 0), TextFormatFlags.WordBreak).Height;
-            int y = 18;
+            int y = S(18);
             var heading = new Label { Text = "Manage your legacy DLC as...", AutoSize = false, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text,
-                                      Bounds = new Rectangle(pad, y, width - 2 * pad, 30) };
-            y += 38;
+                                      Bounds = new Rectangle(pad, y, width - 2 * pad, S(30)) };
+            y += S(38);
             var names = new Label { Text = list, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Text,
-                                    Bounds = new Rectangle(pad, y, width - 2 * pad, tall(list, Theme.Font(9.5f), width - 2 * pad) + 4) };
-            y = names.Bottom + 8;
+                                    Bounds = new Rectangle(pad, y, width - 2 * pad, tall(list, Theme.Font(9.5f), width - 2 * pad) + S(4)) };
+            y = names.Bottom + S(8);
             var move = new Label { Text = moved, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Muted,
-                                   Bounds = new Rectangle(pad, y, width - 2 * pad, tall(moved, Theme.Font(9.5f), width - 2 * pad) + 4) };
-            y = move.Bottom + 18;
+                                   Bounds = new Rectangle(pad, y, width - 2 * pad, tall(moved, Theme.Font(9.5f), width - 2 * pad) + S(4)) };
+            y = move.Bottom + S(18);
             // the two choices side by side, each with what it means under it
-            int column = (width - 2 * pad - 16) / 2;
+            int column = (width - 2 * pad - S(16)) / 2;
             var replaced = new FlatButton("Replaced Content", true) { Width = column, Location = new Point(pad, y) };
-            var bonus = new FlatButton("Only As Bonus Content") { Width = column, Location = new Point(pad + column + 16, y) };
+            var bonus = new FlatButton("Only As Bonus Content") { Width = column, Location = new Point(pad + column + S(16), y) };
             const string replacedText = "Your content replaces original SF4 Costumes and Stages", bonusText = "Your content becomes bonus items during rollback games.";   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
-            int under = Math.Max(tall(replacedText, Theme.Font(9f), column), tall(bonusText, Theme.Font(9f), column)) + 4;
+            int under = Math.Max(tall(replacedText, Theme.Font(9f), column), tall(bonusText, Theme.Font(9f), column)) + S(4);
             var replacedAbout = new Label { Text = replacedText, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9f), ForeColor = Theme.Muted,
-                                            TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(pad, replaced.Bottom + 6, column, under) };
+                                            TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(pad, replaced.Bottom + S(6), column, under) };
             var bonusAbout = new Label { Text = bonusText, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9f), ForeColor = Theme.Muted,
-                                         TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(bonus.Left, bonus.Bottom + 6, column, under) };
-            y = replacedAbout.Bottom + 14;
+                                         TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(bonus.Left, bonus.Bottom + S(6), column, under) };
+            y = replacedAbout.Bottom + S(14);
             const string anyTime = "Your content can be set to Replaced or not at any time with EXMS";
             var note = new Label { Text = anyTime, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9f), ForeColor = Theme.Muted,
-                                   TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(pad, y, width - 2 * pad, tall(anyTime, Theme.Font(9f), width - 2 * pad) + 4) };
-            y = note.Bottom + 14;
+                                   TextAlign = ContentAlignment.TopCenter, Bounds = new Rectangle(pad, y, width - 2 * pad, tall(anyTime, Theme.Font(9f), width - 2 * pad) + S(4)) };
+            y = note.Bottom + S(14);
             var cancel = new FlatButton("Cancel");
             cancel.Location = new Point(width - pad - cancel.Width, y);
-            ClientSize = new Size(width, cancel.Bottom + 18);
+            ClientSize = new Size(width, cancel.Bottom + S(18));
             replaced.Click += (s, e) => { Picked = Choice.Replaced; DialogResult = DialogResult.OK; };
             bonus.Click += (s, e) => { Picked = Choice.Bonus; DialogResult = DialogResult.OK; };
             cancel.Click += (s, e) => { Picked = Choice.Cancel; DialogResult = DialogResult.Cancel; };
@@ -394,21 +395,21 @@ namespace ExMoreStuff
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            PutBack.Location = new Point(Width - 16 - PutBack.Width, (Height - PutBack.Height) / 2);
+            PutBack.Location = new Point(Width - S(16) - PutBack.Width, (Height - PutBack.Height) / 2);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            int right = PutBack.Left - 12;
-            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(14, 10, right - 14, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 34, right - 14, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            int right = PutBack.Left - S(12);
+            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(S(14), S(10), right - S(14), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(34), right - S(14), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -434,26 +435,26 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int width = 520, pad = 22;
+            int width = S(520), pad = S(22);
             Picked = 1;   // Cancel: only the one already done
             Func<int, string> time = n => FixTime((n - 1) * secondsEach);
             var heading = new Label { Text = "Found " + found + " mods in " + folder, AutoSize = false, AutoEllipsis = true, BackColor = Color.Transparent, Font = Theme.Bold(13f),
-                                      ForeColor = Theme.Text, Bounds = new Rectangle(pad, 18, width - 2 * pad, 30) };
+                                      ForeColor = Theme.Text, Bounds = new Rectangle(pad, S(18), width - 2 * pad, S(30)) };
             var about = new Label { Text = "Checking all " + found + " takes " + time(found) + " on this PC.", AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f),
-                                    ForeColor = Theme.Muted, Bounds = new Rectangle(pad, 56, width - 2 * pad, 22) };
-            var check = new Label { Text = "Check", AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(10f), ForeColor = Theme.Text, Location = new Point(pad, 96) };
-            var count = new NumericUpDown { Minimum = 1, Maximum = found, Value = found, Width = 70, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Bold(10f),
-                                            BorderStyle = BorderStyle.FixedSingle, TextAlign = HorizontalAlignment.Center, Location = new Point(pad + 52, 93) };
-            var ofThem = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(10f), ForeColor = Theme.Text, Location = new Point(count.Right + 8, 96) };
+                                    ForeColor = Theme.Muted, Bounds = new Rectangle(pad, S(56), width - 2 * pad, S(22)) };
+            var check = new Label { Text = "Check", AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(10f), ForeColor = Theme.Text, Location = new Point(pad, S(96)) };
+            var count = new NumericUpDown { Minimum = 1, Maximum = found, Value = found, Width = S(70), BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Bold(10f),
+                                            BorderStyle = BorderStyle.FixedSingle, TextAlign = HorizontalAlignment.Center, Location = new Point(pad + S(52), S(93)) };
+            var ofThem = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Font(10f), ForeColor = Theme.Text, Location = new Point(count.Right + S(8), S(96)) };
             Action said = () => ofThem.Text = "of them: " + time((int)count.Value);
             said();
             count.ValueChanged += (s, e) => said();
             var go = new FlatButton("Check", true);
             var cancel = new FlatButton("Cancel");
-            int top = 140;
+            int top = S(140);
             go.Location = new Point(width - pad - go.Width, top);
-            cancel.Location = new Point(go.Left - 10 - cancel.Width, top);
-            ClientSize = new Size(width, go.Bottom + 18);
+            cancel.Location = new Point(go.Left - S(10) - cancel.Width, top);
+            ClientSize = new Size(width, go.Bottom + S(18));
             go.Click += (s, e) => { Picked = (int)count.Value; DialogResult = DialogResult.OK; };
             cancel.Click += (s, e) => { Picked = 1; DialogResult = DialogResult.Cancel; };
             AcceptButton = null;
@@ -490,15 +491,15 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            int right = Width - 16;
-            Theme.Draw(g, State, Theme.Bold(9f), CanImport ? Theme.GoodText : Theme.Muted, new Rectangle(right - 220, 10, 220, 22), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(14, 10, right - 240, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 34, right - 14, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.PathEllipsis);
+            int right = Width - S(16);
+            Theme.Draw(g, State, Theme.Bold(9f), CanImport ? Theme.GoodText : Theme.Muted, new Rectangle(right - S(220), S(10), S(220), S(22)), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(S(14), S(10), right - S(240), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(34), right - S(14), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.PathEllipsis);
         }
     }
 }

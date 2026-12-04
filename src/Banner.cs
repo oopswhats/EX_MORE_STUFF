@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -167,19 +168,19 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            const int pad = 20, side = 330, column = 104;
+            int pad = S(20), side = S(330), column = S(104);
             foreach (var p in pictures) boxes[p.Key] = Banner.Trim(p.Value);
-            preview.Bounds = new Rectangle(pad, pad, Banner.Width / 2, Banner.Height / 2);
+            preview.Bounds = new Rectangle(pad, pad, S(Banner.Width / 2), S(Banner.Height / 2));
             Controls.Add(preview);
 
             // the colors in one column beside the picture, just their numbers, with All over them (user 2026-10-27)
             int cx = preview.Right + pad;
-            var all = new FlatButton("All") { Bounds = new Rectangle(cx, pad, column, 30) };
-            var colors = new FlowLayoutPanel { Bounds = new Rectangle(cx, all.Bottom + 8, column, preview.Bottom - all.Bottom - 8), AutoScroll = true, FlowDirection = FlowDirection.TopDown,
+            var all = new FlatButton("All") { Bounds = new Rectangle(cx, pad, column, S(30)) };
+            var colors = new FlowLayoutPanel { Bounds = new Rectangle(cx, all.Bottom + S(8), column, preview.Bottom - all.Bottom - S(8)), AutoScroll = true, FlowDirection = FlowDirection.TopDown,
                                                WrapContents = false, BackColor = Theme.Base };
             foreach (int c in pictures.Keys)
             {
-                var t = new Toggle(c.ToString()) { Margin = new Padding(0, 2, 0, 4), Checked = c == pictures.Keys.First() };
+                var t = new Toggle(c.ToString()) { Margin = new Padding(0, S(2), 0, S(4)), Checked = c == pictures.Keys.First() };
                 t.CheckedChanged += (s, e) => { if (!picking) Redraw(); };
                 picks[c] = t;
                 colors.Controls.Add(t);
@@ -198,14 +199,14 @@ namespace ExMoreStuff
 
             Func<string, int, int, int, Action<int>, int> slider = (label, low, high, start, set) =>
             {
-                var caption = new Label { AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Text, Bounds = new Rectangle(x, y, side, 20) };
-                var bar = new ValueSlider { Maximum = high - low, Value = start - low, Step = 1, Bounds = new Rectangle(x, y + 22, side, 22) };
+                var caption = new Label { AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9.5f), ForeColor = Theme.Text, Bounds = new Rectangle(x, y, side, S(20)) };
+                var bar = new ValueSlider { Maximum = high - low, Value = start - low, Step = 1, Bounds = new Rectangle(x, y + S(22), side, S(22)) };
                 Action said = () => caption.Text = label + ": " + (bar.Value + low) + (label == "Row gap" || label == "Up / down" || label == "Middle gap" ? " px" : "%");
                 said();
                 bar.ValueChanged += () => { said(); set(bar.Value + low); Redraw(); };
                 Controls.Add(caption);
                 Controls.Add(bar);
-                return y + 52;
+                return y + S(52);
             };
             y = slider("Size", 50, 150, settings.Size, v => settings.Size = v);
             y = slider("Spread", 0, 200, settings.Spread, v => settings.Spread = v);
@@ -213,21 +214,21 @@ namespace ExMoreStuff
             y = slider("Crop from bottom", 0, 70, settings.Crop, v => settings.Crop = v);
             y = slider("Up / down", -300, 300, settings.UpDown, v => settings.UpDown = v);
             y = slider("Middle gap", -400, 400, settings.MiddleGap, v => settings.MiddleGap = v);
-            var seeThrough = new Toggle("See-through background") { Location = new Point(x, y + 2) };
+            var seeThrough = new Toggle("See-through background") { Location = new Point(x, y + S(2)) };
             seeThrough.CheckedChanged += (s, e) => { settings.SeeThrough = seeThrough.Checked; Redraw(); };
             Controls.Add(seeThrough);
 
             var save = new FlatButton("Save banner", true);
             var close = new FlatButton("Close");
-            int bottom = Math.Max(preview.Bottom, seeThrough.Bottom) + 16;
+            int bottom = Math.Max(preview.Bottom, seeThrough.Bottom) + S(16);
             save.Location = new Point(x + side - save.Width, bottom);
-            close.Location = new Point(save.Left - 10 - close.Width, bottom);
-            status.Bounds = new Rectangle(pad, bottom + 6, close.Left - 2 * pad, 22);
+            close.Location = new Point(save.Left - S(10) - close.Width, bottom);
+            status.Bounds = new Rectangle(pad, bottom + S(6), close.Left - 2 * pad, S(22));
             status.Text = "1680 x 840. Saved next to the costume's zip as " + Path.GetFileName(saveTo);
             save.Click += (s, e) => Save();
             close.Click += (s, e) => Close();
             Controls.AddRange(new Control[] { save, close, status });
-            ClientSize = new Size(x + side + pad, save.Bottom + 18);
+            ClientSize = new Size(x + side + pad, save.Bottom + S(18));
             Redraw();
         }
 

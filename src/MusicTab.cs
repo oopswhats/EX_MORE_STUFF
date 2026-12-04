@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -20,15 +21,15 @@ namespace ExMoreStuff
         static int view;   // what's shown: 0 STAGES, 1 CHARACTERS, 2 MANAGE MUSIC (kept while EX More Stuff is open)
         static bool fighters { get { return view == 1; } }
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
-        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
+        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)) };
         // Stages, Fighters or Your songs (was STAGES / CHARACTERS / MANAGE MUSIC, user 2026-10-16), in the title row's right side
         readonly FlatButton editor = new FlatButton("Song editor") { Anchor = AnchorStyles.Top | AnchorStyles.Right };   // the song editor (MusicPanel)
         public event Action OpenEditor;
-        readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { Font = Theme.Bold(9.5f), Height = 38, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { Font = Theme.Bold(9.5f), Height = S(38), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         // MANAGE MUSIC's order (user 2026-11-17: "a sorting toggle newest/a-z. no need for oldest"), kept while EX More Stuff is open
         static bool byName;
         readonly FlatButton newestButton = new FlatButton("Newest"), nameButton = new FlatButton("A-Z");
-        readonly Clear sortRow = new Clear { Height = 34, Margin = new Padding(6, 0, 6, 6) };
+        readonly Clear sortRow = new Clear { Height = S(34), Margin = new Padding(S(6), 0, S(6), S(6)) };
         static readonly Dictionary<string, Image> portraits = new Dictionary<string, Image>();
         // the player at the bottom (user 2026-10-16: "a second bottom bar ... a scroll bar for the track, play and pause,
         // volume. default start volume here at 33%"): this tab's own, nothing shared with Advanced > Music
@@ -201,35 +202,35 @@ namespace ExMoreStuff
         {
             stale = false;
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             Dictionary<string, InstalledSong> installed;
             try { installed = Game.IsGameFolder(game) ? MusicBank.Load(game) : new Dictionary<string, InstalledSong>(); }
             catch (Exception ex) { installed = new Dictionary<string, InstalledSong>(); Say(ex.Message, true); }
             views.Selected = view;
-            status.Width = width - 16;
+            status.Width = width - S(16);
             var title = new PageTitle("Music", width);
             title.Says.Text = view == 2 ? "the songs you put in" : "pick a " + (view == 0 ? "stage" : "fighter") + ", then the song it plays";
-            editor.Location = new Point(title.Width - editor.Width, 7);
-            views.Location = new Point(editor.Left - views.Width - 10, 6);
+            editor.Location = new Point(title.Width - editor.Width, S(7));
+            views.Location = new Point(editor.Left - views.Width - S(10), S(6));
             title.Controls.Add(views);   // (moved out of the last title row, which goes)
             title.Controls.Add(editor);
             var controls = new List<Control> { title, status };
             var cards = new List<SlotCard>();
-            int cardWidth = (width - 2 * 12) / 2;
+            int cardWidth = (width - 2 * S(12)) / 2;
             if (view == 2) controls.AddRange(ManageRows(width));
             else
             {
                 var all = Slots();
                 bool anyDocked = all.Any(s => s.Item4 != null), stagesShown = false;
-                if (anyDocked) controls.Add(new Heading("Docked", width) { Font = Theme.Bold(11f), Height = 34 });
+                if (anyDocked) controls.Add(new Heading("Docked", width) { Font = Theme.Bold(11f), Height = S(34) });
                 foreach (var s in all)
                 {
                     MusicSlot slot = s.Item1;
                     string name = s.Item2, docked = s.Item4, playing = docked != null ? DockedPlaying(docked, slot) : MusicLibrary.Playing(installed, slot);
-                    if (anyDocked && docked == null && !stagesShown) { controls.Add(new Heading("Stages", width) { Font = Theme.Bold(11f), Height = 34 }); stagesShown = true; }
+                    if (anyDocked && docked == null && !stagesShown) { controls.Add(new Heading("Stages", width) { Font = Theme.Bold(11f), Height = S(34) }); stagesShown = true; }
                     var card = new SlotCard
                     {
-                        Size = new Size(cardWidth, 84), Margin = new Padding(6, 4, 6, 4), Picture = s.Item3(), Caption = name, Fighter = slot.Fighter,
+                        Size = new Size(cardWidth, S(84)), Margin = new Padding(S(6), S(4), S(6), S(4)), Picture = s.Item3(), Caption = name, Fighter = slot.Fighter,
                         Song = playing ?? MusicLibrary.OwnName(slot, name), Changed = playing != null,
                     };
                     card.Clicked += () => Pick(slot, name, docked);
@@ -263,18 +264,18 @@ namespace ExMoreStuff
             int x = 0;
             foreach (FlatButton b in new[] { newestButton, nameButton })
             {
-                b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + 30;
+                b.Width = TextRenderer.MeasureText(b.Text, b.Font).Width + S(30);
                 b.Location = new Point(x, 0);
-                x = b.Right + 8;
+                x = b.Right + S(8);
                 b.Invalidate();
             }
-            sortRow.Width = width - 12;
+            sortRow.Width = width - S(12);
             rows.Add(sortRow);
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             foreach (var o in byName ? owned.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).ToList() : owned.OrderByDescending(o => o.Added).ToList())
             {
                 MusicLibrary.Owner song = o;
-                var row = new ManageRow { Size = new Size(width - 12, 56), Margin = new Padding(6, 3, 6, 3), Title = song.Name,
+                var row = new ManageRow { Size = new Size(width - S(12), S(56)), Margin = new Padding(S(6), S(3), S(6), S(3)), Title = song.Name,
                                        Detail = song.From + (song.Added > DateTime.MinValue ? "  ·  Added " + song.Added.ToString("MMM d, yyyy", culture) + ", " + song.Added.ToString("t", culture) : "") };
                 row.LoadThumbnail(song.PictureZip);
                 row.Uninstall.Click += (s, e) => Uninstall(song);
@@ -445,15 +446,15 @@ namespace ExMoreStuff
         readonly Label title = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(10f), AutoEllipsis = true };
         readonly Label of = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(8.5f), AutoEllipsis = true };
         readonly Label time = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(8.5f), TextAlign = ContentAlignment.MiddleRight };
-        readonly Label speaker = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = new Font("Segoe MDL2 Assets", 12f), Text = "", TextAlign = ContentAlignment.MiddleCenter };   // Windows' own volume sign
+        readonly Label speaker = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = new Font("Segoe MDL2 Assets", 12f * Dpi.FontBoost), Text = "", TextAlign = ContentAlignment.MiddleCenter };   // Windows' own volume sign
         // named as on Advanced > Music (user 2026-10-16: "in the music tab it needs to say preview volume also")
         readonly Label volumeName = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Bold(9f), Text = "Preview Volume", TextAlign = ContentAlignment.MiddleRight };
         bool playing;
 
         public PlayerBar()
         {
-            Height = 64;
-            Toggle.Size = new Size(48, 44);
+            Height = S(64);
+            Toggle.Size = new Size(S(48), S(44));
             Toggle.Font = Theme.Bold(14f);
             Controls.AddRange(new Control[] { Toggle, title, of, Seek, time, volumeName, speaker, Volume });
             Show(null, null);
@@ -485,16 +486,16 @@ namespace ExMoreStuff
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            Toggle.Location = new Point(12, (Height - Toggle.Height) / 2);
-            int left = Toggle.Right + 12, volume = 120, right = Width - 12 - volume - 30, named = 110;
-            title.Bounds = new Rectangle(left, 8, 230, 22);
-            of.Bounds = new Rectangle(left, 30, 230, 18);
-            int seekLeft = title.Right + 12;
+            Toggle.Location = new Point(S(12), (Height - Toggle.Height) / 2);
+            int left = Toggle.Right + S(12), volume = S(120), right = Width - S(12) - volume - S(30), named = S(110);
+            title.Bounds = new Rectangle(left, S(8), S(230), S(22));
+            of.Bounds = new Rectangle(left, S(30), S(230), S(18));
+            int seekLeft = title.Right + S(12);
             volumeName.Bounds = new Rectangle(right - named, 0, named, Height);
-            time.Bounds = new Rectangle(volumeName.Left - 90, 0, 84, Height);
-            Seek.Bounds = new Rectangle(seekLeft, (Height - 24) / 2, Math.Max(40, time.Left - seekLeft - 8), 24);
-            speaker.Bounds = new Rectangle(right, 0, 30, Height);
-            Volume.Bounds = new Rectangle(speaker.Right, (Height - 24) / 2, volume, 24);
+            time.Bounds = new Rectangle(volumeName.Left - S(90), 0, S(84), Height);
+            Seek.Bounds = new Rectangle(seekLeft, (Height - S(24)) / 2, Math.Max(S(40), time.Left - seekLeft - S(8)), S(24));
+            speaker.Bounds = new Rectangle(right, 0, S(30), Height);
+            Volume.Bounds = new Rectangle(speaker.Right, (Height - S(24)) / 2, volume, S(24));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -522,7 +523,7 @@ namespace ExMoreStuff
 
         void At(int x)
         {
-            Value = (x - 8) / (double)Math.Max(1, Width - 16);
+            Value = (x - S(8)) / (double)Math.Max(1, Width - S(16));
             if (Moved != null) Moved();
         }
 
@@ -534,12 +535,12 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            float y = Height / 2f, x0 = 8, x1 = Width - 8, knob = x0 + (float)(value * (x1 - x0));
-            using (var back = new Pen(Theme.Well, 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, x0, y, x1, y);
+            float y = Height / 2f, x0 = S(8), x1 = Width - S(8), knob = x0 + (float)(value * (x1 - x0));
+            using (var back = new Pen(Theme.Well, S(4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, x0, y, x1, y);
             if (Enabled)
             {
-                using (var done = new Pen(Theme.Accent, 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(done, x0, y, knob, y);
-                using (var dot = new SolidBrush(Theme.Accent)) g.FillEllipse(dot, knob - 7, y - 7, 14, 14);
+                using (var done = new Pen(Theme.Accent, S(4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(done, x0, y, knob, y);
+                using (var dot = new SolidBrush(Theme.Accent)) g.FillEllipse(dot, knob - S(7), y - S(7), S(14), S(14));
             }
         }
     }
@@ -563,21 +564,21 @@ namespace ExMoreStuff
             Invalidate();
         }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Uninstall.Location = new Point(Width - Uninstall.Width - 12, (Height - Uninstall.Height) / 2); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Uninstall.Location = new Point(Width - Uninstall.Width - S(12), (Height - Uninstall.Height) / 2); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 9))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(9)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            int right = Uninstall.Left - 12, left = 14;
-            if (thumbnail != null) { SongRow.DrawThumbnail(g, thumbnail, new Rectangle(10, (Height - 40) / 2, 71, 40)); left = 92; }
-            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(left, 6, right - left, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(left, 30, right - left, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            int right = Uninstall.Left - S(12), left = S(14);
+            if (thumbnail != null) { SongRow.DrawThumbnail(g, thumbnail, new Rectangle(S(10), (Height - S(40)) / 2, S(71), S(40))); left = S(92); }
+            Theme.Draw(g, Title, Theme.Bold(10.5f), Theme.Text, new Rectangle(left, S(6), right - left, S(24)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(left, S(30), right - left, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -599,17 +600,17 @@ namespace ExMoreStuff
         }
         public event Action Clicked;
         bool hover;
-        const int PictureWidth = 150;
+        static readonly int PictureWidth = S(150);
 
         public SlotCard()
         {
             Cursor = Cursors.Hand;
-            Play.Size = new Size(48, 48);
+            Play.Size = new Size(S(48), S(48));
             Play.Font = Theme.Bold(14f);
             Controls.Add(Play);
         }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Play.Location = new Point(Width - Play.Width - 14, (Height - Play.Height) / 2); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Play.Location = new Point(Width - Play.Width - S(14), (Height - Play.Height) / 2); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseClick(MouseEventArgs e) { if (e.Button == MouseButtons.Left && Clicked != null) Clicked(); base.OnMouseClick(e); }
@@ -619,11 +620,11 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             Smooth(g);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 9))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(9)))
             {
                 using (var fill = new SolidBrush(hover ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
                 g.SetClip(path);
-                var picture = new Rectangle(1, 1, PictureWidth, Height - 2);
+                var picture = new Rectangle(1, 1, PictureWidth, Height - S(2));
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                 if (Picture != null)
                 {
@@ -635,14 +636,14 @@ namespace ExMoreStuff
                     }
                     else g.DrawImage(Picture, picture);
                 }
-                var caption = new Rectangle(picture.X, picture.Bottom - 18, picture.Width, 18);
+                var caption = new Rectangle(picture.X, picture.Bottom - S(18), picture.Width, S(18));
                 using (var shade = new SolidBrush(Color.FromArgb(215, Theme.Well))) g.FillRectangle(shade, caption);
-                Theme.Draw(g, Caption, Theme.Font(7.5f), Theme.Text, new Rectangle(caption.X + 4, caption.Y, caption.Width - 8, caption.Height),
+                Theme.Draw(g, Caption, Theme.Font(7.5f), Theme.Text, new Rectangle(caption.X + S(4), caption.Y, caption.Width - S(8), caption.Height),
                            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                 g.ResetClip();
-                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? 2f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(hover ? Theme.Accent : Theme.Line, hover ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
-            int left = PictureWidth + 16, right = Play.Left - 10;
+            int left = PictureWidth + S(16), right = Play.Left - S(10);
             Theme.Draw(g, Song, Theme.Bold(13f), Changed ? Theme.Accent : Theme.Text, new Rectangle(left, 0, right - left, Height),
                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
@@ -681,9 +682,9 @@ namespace ExMoreStuff
         MusicLibrary.Entry[] start;   // the picks it opened with (what plays now): Use waits for a change
         string group;
         string folderCreator, folderCollection;   // Songs by creators: the folder open (null: the creators; then a creator's collections)
-        const int Wide = 640, Pad = 18;
+        static readonly int Wide = S(640), Pad = S(18);
         // taller (user 2026-10-16: "expand the window vertically"), within the screen
-        static int Tall { get { return Math.Min(780, Screen.PrimaryScreen.WorkingArea.Height - 60); } }
+        static int Tall { get { return Math.Min(S(780), Screen.PrimaryScreen.WorkingArea.Height - S(60)); } }
 
         public SongDialog(string name, MusicSlot slot, List<MusicLibrary.Entry> songs, string[] playing, float volume)
         {
@@ -708,40 +709,40 @@ namespace ExMoreStuff
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(Wide, Tall);
-            var heading = new Label { Text = "Music for " + name, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text, Bounds = new Rectangle(Pad, 14, Wide - 2 * Pad, 30) };
+            var heading = new Label { Text = "Music for " + name, AutoSize = false, BackColor = Color.Transparent, Font = Theme.Bold(13f), ForeColor = Theme.Text, Bounds = new Rectangle(Pad, S(14), Wide - 2 * Pad, S(30)) };
             string first = playing[0] ?? MusicLibrary.OwnName(slot, name);
             now.Text = "Plays now: " + first + (playing[1] != null ? "  ·  Round 2: " + playing[1] : "") + (playing[2] != null ? "  ·  Round 3: " + playing[2] : "");
             now.ForeColor = playing.Any(p => p != null) ? Theme.Accent : Theme.GoodText;
-            now.Bounds = new Rectangle(Pad, 44, Wide - 2 * Pad, 20);
+            now.Bounds = new Rectangle(Pad, S(44), Wide - 2 * Pad, S(20));
             foreach (string g in songs.Select(s => s.Group).Distinct())
             {
                 string each = g;
-                var button = new FlatButton(g) { Margin = new Padding(0, 0, 8, 8), Tag = g };
-                button.Width = TextRenderer.MeasureText(g, button.Font).Width + 30;
+                var button = new FlatButton(g) { Margin = new Padding(0, 0, S(8), S(8)), Tag = g };
+                button.Width = TextRenderer.MeasureText(g, button.Font).Width + S(30);
                 button.Click += (s, e) => { if (each == MusicLibrary.CreatorSongs) folderCreator = folderCollection = null; ShowGroup(each); };   // its folders from the top
                 groups.Controls.Add(button);
             }
-            groups.Bounds = new Rectangle(Pad, 70, Wide - 2 * Pad, 40);
+            groups.Bounds = new Rectangle(Pad, S(70), Wide - 2 * Pad, S(40));
             // as tall as its rows (user 2026-10-17: a second row of groups, Your songs among them, was hidden under the list)
             groups.Height = groups.GetPreferredSize(new Size(groups.Width, 0)).Height;
-            int summaryHeight = stage ? 62 : 22;
-            list.Bounds = new Rectangle(Pad, groups.Bottom + 6, Wide - 2 * Pad, Tall - groups.Bottom - 6 - 76 - summaryHeight);
+            int summaryHeight = stage ? S(62) : S(22);
+            list.Bounds = new Rectangle(Pad, groups.Bottom + S(6), Wide - 2 * Pad, Tall - groups.Bottom - S(6) - S(76) - summaryHeight);
             for (int i = 0; i < 3; i++)
             {
                 int round = i;
-                summary[i].Bounds = new Rectangle(Pad, list.Bottom + 6 + i * 20, Wide - 2 * Pad, 20);
+                summary[i].Bounds = new Rectangle(Pad, list.Bottom + S(6) + i * S(20), Wide - 2 * Pad, S(20));
                 summary[i].Visible = stage || i == 0;
                 summary[i].Click += (s, e) => GoTo(Picks[round]);
                 summary[i].MouseEnter += (s, e) => { if (Picks[round] != null) summary[round].Font = Underlined; };
                 summary[i].MouseLeave += (s, e) => summary[round].Font = Theme.Font(9.5f);
             }
-            status.Bounds = new Rectangle(Pad, Tall - 62, Wide - 2 * Pad, 18);
-            use.Location = new Point(Pad, Tall - 42);
+            status.Bounds = new Rectangle(Pad, Tall - S(62), Wide - 2 * Pad, S(18));
+            use.Location = new Point(Pad, Tall - S(42));
             use.Click += (s, e) => DialogResult = DialogResult.OK;
             own.Enabled = playing.Any(p => p != null);
             own.Click += (s, e) => { Own = true; Picks = new MusicLibrary.Entry[3]; DialogResult = DialogResult.OK; };
-            cancel.Location = new Point(Wide - Pad - cancel.Width, Tall - 42);
-            own.Location = new Point(cancel.Left - 10 - own.Width, Tall - 42);
+            cancel.Location = new Point(Wide - Pad - cancel.Width, Tall - S(42));
+            own.Location = new Point(cancel.Left - S(10) - own.Width, Tall - S(42));
             cancel.Click += (s, e) => DialogResult = DialogResult.Cancel;
             stopAfter.Tick += (s, e) => { status.Text = ""; Quiet(); };
             Controls.AddRange(new Control[] { heading, now, groups, list, status, use, own, cancel });
@@ -773,7 +774,7 @@ namespace ExMoreStuff
             if (!stage) summary[0].Text = "Every round: " + round(1);
             else for (int n = 1; n <= 3; n++) summary[n - 1].Text = "Round " + n + ":  " + round(n);
             use.Text = !any || one ? "Use this song" : "Use these songs";
-            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + 36;
+            use.Width = TextRenderer.MeasureText(use.Text, use.Font).Width + S(36);
         }
 
         void ShowGroup(string g)
@@ -819,7 +820,7 @@ namespace ExMoreStuff
 
         void AddSongRow(MusicLibrary.Entry song)
         {
-            var row = new SongRow(song, stage) { Width = list.Width - SystemInformation.VerticalScrollBarWidth - 8, Height = 44, Margin = new Padding(0, 0, 0, 4), Now = playing[0] != null && song.Name == playing[0] };
+            var row = new SongRow(song, stage) { Width = list.Width - SystemInformation.VerticalScrollBarWidth - S(8), Height = S(44), Margin = new Padding(0, 0, 0, S(4)), Now = playing[0] != null && song.Name == playing[0] };
             row.Picked += () => Give(row.Song, 0);              // the song: every round
             row.RoundPicked += n => Give(row.Song, n);          // a round's box: that round
             row.Play.Click += (s, e) => { if (heard == row) Quiet(); else Hear(row); };
@@ -830,7 +831,7 @@ namespace ExMoreStuff
         // a folder in Songs by creators (a creator, a collection), or the way back up (`back`)
         void AddFolder(string name, int count, bool back, Action open)
         {
-            var row = new FolderRow(name, count, back) { Width = list.Width - SystemInformation.VerticalScrollBarWidth - 8, Height = back ? 34 : 44, Margin = new Padding(0, 0, 0, 4) };
+            var row = new FolderRow(name, count, back) { Width = list.Width - SystemInformation.VerticalScrollBarWidth - S(8), Height = back ? S(34) : S(44), Margin = new Padding(0, 0, 0, S(4)) };
             row.Click += (s, e) => open();
             list.Controls.Add(row);
         }
@@ -900,7 +901,7 @@ namespace ExMoreStuff
     // to the one above
     class FolderRow : Clear
     {
-        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 12f);
+        static readonly Font Glyph = new Font("Segoe MDL2 Assets", 12f * Dpi.FontBoost);
         readonly string name;
         readonly int count;
         readonly bool back;
@@ -921,25 +922,25 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 8))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(8)))
             {
                 using (var fill = new SolidBrush(hover ? Theme.TileHover : back ? Theme.Base : Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            if (back) Theme.Draw(g, "\uE72B", Glyph, Theme.Muted, new Rectangle(12, 0, 28, Height), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (back) Theme.Draw(g, "\uE72B", Glyph, Theme.Muted, new Rectangle(S(12), 0, S(28), Height), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             else
             {
                 // a folder: its tab, then its body
-                float x = 14, y = Height / 2f - 9;
+                float x = S(14), y = Height / 2f - S(9);
                 using (var fill = new SolidBrush(Theme.Accent))
                 {
-                    using (var tab = Theme.Rounded(new RectangleF(x, y, 11, 6), 1.5f)) g.FillPath(fill, tab);
-                    using (var body = Theme.Rounded(new RectangleF(x, y + 3, 24, 16), 2.5f)) g.FillPath(fill, body);
+                    using (var tab = Theme.Rounded(new RectangleF(x, y, S(11), S(6)), 1.5f)) g.FillPath(fill, tab);
+                    using (var body = Theme.Rounded(new RectangleF(x, y + S(3), S(24), S(16)), S(2.5f))) g.FillPath(fill, body);
                 }
             }
-            Theme.Draw(g, name, back ? Theme.Font(9.5f) : Theme.Bold(10f), back ? Theme.Muted : Theme.Text, new Rectangle(48, 0, Width - 48 - 110, Height),
+            Theme.Draw(g, name, back ? Theme.Font(9.5f) : Theme.Bold(10f), back ? Theme.Muted : Theme.Text, new Rectangle(S(48), 0, Width - S(48) - S(110), Height),
                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (!back) Theme.Draw(g, count == 1 ? "1 song" : count + " songs", Theme.Font(9f), Theme.Muted, new Rectangle(Width - 120, 0, 106, Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            if (!back) Theme.Draw(g, count == 1 ? "1 song" : count + " songs", Theme.Font(9f), Theme.Muted, new Rectangle(Width - S(120), 0, S(106), Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -953,7 +954,7 @@ namespace ExMoreStuff
         public event Action<int> RoundPicked;
         readonly bool rounds;
         bool hover, playing;
-        const int Box = 40, BoxGap = 4;
+        static readonly int Box = S(40), BoxGap = S(4);
 
         public bool Playing
         {
@@ -966,8 +967,8 @@ namespace ExMoreStuff
             Song = song;
             this.rounds = rounds;
             Cursor = Cursors.Hand;
-            Play.Width = 40;
-            Play.Location = new Point(8, 6);
+            Play.Width = S(40);
+            Play.Location = new Point(S(8), S(6));
             Controls.Add(Play);
             LoadThumbnail(song.PictureZip);
         }
@@ -988,7 +989,7 @@ namespace ExMoreStuff
         {
             var mode = g.InterpolationMode;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            using (var path = Theme.Rounded(at, 4))
+            using (var path = Theme.Rounded(at, S(4)))
             {
                 var clip = g.Clip;
                 g.SetClip(path);
@@ -998,9 +999,9 @@ namespace ExMoreStuff
             g.InterpolationMode = mode;
         }
 
-        Rectangle BoxAt(int n) { return new Rectangle(Width - 10 - (4 - n) * (Box + BoxGap) + BoxGap, (Height - Box) / 2, Box, Box); }
+        Rectangle BoxAt(int n) { return new Rectangle(Width - S(10) - (4 - n) * (Box + BoxGap) + BoxGap, (Height - Box) / 2, Box, Box); }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Play.Location = new Point(8, (Height - Play.Height) / 2); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Play.Location = new Point(S(8), (Height - Play.Height) / 2); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
@@ -1020,19 +1021,19 @@ namespace ExMoreStuff
             Graphics g = e.Graphics;
             Smooth(g);
             bool picked = Lit.Any(l => l);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 8))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(8)))
             {
                 using (var fill = new SolidBrush(hover ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
-                using (var pen = new Pen(picked ? Theme.Accent : Theme.Line, picked ? 2f : 1f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(picked ? Theme.Accent : Theme.Line, picked ? S(2f) : 1f)) g.DrawPath(pen, path);
             }
-            int boxes = rounds ? 3 * (Box + BoxGap) + 6 : 0;
-            int left = Play.Right + 12, right = Width - boxes - (Now ? 100 : 12);
-            if (thumbnail != null) { DrawThumbnail(g, thumbnail, new Rectangle(left - 2, (Height - 34) / 2, 60, 34)); left += 66; }
+            int boxes = rounds ? 3 * (Box + BoxGap) + S(6) : 0;
+            int left = Play.Right + S(12), right = Width - boxes - (Now ? S(100) : S(12));
+            if (thumbnail != null) { DrawThumbnail(g, thumbnail, new Rectangle(left - S(2), (Height - S(34)) / 2, S(60), S(34))); left += S(66); }
             bool two = !string.IsNullOrEmpty(Song.From);
-            Theme.Draw(g, Song.Name, Theme.Bold(10f), Theme.Text, two ? new Rectangle(left, 3, right - left, 22) : new Rectangle(left, 0, right - left, Height),
+            Theme.Draw(g, Song.Name, Theme.Bold(10f), Theme.Text, two ? new Rectangle(left, S(3), right - left, S(22)) : new Rectangle(left, 0, right - left, Height),
                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (two) Theme.Draw(g, Song.From, Theme.Font(8.5f), Theme.Muted, new Rectangle(left, 22, right - left, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (Now) Theme.Draw(g, "Plays now", Theme.Bold(8.5f), Theme.Accent, new Rectangle(Width - boxes - 100, 0, 88, Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            if (two) Theme.Draw(g, Song.From, Theme.Font(8.5f), Theme.Muted, new Rectangle(left, S(22), right - left, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (Now) Theme.Draw(g, "Plays now", Theme.Bold(8.5f), Theme.Accent, new Rectangle(Width - boxes - S(100), 0, S(88), Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             if (!rounds) return;
             for (int n = 1; n <= 3; n++)
             {
@@ -1041,8 +1042,8 @@ namespace ExMoreStuff
                 using (var fill = new SolidBrush(lit ? Theme.Accent : Theme.Well)) g.FillRectangle(fill, r);
                 using (var pen = new Pen(lit ? Theme.Accent : Theme.Text, 1.5f)) g.DrawRectangle(pen, r);
                 Color ink = lit ? Theme.OnAccent : Theme.Text;
-                Theme.Draw(g, "Round", Theme.Bold(6.5f), ink, new Rectangle(r.X, r.Y + 1, r.Width, 12), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                Theme.Draw(g, n.ToString(), Theme.Bold(13f), ink, new Rectangle(r.X, r.Y + 11, r.Width, r.Height - 12), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Theme.Draw(g, "Round", Theme.Bold(6.5f), ink, new Rectangle(r.X, r.Y + 1, r.Width, S(12)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Theme.Draw(g, n.ToString(), Theme.Bold(13f), ink, new Rectangle(r.X, r.Y + S(11), r.Width, r.Height - S(12)), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
         }
     }

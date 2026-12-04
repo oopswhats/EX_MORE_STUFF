@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -26,12 +27,12 @@ namespace ExMoreStuff
 
         string game;
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
-        readonly Label status = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Font(9.5f), Height = 22, AutoEllipsis = true };
+        readonly Label status = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Font(9.5f), Height = S(22), AutoEllipsis = true };
         static readonly Dictionary<string, Image> pictures = new Dictionary<string, Image>();   // by zip and its time
 
         // a search over the packages (user 2026-10-26: "need a search function for the package codes section"): every word
         // in its name, fighter, kind, code or zip; the rows that don't match are hidden, so typing goes on in place
-        readonly TextBox search = new TextBox { Width = 220, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(8, 2, 8, 6) };
+        readonly TextBox search = new TextBox { Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
         readonly Timer typing = new Timer { Interval = 300 };
         readonly Dictionary<Control, string> searched = new Dictionary<Control, string>();   // row -> what the search looks in
         Control noMatch;
@@ -93,7 +94,7 @@ namespace ExMoreStuff
         {
             stale = false;
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             var controls = new List<Control>
             {
                 new Heading("Package codes", width),
@@ -104,7 +105,7 @@ namespace ExMoreStuff
                      (Catalog.LastPersonal + 1) + "-" + Catalog.LastSlot + " aren't free, nor are stage codes of one A or T with two digits (A12, 1A2, 12A, T12 ...).", width),
             };
             controls.Add(search);
-            status.Width = width - 16;
+            status.Width = width - S(16);
             controls.Add(status);
             searched.Clear();
             var own = Game.IsGameFolder(game)
@@ -140,8 +141,8 @@ namespace ExMoreStuff
             Item item = record.Item;
             var row = new PackageRow
             {
-                Size = new Size(width, 96),
-                Margin = new Padding(6, 4, 6, 4),
+                Size = new Size(width, S(96)),
+                Margin = new Padding(S(6), S(4), S(6), S(4)),
                 Title = item.IsStage ? item.TitleNamed(record.Shown ?? item.Name) : Fighters.Name(item.Fighter) + " " + item.TitleNamed(record.Shown ?? item.Name),
                 Detail = (inGame ? "In the game" : "Switched off") + "   ·   " + record.Package,
                 Kind = item.IsStage ? "Stage" : item.IsColor ? "Color" : "Costume",
@@ -291,8 +292,8 @@ namespace ExMoreStuff
             int inGame = members.Count(t => t.Item2);
             var row = new PackageRow
             {
-                Size = new Size(width, 96),
-                Margin = new Padding(6, 4, 6, 4),
+                Size = new Size(width, S(96)),
+                Margin = new Padding(S(6), S(4), S(6), S(4)),
                 Title = first.Shown ?? first.Item.Name,
                 Detail = (inGame == records.Count ? "In the game" : inGame == 0 ? "Switched off" : inGame + " of " + records.Count + " in the game") + "   ·   " + first.Package,
                 Kind = "Colors",
@@ -481,28 +482,28 @@ namespace ExMoreStuff
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            Remove.Location = new Point(Width - Remove.Width - 14, (Height - Remove.Height) / 2);
-            Change.Location = new Point(Remove.Left - Change.Width - 8, (Height - Change.Height) / 2);
-            Code.Bounds = new Rectangle(Change.Left - 74, (Height - 28) / 2, 64, 28);
+            Remove.Location = new Point(Width - Remove.Width - S(14), (Height - Remove.Height) / 2);
+            Change.Location = new Point(Remove.Left - Change.Width - S(8), (Height - Change.Height) / 2);
+            Code.Bounds = new Rectangle(Change.Left - S(74), (Height - S(28)) / 2, S(64), S(28));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - 3, Height - 3), 10))
+            using (var path = Theme.Rounded(new RectangleF(1, 1, Width - S(3), Height - S(3)), S(10)))
             {
                 using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            var picture = new RectangleF(10, 10, 136, Height - 20);
+            var picture = new RectangleF(S(10), S(10), S(136), Height - S(20));
             using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
             if (Picture != null) Theme.Fit(g, Picture, picture, false);
-            int x = 160, right = Math.Max(x + 40, Code.Left - 66);
-            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(x, 14, right - x, 24), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Kind, Theme.Font(9f), Theme.Accent, new Rectangle(x, 40, right - x, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(x, 60, right - x, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.PathEllipsis);
-            Theme.Draw(g, Stage ? "Code" : Kind == "Color" || Kind == "Colors" ? "Color" : "Slot", Theme.Font(9f), Theme.Muted, new Rectangle(Code.Left - 60, Code.Top, 54, Code.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            int x = S(160), right = Math.Max(x + S(40), Code.Left - S(66));
+            Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(x, S(14), right - x, S(24)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, Kind, Theme.Font(9f), Theme.Accent, new Rectangle(x, S(40), right - x, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Theme.Draw(g, Detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(x, S(60), right - x, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.PathEllipsis);
+            Theme.Draw(g, Stage ? "Code" : Kind == "Color" || Kind == "Colors" ? "Color" : "Slot", Theme.Font(9f), Theme.Muted, new Rectangle(Code.Left - S(60), Code.Top, S(54), Code.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
     }
 }

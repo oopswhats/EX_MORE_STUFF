@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -13,8 +14,9 @@ namespace ExMoreStuff
     // small on/off switch above it (user 2026-10-17's mockup: "the on/off switch above each custom color").
     class CostumeGrid : Clear
     {
-        public const int TileWidth = CostumeArt.CellWidth + 24, NameHeight = 26, TileHeight = CostumeArt.CellHeight + 8 + NameHeight, Gap = 12;
-        const int SwatchWidth = CostumeArt.CellWidth * 2 / 3, SwatchHeight = CostumeArt.CellHeight * 2 / 3, SwatchGap = 6, NumberHeight = 16, StripTitle = 30;
+        // the costume pictures are CostumeArt.CellWidth x CellHeight pixels, drawn at the scaling
+        public static readonly int TileWidth = S(CostumeArt.CellWidth + 24), NameHeight = S(26), TileHeight = S(CostumeArt.CellHeight + 8) + NameHeight, Gap = S(12);
+        static readonly int SwatchWidth = S(CostumeArt.CellWidth * 2 / 3), SwatchHeight = S(CostumeArt.CellHeight * 2 / 3), SwatchGap = S(6), NumberHeight = S(16), StripTitle = S(30);
         public List<int> Costumes = new List<int>();
         public string Fighter;   // its code, for the pictures
         public Image Portrait;
@@ -26,7 +28,7 @@ namespace ExMoreStuff
         /// switch's doing (on or off).</summary>
         public sealed class Extra { public int Number; public Func<Image> Picture; public Func<bool> On; public Action<bool> Switch; }
         public Func<int, List<Extra>> Extras = n => new List<Extra>();
-        const int SwitchHeight = 18, SwitchWidth = 34, SwitchGap = 4;
+        static readonly int SwitchHeight = S(18), SwitchWidth = S(34), SwitchGap = S(4);
         readonly List<Tuple<Rectangle, Extra>> switches = new List<Tuple<Rectangle, Extra>>();   // where each switch was drawn
 
         public static string CostumeName(int n) { return n == 1 ? "Original" : "Alternate " + (n - 1); }
@@ -34,7 +36,7 @@ namespace ExMoreStuff
         public CostumeGrid(int width)
         {
             Width = width;
-            Margin = new Padding(6, 0, 6, 16);
+            Margin = new Padding(S(6), 0, S(6), S(16));
         }
 
         int PerRow { get { return Math.Max(1, (Width + Gap) / (TileWidth + Gap)); } }
@@ -49,7 +51,7 @@ namespace ExMoreStuff
         public void Lay()
         {
             int rows = StripRows, extra = Costumes.Count == 0 ? 0 : Costumes.Max(n => ExtraRows(n));
-            Height = Math.Max(1, TilesHeight + (rows > 0 || extra > 0 ? StripTitle + rows * (SwatchHeight + NumberHeight + SwatchGap) + (extra > 0 ? 6 + extra * ExtraRowHeight : 0) : 0));
+            Height = Math.Max(1, TilesHeight + (rows > 0 || extra > 0 ? StripTitle + rows * (SwatchHeight + NumberHeight + SwatchGap) + (extra > 0 ? S(6) + extra * ExtraRowHeight : 0) : 0));
             Invalidate();
         }
 
@@ -89,30 +91,30 @@ namespace ExMoreStuff
             {
                 Rectangle r = Tile(i);
                 string playsAs = PlaysAs(Costumes[i]);
-                using (var path = Theme.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 8))
+                using (var path = Theme.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), S(8)))
                 {
                     using (var fill = new SolidBrush(i == hover ? Theme.TileHover : Theme.Card)) g.FillPath(fill, path);
                     g.SetClip(path);
                     var picture = new Rectangle(r.X, r.Y, r.Width, r.Height - NameHeight);
                     using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, picture);
                     Image art = CostumeArt.Picture(Fighter, Costumes[i], 1);
-                    if (art != null) g.DrawImage(art, picture.X + (picture.Width - art.Width) / 2, picture.Bottom - art.Height - 4, art.Width, art.Height);
+                    if (art != null) g.DrawImage(art, picture.X + (picture.Width - S(art.Width)) / 2, picture.Bottom - S(art.Height) - S(4), S(art.Width), S(art.Height));
                     else if (Portrait != null) Theme.Fit(g, Portrait, picture, false);
                     if (playsAs != null)
                     {
-                        var band = new Rectangle(r.X, picture.Bottom - 26, r.Width, 26);
+                        var band = new Rectangle(r.X, picture.Bottom - S(26), r.Width, S(26));
                         using (var shade = new SolidBrush(Color.FromArgb(225, Theme.Well))) g.FillRectangle(shade, band);
-                        Theme.Draw(g, "Plays as " + playsAs, Theme.Bold(8.5f), Theme.GoodText, new Rectangle(band.X + 4, band.Y, band.Width - 8, band.Height),
+                        Theme.Draw(g, "Plays as " + playsAs, Theme.Bold(8.5f), Theme.GoodText, new Rectangle(band.X + S(4), band.Y, band.Width - S(8), band.Height),
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                     }
                     g.ResetClip();
                     if (playsAs != null)
-                        using (var inner = Theme.Rounded(new RectangleF(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), 7))
-                        using (var pen = new Pen(Color.White, 4f)) g.DrawPath(pen, inner);
+                        using (var inner = Theme.Rounded(new RectangleF(r.X + S(2), r.Y + S(2), r.Width - S(4), r.Height - S(4)), S(7)))
+                        using (var pen = new Pen(Color.White, S(4f))) g.DrawPath(pen, inner);
                     else
-                        using (var pen = new Pen(i == hover || (i == shown && StripRows > 0) ? Theme.Accent : Theme.Line, i == hover ? 2f : 1f)) g.DrawPath(pen, path);
+                        using (var pen = new Pen(i == hover || (i == shown && StripRows > 0) ? Theme.Accent : Theme.Line, i == hover ? S(2f) : 1f)) g.DrawPath(pen, path);
                 }
-                Theme.Draw(g, CostumeName(Costumes[i]), Theme.Font(9f), Theme.Text, new Rectangle(r.X + 4, r.Bottom - NameHeight, r.Width - 8, NameHeight),
+                Theme.Draw(g, CostumeName(Costumes[i]), Theme.Font(9f), Theme.Text, new Rectangle(r.X + S(4), r.Bottom - NameHeight, r.Width - S(8), NameHeight),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
             PaintColors(g);
@@ -124,12 +126,12 @@ namespace ExMoreStuff
             switches.Clear();
             if ((StripRows == 0 && Costumes.All(n => ExtraRows(n) == 0)) || shown >= Costumes.Count) return;
             int costume = Costumes[shown], count = CostumeArt.Colors(Fighter, costume), top = TilesHeight;
-            PaintExtras(g, costume, top + StripTitle + (count + SwatchesPerRow - 1) / SwatchesPerRow * (SwatchHeight + NumberHeight + SwatchGap) + (count > 0 ? 6 : NumberHeight + 10));
-            Theme.Draw(g, CostumeName(costume) + "'s colors", Theme.Bold(10.5f), Theme.Text, new Rectangle(0, top, Width, StripTitle - 6),
+            PaintExtras(g, costume, top + StripTitle + (count + SwatchesPerRow - 1) / SwatchesPerRow * (SwatchHeight + NumberHeight + SwatchGap) + (count > 0 ? S(6) : NumberHeight + S(10)));
+            Theme.Draw(g, CostumeName(costume) + "'s colors", Theme.Bold(10.5f), Theme.Text, new Rectangle(0, top, Width, StripTitle - S(6)),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (count == 0)
             {
-                Theme.Draw(g, "No pictures of this costume's colors", Theme.Font(9f), Theme.Muted, new Rectangle(0, top + StripTitle, Width, NumberHeight + 4),
+                Theme.Draw(g, "No pictures of this costume's colors", Theme.Font(9f), Theme.Muted, new Rectangle(0, top + StripTitle, Width, NumberHeight + S(4)),
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -137,7 +139,7 @@ namespace ExMoreStuff
             {
                 int column = (c - 1) % SwatchesPerRow, row = (c - 1) / SwatchesPerRow;
                 var cell = new Rectangle(column * (SwatchWidth + SwatchGap), top + StripTitle + row * (SwatchHeight + NumberHeight + SwatchGap), SwatchWidth, SwatchHeight);
-                using (var path = Theme.Rounded(new RectangleF(cell.X + 0.5f, cell.Y + 0.5f, cell.Width - 1, cell.Height - 1), 6))
+                using (var path = Theme.Rounded(new RectangleF(cell.X + 0.5f, cell.Y + 0.5f, cell.Width - 1, cell.Height - 1), S(6)))
                 {
                     using (var well = new SolidBrush(Theme.Well)) g.FillPath(well, path);
                     Image art = CostumeArt.Picture(Fighter, costume, c);
@@ -164,13 +166,13 @@ namespace ExMoreStuff
                 bool on = x.On();
                 int column = i % SwatchesPerRow, row = i / SwatchesPerRow, left = column * (SwatchWidth + SwatchGap), y = top + row * ExtraRowHeight;
                 var knob = new Rectangle(left + (SwatchWidth - SwitchWidth) / 2, y, SwitchWidth, SwitchHeight);
-                switches.Add(Tuple.Create(Rectangle.Inflate(knob, 4, 3), x));
+                switches.Add(Tuple.Create(Rectangle.Inflate(knob, S(4), S(3)), x));
                 using (var pill = Theme.Rounded(knob, SwitchHeight / 2f))
                 using (var fill = new SolidBrush(on ? Theme.Accent : Theme.Off)) g.FillPath(fill, pill);
-                int d = SwitchHeight - 6;
-                using (var white = new SolidBrush(Color.White)) g.FillEllipse(white, on ? knob.Right - 3 - d : knob.X + 3, knob.Y + 3, d, d);
+                int d = SwitchHeight - S(6);
+                using (var white = new SolidBrush(Color.White)) g.FillEllipse(white, on ? knob.Right - S(3) - d : knob.X + S(3), knob.Y + S(3), d, d);
                 var cell = new Rectangle(left, y + SwitchHeight + SwitchGap, SwatchWidth, SwatchHeight);
-                using (var path = Theme.Rounded(new RectangleF(cell.X + 0.5f, cell.Y + 0.5f, cell.Width - 1, cell.Height - 1), 6))
+                using (var path = Theme.Rounded(new RectangleF(cell.X + 0.5f, cell.Y + 0.5f, cell.Width - 1, cell.Height - 1), S(6)))
                 {
                     using (var well = new SolidBrush(Theme.Well)) g.FillPath(well, path);
                     Image art = x.Picture();

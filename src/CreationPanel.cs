@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -21,12 +22,12 @@ namespace ExMoreStuff
     {
         string game;
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
-        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(8, 0, 8, 4) };
+        readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)) };
         int filledWidth;
         bool stale, working;
         // a search over the list (user 2026-10-16: "costume creation tab needs a search function"): every word in its name,
         // fighter or zip; it stays put while the rows below it change
-        readonly TextBox search = new TextBox { Width = 220, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(8, 2, 8, 6) };
+        readonly TextBox search = new TextBox { Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
         readonly Timer typing = new Timer { Interval = 300 };
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -87,8 +88,8 @@ namespace ExMoreStuff
         static string DockedZip(Installed record) { return record.Source == Docked.Source ? record.Package : null; }
 
         // the page's width: the window's, up to MaxWidth (user 2026-10-23: not everything full width on a big window)
-        const int MaxWidth = 1120;
-        int ContentWidth() { return Math.Max(400, Math.Min(MaxWidth, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16)); }
+        static readonly int MaxWidth = S(1120);
+        int ContentWidth() { return Math.Max(S(400), Math.Min(MaxWidth, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16))); }
 
         void Fill(bool keepPlace = false)
         {
@@ -107,7 +108,7 @@ namespace ExMoreStuff
                                  "character select, ready to share. A costume it can't draw is pictured by the game instead: Steam needs to be running and the game closed then.", width),
             };
             controls.Add(search);
-            status.Width = width - 16;
+            status.Width = width - S(16);
             controls.Add(status);
             list.SuspendLayout();
             foreach (Control c in list.Controls.Cast<Control>().ToList()) if (c is CreationRow) c.Dispose();
@@ -140,7 +141,7 @@ namespace ExMoreStuff
                     var pack = new CreationRow(PackName(record) + (DockedZip(record) != null ? "   (docked)" : ""),
                                                (packs.Count == 1 ? "Color " : "Colors ") + string.Join(", ", packs.Select(p => p.Item.Color)) + " of " + Fighters.Name(record.Item.Fighter) + "'s " +
                                                (record.Item.Slot < Catalog.FirstCustomCostume ? CostumeGrid.CostumeName(record.Item.Slot) : "slot " + record.Item.Slot),
-                                               packs.Select(p => PackPicture(p)).ToArray(), packs.Select(p => p.Item.Color).ToArray(), width, false) { Margin = new Padding(8, 4, 8, 4) };
+                                               packs.Select(p => PackPicture(p)).ToArray(), packs.Select(p => p.Item.Color).ToArray(), width, false) { Margin = new Padding(S(8), S(4), S(8), S(4)) };
                     pack.Make.Click += async (s, e) => await MakePack(packs, pack.Colors);
                     pack.FullSizeAsked += async color => await MakePackFullSize(packs.First(p => p.Item.Color == color));
                     pack.MakeBanner.Click += (s, e) => OpenPackBanner(packs);
@@ -149,7 +150,7 @@ namespace ExMoreStuff
                     continue;
                 }
                 var row = new CreationRow(Weight.Name(record) + (DockedZip(record) != null ? "   (docked)" : ""), Path.GetFileName(record.Package), Pictures(record),
-                                          Enumerable.Range(1, PerfTest.ColorCount).ToArray(), width, true) { Margin = new Padding(8, 4, 8, 4) };
+                                          Enumerable.Range(1, PerfTest.ColorCount).ToArray(), width, true) { Margin = new Padding(S(8), S(4), S(8), S(4)) };
                 Installed r = record;
                 row.Make.Click += async (s, e) => await Make(r, row.Colors);
                 row.FullSizeAsked += async color => await MakeFullSize(r, color);
@@ -454,7 +455,7 @@ namespace ExMoreStuff
         {
             if (checkBar == null)
             {
-                checkBar = new CheckCard { Margin = new Padding(8, 2, 8, 8) };
+                checkBar = new CheckCard { Margin = new Padding(S(8), S(2), S(8), S(8)) };
                 checkBar.Controls.AddRange(new Control[] { checkInstalled, checkFile, lastCheck, showResults });
                 showResults.Visible = false;
                 // the game's costumes as it loads them (patch_ae2_tu3\battle\chara\<CHR>, the game's own 01-07 left out) and
@@ -473,13 +474,13 @@ namespace ExMoreStuff
                 };
                 showResults.Click += (s, e) => ShowCheck();
             }
-            int textHeight = TextRenderer.MeasureText(CheckCard.About, Theme.Font(10.5f), new Size(width - 16 - 32, 0), TextFormatFlags.WordBreak).Height;
-            int y = 14 + textHeight + 12;
-            checkBar.Size = new Size(width - 16, y + 36 + 16);
-            checkInstalled.Location = new Point(16, y);
-            checkFile.Location = new Point(checkInstalled.Right + 10, y);
-            showResults.Location = new Point(checkBar.Width - showResults.Width - 16, y);
-            lastCheck.Bounds = new Rectangle(checkFile.Right + 10, y, Math.Max(0, (showResults.Visible ? showResults.Left : checkBar.Width - 6) - checkFile.Right - 20), 36);
+            int textHeight = TextRenderer.MeasureText(CheckCard.About, Theme.Font(10.5f), new Size(width - S(16) - S(32), 0), TextFormatFlags.WordBreak).Height;
+            int y = S(14) + textHeight + S(12);
+            checkBar.Size = new Size(width - S(16), y + S(36) + S(16));
+            checkInstalled.Location = new Point(S(16), y);
+            checkFile.Location = new Point(checkInstalled.Right + S(10), y);
+            showResults.Location = new Point(checkBar.Width - showResults.Width - S(16), y);
+            lastCheck.Bounds = new Rectangle(checkFile.Right + S(10), y, Math.Max(0, (showResults.Visible ? showResults.Left : checkBar.Width - S(6)) - checkFile.Right - S(20)), S(36));
             return checkBar;
         }
 
@@ -492,12 +493,12 @@ namespace ExMoreStuff
             protected override void OnPaint(PaintEventArgs e)
             {
                 Smooth(e.Graphics);
-                using (var card = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 8))
+                using (var card = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), S(8)))
                 {
                     using (var fill = new SolidBrush(Color.FromArgb(215, Theme.Card))) e.Graphics.FillPath(fill, card);
                     using (var pen = new Pen(Theme.Line)) e.Graphics.DrawPath(pen, card);
                 }
-                TextRenderer.DrawText(e.Graphics, About, Theme.Font(10.5f), new Rectangle(16, 14, Width - 32, Height), Theme.Muted, TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.Top);
+                TextRenderer.DrawText(e.Graphics, About, Theme.Font(10.5f), new Rectangle(S(16), S(14), Width - S(32), Height), Theme.Muted, TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.Top);
                 base.OnPaint(e);
             }
         }
@@ -526,7 +527,7 @@ namespace ExMoreStuff
             lastCheck.Text = "Last check: " + results.Count + (results.Count == 1 ? " costume" : " costumes") + (faulty > 0 ? ", " + faulty + " need a fix" : ", nothing to fix");
             lastCheck.ForeColor = faulty > 0 ? Theme.Warning : Theme.Muted;
             showResults.Visible = true;
-            CheckBar(checkBar.Width + 16);   // the result's text makes room for Show results
+            CheckBar(checkBar.Width + S(16));   // the result's text makes room for Show results
             Say(title + " checked in " + (watch.ElapsedMilliseconds / 1000.0).ToString("0.0") + " s");
             ShowCheck();
         }
@@ -573,7 +574,7 @@ namespace ExMoreStuff
         readonly bool[] picked;
         readonly bool canForce;   // Force debug color in its menu (a costume's; not a pack's)
         bool busy;
-        const int Thumb = 44;
+        static readonly int Thumb = S(44);
 
         public CreationRow(string title, string detail, Image[] pictures, int[] numbers, int width, bool canForce)
         {
@@ -583,19 +584,19 @@ namespace ExMoreStuff
             this.numbers = numbers;
             this.canForce = canForce;
             picked = Enumerable.Repeat(true, pictures.Length).ToArray();
-            Make.Location = new Point(width - 16 - Make.Width - 14, 14);
-            all.Size = new Size(Make.Width, 32);
-            all.Location = new Point(Make.Left, Make.Bottom + 8);
+            Make.Location = new Point(width - S(16) - Make.Width - S(14), S(14));
+            all.Size = new Size(Make.Width, S(32));
+            all.Location = new Point(Make.Left, Make.Bottom + S(8));
             all.Click += (s, e) => { bool on = !picked.All(p => p); for (int i = 0; i < picked.Length; i++) picked[i] = on; Picked(); };
             // View... and Check side by side under All, as in the mockup
-            View.Size = Check.Size = new Size((all.Width - 8) / 2, all.Height);
-            View.Location = new Point(Make.Left, all.Bottom + 8);
-            Check.Location = new Point(View.Right + 8, all.Bottom + 8);
+            View.Size = Check.Size = new Size((all.Width - S(8)) / 2, all.Height);
+            View.Location = new Point(Make.Left, all.Bottom + S(8));
+            Check.Location = new Point(View.Right + S(8), all.Bottom + S(8));
             MakeBanner.Size = new Size(all.Width, all.Height);
-            MakeBanner.Location = new Point(Make.Left, (canForce ? View : all).Bottom + 8);   // a pack's row too (user 2026-10-27: Decapre's colors 30-43)
+            MakeBanner.Location = new Point(Make.Left, (canForce ? View : all).Bottom + S(8));   // a pack's row too (user 2026-10-27: Decapre's colors 30-43)
             View.Visible = Check.Visible = canForce;
-            int bottom = pictures.Length == 0 ? 64 : Cell(pictures.Length - 1).Bottom;
-            Size = new Size(width - 16, Math.Max(bottom + 14, MakeBanner.Bottom + 14));
+            int bottom = pictures.Length == 0 ? S(64) : Cell(pictures.Length - 1).Bottom;
+            Size = new Size(width - S(16), Math.Max(bottom + S(14), MakeBanner.Bottom + S(14)));
             Controls.Add(MakeBanner);
             Controls.Add(Make);
             Controls.Add(all);
@@ -621,8 +622,8 @@ namespace ExMoreStuff
         // a picture's place: in a row left of the buttons, more rows under it when they don't fit (a pack of 14, say)
         Rectangle Cell(int i)
         {
-            int across = Math.Max(1, (Make.Left - 24) / (Thumb + 6));
-            return new Rectangle(14 + i % across * (Thumb + 6), 58 + i / across * (Thumb * 3 / 2 + 6), Thumb, Thumb * 3 / 2);
+            int across = Math.Max(1, (Make.Left - S(24)) / (Thumb + S(6)));
+            return new Rectangle(S(14) + i % across * (Thumb + S(6)), S(58) + i / across * (Thumb * 3 / 2 + S(6)), Thumb, Thumb * 3 / 2);
         }
 
         int CellAt(Point p) { for (int i = 0; i < pictures.Length; i++) if (Cell(i).Contains(p)) return i; return -1; }
@@ -664,13 +665,13 @@ namespace ExMoreStuff
         {
             Graphics g = e.Graphics;
             Smooth(g);
-            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 8))
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), S(8)))
             {
                 using (var fill = new SolidBrush(Color.FromArgb(215, Theme.Card))) g.FillPath(fill, path);
                 using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, path);
             }
-            Theme.Draw(g, title, Theme.Bold(10.5f), Theme.Text, new Rectangle(14, 10, Make.Left - 24, 22), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(14, 32, Make.Left - 24, 18), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, title, Theme.Bold(10.5f), Theme.Text, new Rectangle(S(14), S(10), Make.Left - S(24), S(22)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Draw(g, detail, Theme.Font(8.5f), Theme.Muted, new Rectangle(S(14), S(32), Make.Left - S(24), S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             for (int i = 0; i < pictures.Length; i++)
             {
@@ -678,8 +679,8 @@ namespace ExMoreStuff
                 using (var well = new SolidBrush(Theme.Well)) g.FillRectangle(well, cell);
                 if (pictures[i] != null) g.DrawImage(pictures[i], cell);
                 if (!picked[i]) using (var dim = new SolidBrush(Color.FromArgb(160, 0, 0, 0))) g.FillRectangle(dim, cell);   // left out
-                Theme.Draw(g, numbers[i].ToString(), Theme.Font(7.5f), picked[i] ? Theme.Text : Theme.Muted, new Rectangle(cell.X, cell.Bottom - 14, cell.Width - 3, 14), TextFormatFlags.Right | TextFormatFlags.Bottom);
-                if (picked[i]) using (var frame = new Pen(Theme.Accent, 2f)) g.DrawRectangle(frame, cell.X - 1, cell.Y - 1, cell.Width + 1, cell.Height + 1);   // picked
+                Theme.Draw(g, numbers[i].ToString(), Theme.Font(7.5f), picked[i] ? Theme.Text : Theme.Muted, new Rectangle(cell.X, cell.Bottom - S(14), cell.Width - S(3), S(14)), TextFormatFlags.Right | TextFormatFlags.Bottom);
+                if (picked[i]) using (var frame = new Pen(Theme.Accent, S(2f))) g.DrawRectangle(frame, cell.X - 1, cell.Y - 1, cell.Width + 1, cell.Height + 1);   // picked
             }
         }
 

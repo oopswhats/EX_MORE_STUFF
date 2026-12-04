@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -34,7 +35,7 @@ namespace ExMoreStuff
         void Fill()
         {
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(400, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             var controls = new List<Control>
             {
                 new Heading("Uploading Guide", width),
@@ -87,11 +88,11 @@ namespace ExMoreStuff
         // a step's buttons in a row under its text
         Control Buttons(int width, params Tuple<string, string>[] buttons)
         {
-            var row = new Clear { Size = new Size(width - 16, 40), Margin = new Padding(8, 0, 8, 6) };
+            var row = new Clear { Size = new Size(width - S(16), S(40)), Margin = new Padding(S(8), 0, S(8), S(6)) };
             int x = 0;
             foreach (var b in buttons)
             {
-                var button = new FlatButton(b.Item1) { Location = new Point(x, 2) };
+                var button = new FlatButton(b.Item1) { Location = new Point(x, S(2)) };
                 string where = b.Item2;
                 button.Click += (s, e) =>
                 {
@@ -100,7 +101,7 @@ namespace ExMoreStuff
                     if (go != null) go(where);
                 };
                 row.Controls.Add(button);
-                x = button.Right + 8;
+                x = button.Right + S(8);
             }
             return row;
         }
