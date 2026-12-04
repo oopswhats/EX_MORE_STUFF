@@ -582,7 +582,9 @@ namespace ExMoreStuff
         void Fill()
         {
             filledWidth = list.ClientSize.Width;
-            int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
+            // the room as if the scroll bar were there, shown or not, so the toolbar's right end stays put from one list to the next
+            int full = list.ClientSize.Width + (list.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0);
+            int width = Math.Max(S(400), full - SystemInformation.VerticalScrollBarWidth - S(16));
             stale = false;
             var installed = Recount();
             if (pick == "notifications" && Creators.Unseen(news)) { Creators.Seen(news); installed = Recount(); }   // opened: the tab's heart goes
