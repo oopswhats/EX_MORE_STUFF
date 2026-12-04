@@ -231,7 +231,8 @@ namespace ExMoreStuff
                     // pieces that hang on it alone (an ankle band on the shoe) go with it, said so on the button
                     string what = Pretty(part).ToLowerInvariant(), with = Studio.Join(gap.Along.Select(p => Pretty(p).ToLowerInvariant()).ToList());
                     bool holes = gap.Gaps.Count > 0, fill = holes && gap.Fill != null && gap.Into != null;
-                    var choices = new List<string> { "Cancel", gap.Along.Count > 0 ? "Hide the " + what + " and " + with : "Hide anyway" };
+                    // the first choice is Escape's and has the focus: keeping the part, when no fill closes the holes cleanly
+                    var choices = new List<string> { gap.Clean ? "Cancel" : "Keep the " + what, gap.Along.Count > 0 ? "Hide the " + what + " and " + with : "Hide anyway" };
                     if (fill) choices.Add("Take " + CostumeGrid.CostumeName(gap.Fill.Costume) + "'s " + Pretty(gap.Fill.Part).ToLowerInvariant() + " instead");
                     int answer = Dialog.Choose(this, "Hiding the " + what + (holes ? " leaves holes" : " leaves pieces floating"),
                         (holes ? "Your copy has no body under its " + what + ": the " + Studio.Join(gap.Gaps) + " would show open. " +

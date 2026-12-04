@@ -884,7 +884,12 @@ namespace ExMoreStuff
         }
 
         /// <summary>What hiding a part leaves open, what floats with it gone, and what fills the holes.</summary>
-        public sealed class HideGap { public List<string> Gaps = new List<string>(), Along = new List<string>(); public Donor Fill; public string Into; }
+        public sealed class HideGap
+        {
+            public List<string> Gaps = new List<string>(), Along = new List<string>(); public Donor Fill; public string Into;
+            /// <summary>Whether the fill closes every hole and shows through nothing: else keeping the part is the safe answer.</summary>
+            public bool Clean { get { return Gaps.Count == 0 || (Fill != null && Fill.Gaps.Count == 0 && Fill.Clash == null); } }
+        }
 
         /// <summary>Whether hiding `part` of `emo` opens holes (a costume has no body under its shoes: the feet show as
         /// stumps), named by body region, with the part of one of the fighter's game costumes that covers them, to take in
