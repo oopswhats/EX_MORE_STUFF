@@ -15,7 +15,7 @@ namespace ExMoreStuff
         readonly FlatButton[] buttons;
         int picked;
 
-        Dialog(string title, string text, bool problem, string[] choices, Color? danger, int start = 0)
+        Dialog(string title, string text, bool problem, string[] choices, Color? danger, int start = 0, bool stacked = false)
         {
             Text = Program.Title;
             Font = Theme.Font(9.5f);
@@ -48,7 +48,8 @@ namespace ExMoreStuff
                 about.AccessibleName = text;
             }
 
-            buttons = choices.Select((c, i) => new FlatButton(c, i == choices.Length - 1 && danger == null) { AccessibleName = c, AccessibleRole = AccessibleRole.PushButton,
+            // stacked: the choices one under the other, as wide as the widest (PickOne), the first (Cancel) on its own below
+            buttons = choices.Select((c, i) => new FlatButton(c, stacked ? false : i == choices.Length - 1 && danger == null) { AccessibleName = c, AccessibleRole = AccessibleRole.PushButton,
                                                                                                            Margin = new Padding(em / 2, 0, 0, 0) }).ToArray();
             if (danger != null) buttons[buttons.Length - 1].Fill = danger;
             var row = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right,
@@ -66,7 +67,7 @@ namespace ExMoreStuff
             // the focus ring around the focused choice (FlatButton draws none of its own)
             row.Paint += (s, e) =>
             {
-                Control focused = buttons.FirstOrDefault(b => b == ActiveControl);
+                Control focused = buttons.FirstOrDefault(b => b == ActiveControl && b.Parent == row);
                 if (focused == null) return;
                 Rectangle r = focused.Bounds;
                 r.Inflate(S(3), S(3));
@@ -76,6 +77,30 @@ namespace ExMoreStuff
             var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Dock = DockStyle.Fill };
             layout.Controls.Add(heading);
             if (about != null) layout.Controls.Add(about);
+            if (stacked)
+            {
+                var list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                                                 Padding = new Padding(S(4)), Margin = new Padding(0, 0, 0, em / 2), BackColor = Color.Transparent };
+                int width = Math.Min(wide, buttons.Skip(1).Max(b => b.Width));
+                foreach (FlatButton b in buttons.Skip(1))
+                {
+                    row.Controls.Remove(b);
+                    b.Width = width;
+                    b.Margin = new Padding(0, 0, 0, em / 3);
+                    list.Controls.Add(b);
+                    b.GotFocus += (s, e) => list.Invalidate();
+                    b.LostFocus += (s, e) => list.Invalidate();
+                }
+                list.Paint += (s, e) =>
+                {
+                    Control focused = buttons.FirstOrDefault(b => b == ActiveControl && b.Parent == list);
+                    if (focused == null) return;
+                    Rectangle r = focused.Bounds;
+                    r.Inflate(S(3), S(3));
+                    using (var pen = new Pen(Theme.Accent, S(2f))) e.Graphics.DrawRectangle(pen, r);
+                };
+                layout.Controls.Add(list);
+            }
             layout.Controls.Add(row);
             Controls.Add(layout);
             ActiveControl = buttons[Math.Max(0, Math.Min(buttons.Length - 1, start))];
@@ -101,9 +126,9 @@ namespace ExMoreStuff
             return base.ProcessCmdKey(ref msg, keys);
         }
 
-        static int Run(Control owner, string title, string text, bool problem, Color? danger, string[] choices, int start = 0)
+        static int Run(Control owner, string title, string text, bool problem, Color? danger, string[] choices, int start = 0, bool stacked = false)
         {
-            using (var dialog = new Dialog(title, text, problem, choices, danger, start))
+            using (var dialog = new Dialog(title, text, problem, choices, danger, start, stacked))
             {
                 Form form = owner == null ? null : owner.FindForm();
                 if (form != null && form.Visible) dialog.ShowDialog(form);
@@ -118,6 +143,13 @@ namespace ExMoreStuff
         public static int Choose(Control owner, string title, string text, bool danger, params string[] choices)
         {
             return Run(owner, title, text, false, danger ? Theme.Warning : (Color?)null, choices);
+        }
+
+        /// <summary>One of `options`, one under the other, with Cancel below them (also Escape and the X): its index, or -1.
+        /// The focus starts on `start`.</summary>
+        public static int PickOne(Control owner, string title, string text, string[] options, int start = 0)
+        {
+            return Run(owner, title, text, false, null, new[] { "Cancel" }.Concat(options).ToArray(), start + 1, true) - 1;
         }
 
         /// <summary>A question: true for `yes`, false for `no` (also Escape and the X).</summary>

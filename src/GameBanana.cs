@@ -35,6 +35,7 @@ namespace ExMoreStuff
         {
             public long Id, Size, Added, Downloads;
             public string Name, Download, Md5;
+            public string Description = "";                   // its maker's line about it ("with cape"): which version it is (ModVersions)
             public bool Clean;                                   // GameBanana's analysis and virus scan passed it
             public bool Checking;                                // not yet: GameBanana is still checking it (a new upload)
             // A file in its first 2 minutes on GameBanana counts as still checking, passed or not (user 2026-10-15: "it just
@@ -305,7 +306,7 @@ namespace ExMoreStuff
                         { "files", m.Files.Select(f => new Dictionary<string, object>
                             {
                                 { "id", f.Id }, { "size", f.Size }, { "added", f.Added }, { "downloads", f.Downloads }, { "name", f.Name }, { "download", f.Download },
-                                { "md5", f.Md5 }, { "clean", f.Clean }, { "checking", f.Checking }, { "contents", f.Contents },
+                                { "md5", f.Md5 }, { "description", f.Description }, { "clean", f.Clean }, { "checking", f.Checking }, { "contents", f.Contents },
                             }).ToList() },
                     }).ToList() },
                 { "collections", (Collections ?? new List<Collection>()).Select(c => new Dictionary<string, object>
@@ -349,7 +350,7 @@ namespace ExMoreStuff
                 Files = ((ArrayList)m["files"]).Cast<Dictionary<string, object>>().Select(f => new ModFile
                 {
                     Id = n(f["id"]), Size = n(f["size"]), Added = n(f["added"]), Downloads = n(f["downloads"]), Name = (string)f["name"], Download = (string)f["download"],
-                    Md5 = (string)f["md5"], Clean = (bool)f["clean"], Checking = f.ContainsKey("checking") && (bool)f["checking"],
+                    Md5 = (string)f["md5"], Description = f.ContainsKey("description") ? (string)f["description"] ?? "" : "", Clean = (bool)f["clean"], Checking = f.ContainsKey("checking") && (bool)f["checking"],
                     Contents = ((ArrayList)f["contents"]).Cast<string>().ToList(),
                 }).ToList(),
             }).ToList();
@@ -463,7 +464,7 @@ namespace ExMoreStuff
                 var file = new ModFile
                 {
                     Id = Number(f, "_idRow"), Name = Text(f, "_sFile"), Size = Number(f, "_nFilesize"), Added = Number(f, "_tsDateAdded"), Downloads = Number(f, "_nDownloadCount"),
-                    Download = Text(f, "_sDownloadUrl"), Md5 = Text(f, "_sMd5Checksum").ToLowerInvariant(),
+                    Download = Text(f, "_sDownloadUrl"), Md5 = Text(f, "_sMd5Checksum").ToLowerInvariant(), Description = Text(f, "_sDescription"),
                     Clean = Text(f, "_sAnalysisResult") == "ok" && Text(f, "_sAvResult") == "clean",
                     // its analysis or virus scan not done yet (user 2026-10-13: a file read 16 s after its upload)
                     Checking = Pending(Text(f, "_sAnalysisState")) || Pending(Text(f, "_sAvState")),

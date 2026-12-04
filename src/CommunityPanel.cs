@@ -696,6 +696,7 @@ namespace ExMoreStuff
             GameBanana.Support support;
             if (GameBanana.Supports.TryGetValue(mod.AuthorId, out support)) card.ShowSupport(support, mod.Author, tips);   // their Ko-fi / Patreon
             card.Install.Click += async (s, e) => await Install(mod);
+            if (ModVersions.Picked(mod.Id)) card.HasVersions();   // installed: its button picks another version
             if (card.Uninstall != null)
             {
                 string key = entry.Key;
@@ -830,7 +831,9 @@ namespace ExMoreStuff
 
         // download each version -> unpack -> its costumes (versions as colors) each in its code; its stages each in a code of
         // their own
-        async Task<bool> Install(GameBanana.Mod mod)
+        // `update`: an update or a batch (Update all, a collection, notifications): a mod in versions takes the one picked
+        // before without asking (ModVersions)
+        async Task<bool> Install(GameBanana.Mod mod, bool update = false)
         {
             bool song = IsSong(mod);   // a song mod: nothing goes in the game, so it may be open, and no PC check
             string blocked = song ? (Blocked != null ? Blocked() : null) : CantInstall();
@@ -870,6 +873,9 @@ namespace ExMoreStuff
                     }
                     finally { try { File.Delete(download); } catch (Exception) { } }
                 }
+                // versions with models of their own (with cape, without ...): one goes in its slot, the player picks
+                everything = ModVersions.Pick(mod, files, everything, update, PickVersion);
+                if (everything == null) throw new OperationCanceledException("no version was picked");
                 // a song mod: its music files kept in Mods\Music for the Music tab (nothing goes in the game until a song is picked there)
                 if (IsSong(mod))
                 {
@@ -991,6 +997,15 @@ namespace ExMoreStuff
             return done != null;
         }
 
+        // which of a mod's versions goes in: its own question, the one picked last time focused (-1: cancelled)
+        int PickVersion(List<GameBanana.ModFile> versions, int last)
+        {
+            var labels = versions.Select(f => ModVersions.Label(f, versions)).ToArray();
+            return Dialog.PickOne(this, "Which version of this costume?",
+                                  "It comes in " + versions.Count + " versions with a look of their own. One goes in its costume slot; to change to another later, click Other version on its card.",
+                                  labels, Math.Max(0, last));
+        }
+
         // Before anything downloads: a seat this mod shares with everyone (a costume slot, a stage code) that one of the
         // player's own packages is in now. The player is asked to move theirs to a free seat (84 down to 80, then 40 down, then 79 down; or
         // a personal U code for a stage); Package codes' move does it (its zip rewritten, its name kept). False: not installed.
@@ -1063,7 +1078,7 @@ namespace ExMoreStuff
             foreach (var mod in todo)
             {
                 if (stopChain) break;
-                if (await Install(mod)) done++; else failed.Add(mod.Name);
+                if (await Install(mod, true)) done++; else failed.Add(mod.Name);
                 if (stopChain || mod == todo.Last()) break;
                 Say("Updated " + done + " of " + todo.Count + "; the next in 2 seconds...");
                 await Task.Delay(2000);
@@ -1200,7 +1215,7 @@ namespace ExMoreStuff
             for (int i = 0; i < todo.Count && !stopChain; i++)
             {
                 Say("Installing " + (i + 1) + " of " + todo.Count + ": " + todo[i].Name + "...");
-                if (await Install(todo[i])) done++; else failed.Add(todo[i].Name);
+                if (await Install(todo[i], true)) done++; else failed.Add(todo[i].Name);
                 if (stopChain || i == todo.Count - 1) break;
                 await Task.Delay(2000);
             }
@@ -1233,7 +1248,7 @@ namespace ExMoreStuff
             for (int i = 0; i < todo.Count && !stopChain; i++)
             {
                 Say("Installing " + (i + 1) + " of " + todo.Count + ": " + todo[i].Name + "...");
-                if (await Install(todo[i])) done++; else failed.Add(todo[i].Name);
+                if (await Install(todo[i], true)) done++; else failed.Add(todo[i].Name);
                 if (stopChain || i == todo.Count - 1) break;
                 await Task.Delay(2000);
             }
@@ -1677,10 +1692,23 @@ namespace ExMoreStuff
         public void Enable(bool on)
         {
             if (Uninstall != null) Uninstall.Enabled = on;
-            Install.Enabled = on && goes != null && (into == null || outdated) && !notReady;
+            Install.Enabled = on && goes != null && (into == null || outdated || versions) && !notReady;
         }
 
-        bool notReady;
+        bool notReady, versions;
+
+        /// <summary>It comes in versions with models of their own (ModVersions): installed, its button says Other version
+        /// and picks another.</summary>
+        public void HasVersions()
+        {
+            versions = true;
+            if (into == null || outdated) return;
+            Install.Text = "Other version";
+            Install.Width = Math.Max(Install.Width, TextRenderer.MeasureText(Install.Text, Install.Font).Width + S(36));
+            Install.AccessibleName = "Other version";
+            if (Uninstall != null) Uninstall.Left = Install.Right + S(6);
+            Install.Enabled = true;
+        }
 
         /// <summary>Not installed, and its file still checking (or in its first 2 minutes): the button says so, greyed
         /// (user 2026-10-15: "say Not Ready").</summary>
