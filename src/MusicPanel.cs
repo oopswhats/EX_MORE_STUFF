@@ -291,9 +291,25 @@ namespace ExMoreStuff
             if (game != null && MusicBank.GameFile(game, s.TemplateFile) == null) return;
             var row = new SlotRow { Slot = s, Docked = dockedZip, Label = label, Width = width, Height = S(26), Margin = new Padding(S(2), 1, S(2), 1) };
             row.Click += (o, e) => Select(row);
+            row.KeyDown += (o, e) => Step(row, e);
             rows.Add(row);
             list.Controls.Add(row);
             Mark(row);
+        }
+
+        // Up and Down (Home, End) pick the next row in the list; Page Up and Page Down stay the window's, a smooth glide of
+        // the list (MainForm.ProcessCmdKey)
+        void Step(SlotRow row, KeyEventArgs e)
+        {
+            int at = rows.IndexOf(row);
+            int to = e.KeyCode == Keys.Up ? at - 1 : e.KeyCode == Keys.Down ? at + 1 : e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? rows.Count - 1 : -2;
+            if (to == -2 || e.Modifiers != Keys.None) return;
+            e.Handled = true;
+            SlotRow next = rows[Math.Max(0, Math.Min(rows.Count - 1, to))];
+            if (next == row) return;
+            Select(next);
+            list.Reveal(next);
+            next.Focus();
         }
 
         // the row's green dot: one of your songs plays there (any round)
@@ -315,7 +331,8 @@ namespace ExMoreStuff
         void Select(SlotRow row)
         {
             player.Stop();
-            foreach (var r in rows) r.Selected = r == row;
+            // one tab stop for the whole list: the picked row (the arrow keys go from row to row)
+            foreach (var r in rows) { r.Selected = r == row; r.TabStop = r == (row ?? rows.FirstOrDefault()); }
             slot = row == null ? null : row.Slot;
             docked = row == null ? null : row.Docked;
             slotLabel = row == null ? null : row.Label;
@@ -1411,7 +1428,7 @@ namespace ExMoreStuff
         bool selected, hover;
         public bool Selected { get { return selected; } set { selected = value; Invalidate(); Said(); } }
 
-        public SlotRow() { Cursor = Cursors.Hand; Clickable(AccessibleRole.ListItem); }
+        public SlotRow() { Cursor = Cursors.Hand; Clickable(AccessibleRole.ListItem); ArrowKeys = true; }
         protected override string Spoken { get { return (Label ?? (Slot.Fighter ? Fighters.Name(Slot.Code) : Slot.Name)) + (Song != null ? ", plays " + Song : ""); } }
         protected override AccessibleStates Marked { get { return selected ? AccessibleStates.Selected : AccessibleStates.None; } }
 

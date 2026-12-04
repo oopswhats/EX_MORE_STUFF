@@ -1738,6 +1738,17 @@ namespace ExMoreStuff
             Place(y);
         }
 
+        /// <summary>Scrolls just far enough that `c` (one of its rows) is all in view, as dragging the bar does (the arrow
+        /// keys going from row to row).</summary>
+        public void Reveal(Control c)
+        {
+            int y = -AutoScrollPosition.Y;   // where the list really is: the rows' places count from there
+            if (c.Top < Padding.Top) y += c.Top - Padding.Top;
+            else if (c.Bottom > ClientSize.Height - Padding.Bottom) y += c.Bottom - (ClientSize.Height - Padding.Bottom);
+            else return;
+            ScrollTo(y);
+        }
+
         // the view gone at once, the list painting itself again where it is (the bar dragged during a glide)
         void HideView()
         {
