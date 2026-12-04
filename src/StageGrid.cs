@@ -119,8 +119,12 @@ namespace ExMoreStuff
                     else
                         using (var pen = new Pen(i == hover ? Theme.Accent : Theme.Line, i == hover ? S(2f) : 1f)) g.DrawPath(pen, path);
                 }
-                Theme.Draw(g, Stages.Name(Grid[i]), Theme.Font(9f), Theme.Text, new Rectangle(r.X + S(6), r.Y + PictureHeight, r.Width - S(12), NameHeight),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                // a long name (Skyscraper Under Construction) a size smaller on two lines rather than cut off
+                string name = Stages.Name(Grid[i]);
+                var line = new Rectangle(r.X + S(6), r.Y + PictureHeight, r.Width - S(12), NameHeight);
+                bool fits = TextRenderer.MeasureText(name, Theme.Font(9f)).Width <= line.Width;
+                Theme.Draw(g, name, fits ? Theme.Font(9f) : Theme.Font(8f), Theme.Text, line,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | (fits ? 0 : TextFormatFlags.WordBreak));
             }
         }
     }
