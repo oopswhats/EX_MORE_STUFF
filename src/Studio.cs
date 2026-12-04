@@ -329,14 +329,14 @@ namespace ExMoreStuff
         const double MinLoop = 0.25;   // the shortest edge loop that gets a line (model units): shorter ones are holes, flaps
 
         /// <summary>The model as copied, before any trim (the game costume `source`'s, bones set to the Original's as the
-        /// copy's were), or null.</summary>
-        public static byte[] BaseModel(string game, string fighter, int source, string stem)
+        /// copy's were) with the parts taken from other costumes (`zip`'s, Swapped; `col` its color 1's .col.emb), or null.</summary>
+        public static byte[] BaseModel(string game, string fighter, int source, string stem, string zip = null, byte[] col = null)
         {
             string path;
             if (source == 0 || !CostumeSwaps.CostumeFiles(game, fighter, source).TryGetValue(".obj.emo", out path)) return null;
             var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { { stem + ".obj.emo", File.ReadAllBytes(path) } };
             CostumeCheck.MakeSafe(game, files, new List<string>());
-            return files[stem + ".obj.emo"];
+            return Swapped(game, fighter, source, files[stem + ".obj.emo"], zip, col);
         }
 
         /// <summary>The parts with a trim in `emo` (their submeshes moved past the end of `base`).</summary>
@@ -544,6 +544,234 @@ namespace ExMoreStuff
             return Emm(header, blocks);
         }
 
+        // ---------- a part from another costume ----------
+
+        // A part (a part record of the model: Wear_env, hand ...) taken from another of the fighter's game costumes: the
+        // donor's record copied to the end of the .obj.emo and the part table pointed at it, skinned to the copy's bones
+        // by name (CostumeCheck.Rebone), its textures added after the color's own in every .col.emb (its normal maps in the
+        // .nml.emb; the model's normal map numbers count on from the color's textures, so every part's move up), its
+        // materials added to every .obj.emm. studio.json keeps what was taken; the model is built again from it (BaseModel).
+
+        /// <summary>A part of another costume and whether it fits the copy (mockup StudioSwap's rows).</summary>
+        public sealed class Donor { public int Costume; public string Part, Tag, Why; public bool Fits; public List<string> Materials; }
+
+        /// <summary>A part taken: the copy's part record `Part` is costume `Costume`'s `From`.</summary>
+        public sealed class Swap { public string Part, From; public int Costume; }
+
+        // where a donor costume's textures went in the copy's .col.emb and .nml.emb, and how many
+        sealed class Added { public int Costume, ColAt, ColCount, NmlAt, NmlCount; }
+
+        static string Name(byte[] d, int o)
+        {
+            int end = o;
+            while (end < d.Length && end < o + 32 && d[end] != 0) end++;
+            return Encoding.GetEncoding(28591).GetString(d, o, end - o);
+        }
+
+        /// <summary>The model's part records: name, where.</summary>
+        public static List<KeyValuePair<string, int>> Records(byte[] d)
+        {
+            int count = BitConverter.ToUInt16(d, 0x20), names = BitConverter.ToInt32(d, 0x24);
+            return Enumerable.Range(0, count).Select(i => new KeyValuePair<string, int>(Name(d, 0x20 + BitConverter.ToInt32(d, 0x20 + names + i * 4)), 0x20 + BitConverter.ToInt32(d, 0x28 + i * 4))).ToList();
+        }
+
+        // the materials of part record `po` (one EMG with one model at +0x20, as Trim reads it)
+        static List<string> RecordMaterials(byte[] d, int po)
+        {
+            int h = po + 0x20, subList = BitConverter.ToInt32(d, h + 28);
+            return Enumerable.Range(0, BitConverter.ToUInt16(d, h + 26)).Select(s => Name(d, h + BitConverter.ToInt32(d, h + subList + s * 4) + 0x10 + 6))
+                .Where(m => !Same(m, TrimMaterial)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>The part record a material is drawn in, or null.</summary>
+        public static string RecordOf(byte[] emo, string material)
+        {
+            return Records(emo).Where(r => RecordMaterials(emo, r.Value).Contains(material, StringComparer.OrdinalIgnoreCase)).Select(r => r.Key).FirstOrDefault();
+        }
+
+        // where part record `po` ends: whatever comes next in a game's model (another record, the names, the skeleton)
+        static int RecordEnd(byte[] d, int po)
+        {
+            return Records(d).Select(r => r.Value).Concat(new[] { 0x20 + BitConverter.ToInt32(d, 0x24), BitConverter.ToInt32(d, 0x10), d.Length }).Where(s => s > po).Min();
+        }
+
+        // every texture entry of part record `po`: its color texture number + `col`, its normal map's + `nml`
+        static void MoveTextures(byte[] d, int po, int col, int nml)
+        {
+            int h = po + 0x20, texList = BitConverter.ToInt32(d, h + 12);
+            for (int t = 0; t < BitConverter.ToInt32(d, h + 4); t++)
+            {
+                int e = h + BitConverter.ToInt32(d, h + texList + t * 4), samplers = BitConverter.ToInt32(d, e);
+                if (samplers > 0) d[e + 5] = checked((byte)(d[e + 5] + col));
+                if (samplers > 1) d[e + 17] = checked((byte)(d[e + 17] + nml));
+            }
+        }
+
+        /// <summary>Every part of the fighter's other game costumes (1-7 but `source`) and whether it fits the copy's
+        /// model (`base`: its bones); a costume not in the game is one row.</summary>
+        public static List<Donor> Donors(string game, string fighter, int source, byte[] baseModel)
+        {
+            var owned = Owned(game, fighter);
+            var list = new List<Donor>();
+            for (int c = 1; c <= 7; c++)
+            {
+                string path;
+                if (c == source) continue;
+                if (!owned.Contains(c) || !CostumeSwaps.CostumeFiles(game, fighter, c).TryGetValue(".obj.emo", out path))
+                {
+                    list.Add(new Donor { Costume = c, Tag = "Not in your game", Why = "Get " + CostumeGrid.CostumeName(c) + " to use its parts.", Materials = new List<string>() });
+                    continue;
+                }
+                byte[] donor = File.ReadAllBytes(path);
+                foreach (var r in Records(donor).Where(r => !r.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase)))
+                {
+                    bool bent;
+                    var missing = CostumeCheck.Fit(donor, r.Value, baseModel, out bent);
+                    list.Add(new Donor
+                    {
+                        Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = missing.Count == 0,
+                        Tag = missing.Count > 0 ? "Can't fit" : bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
+                        Why = missing.Count > 0 ? "It swings by its own cloth bones (" + string.Join(", ", missing.Take(3)) + (missing.Count > 3 ? " ..." : "") + "). Your copy keeps " +
+                                                  CostumeGrid.CostumeName(source) + "'s cloth, so it would hang still or break."
+                            : bent ? "Its bones rest a little apart from your copy's; it's moved onto them. Look at it on the fighter." : "Same bones as your copy.",
+                    });
+                }
+            }
+            return list;
+        }
+
+        // studio.json rows beside a costume's source: "a:b:c;..."
+        static List<string[]> Rows(string zip, string what)
+        {
+            object v;
+            return zip != null && Load().TryGetValue(Key(zip) + "|" + what, out v) && v is string
+                ? ((string)v).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(r => r.Split(':')).ToList() : new List<string[]>();
+        }
+
+        static void SetRows(string zip, string what, IEnumerable<object[]> rows)
+        {
+            var list = Load();
+            list[Key(zip) + "|" + what] = string.Join(";", rows.Select(r => string.Join(":", r)));
+            SafeFile.WriteAllText(ListPath, new JavaScriptSerializer().Serialize(list), true);
+        }
+
+        /// <summary>The parts of a studio costume taken from other costumes.</summary>
+        public static List<Swap> Swaps(string zip)
+        {
+            return Rows(zip, "swaps").Select(r => new Swap { Part = r[0], Costume = int.Parse(r[1]), From = r[2] }).ToList();
+        }
+
+        static void SetSwaps(string zip, IEnumerable<Swap> swaps) { SetRows(zip, "swaps", swaps.Select(s => new object[] { s.Part, s.Costume, s.From })); }
+
+        static List<Added> AddedTextures(string zip)
+        {
+            return Rows(zip, "textures").Select(r => r.Select(int.Parse).ToArray()).Select(r => new Added { Costume = r[0], ColAt = r[1], ColCount = r[2], NmlAt = r[3], NmlCount = r[4] }).ToList();
+        }
+
+        /// <summary>`base` with the parts taken (studio.json), as the colors' textures (`col`: color 1's .col.emb) hold
+        /// them; as it is when the textures aren't there (taken but never saved).</summary>
+        static byte[] Swapped(string game, string fighter, int source, byte[] baseModel, string zip, byte[] col)
+        {
+            var swaps = Swaps(zip);
+            var added = AddedTextures(zip);
+            if (swaps.Count == 0 || added.Count == 0) return baseModel;
+            int more = added.Sum(a => a.ColCount), colNow = added.Min(a => a.ColAt) + more;
+            if (col == null || CostumeEdit.Textures(col).Count != colNow) return baseModel;
+            byte[] emo = (byte[])baseModel.Clone();
+            foreach (var r in Records(emo)) MoveTextures(emo, r.Value, 0, more);
+            var files = CostumeSwaps.CostumeFiles(game, fighter, source);
+            string path;
+            byte[] header;
+            var had = files.TryGetValue("_01.obj.emm", out path) ? Blocks(File.ReadAllBytes(path), out header).Select(b => b.Key).ToList() : new List<string>();
+            var materials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Swap s in swaps)
+            {
+                Added a = added.FirstOrDefault(x => x.Costume == s.Costume);
+                int at = Records(emo).FindIndex(r => Same(r.Key, s.Part));
+                if (a == null || at < 0 || !CostumeSwaps.CostumeFiles(game, fighter, s.Costume).TryGetValue(".obj.emo", out path)) continue;
+                byte[] donor = File.ReadAllBytes(path);
+                int from = Records(donor).Where(r => Same(r.Key, s.From)).Select(r => r.Value).DefaultIfEmpty(-1).First();
+                if (from < 0) continue;
+                int po = (emo.Length + 15) / 16 * 16, length = RecordEnd(donor, from) - from;
+                Array.Resize(ref emo, po + length);
+                Buffer.BlockCopy(donor, from, emo, po, length);
+                CostumeCheck.Rebone(emo, po, donor);
+                MoveTextures(emo, po, a.ColAt, colNow + a.NmlAt - a.ColCount);
+                Buffer.BlockCopy(BitConverter.GetBytes(po - 0x20), 0, emo, 0x28 + at * 4, 4);
+                materials.UnionWith(RecordMaterials(donor, from).Where(m => !had.Contains(m, StringComparer.OrdinalIgnoreCase)));
+            }
+            int capacity = BitConverter.ToInt32(emo, 0x0C) + 2;   // the materials the model takes (CostumeCheck.MaterialCapacity): + the donors' new ones
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)(BitConverter.ToUInt16(emo, capacity) + materials.Count)), 0, emo, capacity, 2);
+            return emo;
+        }
+
+        /// <summary>Part `from` of game costume `costume` for the copy's part record `part`: the donor's textures added to
+        /// every color (`cols`) and its normal maps to `nml` once per donor costume, its materials to every color's .obj.emm
+        /// (`emms`), noted in studio.json. The model follows from BaseModel.</summary>
+        public static void Take(string game, string fighter, string zip, string part, int costume, string from, Dictionary<int, byte[]> cols, Dictionary<int, byte[]> emms, ref byte[] nml)
+        {
+            var files = CostumeSwaps.CostumeFiles(game, fighter, costume);
+            Func<string, byte[]> read = k => { string p; return files.TryGetValue(k, out p) ? File.ReadAllBytes(p) : null; };
+            Func<int, string, byte[]> color = (c, k) => read("_" + c.ToString("D2") + k) ?? read("_01" + k);
+            byte[] donor = read(".obj.emo");
+            if (donor == null) throw new FileNotFoundException(CostumeGrid.CostumeName(costume) + "'s model isn't in your game");
+            int po = Records(donor).Where(r => Same(r.Key, from)).Select(r => r.Value).First();
+            var added = AddedTextures(zip);
+            if (!added.Any(a => a.Costume == costume))
+            {
+                var counts = cols.Values.Select(c => CostumeEdit.Textures(c).Count).Distinct().ToList();
+                if (counts.Count != 1) throw new InvalidDataException("its colors hold different numbers of textures");
+                var a = new Added { Costume = costume, ColAt = counts[0], ColCount = -1, NmlAt = nml != null ? CostumeEdit.Textures(nml).Count : 0 };
+                foreach (int c in cols.Keys.ToList())
+                {
+                    var theirs = GameArt.ReadContainer(color(c, ".col.emb"));
+                    if (a.ColCount >= 0 && theirs.Count != a.ColCount) throw new InvalidDataException(CostumeGrid.CostumeName(costume) + "'s colors hold different numbers of textures");
+                    a.ColCount = theirs.Count;
+                    var mine = GameArt.ReadContainer(cols[c]);
+                    mine.AddRange(theirs);
+                    cols[c] = CostumeEdit.WithTextures(cols[c], mine);
+                }
+                byte[] normals = read(".nml.emb");
+                if (nml != null && normals != null)
+                {
+                    var mine = GameArt.ReadContainer(nml);
+                    var theirs = GameArt.ReadContainer(normals);
+                    a.NmlCount = theirs.Count;
+                    mine.AddRange(theirs);
+                    nml = CostumeEdit.WithTextures(nml, mine);
+                }
+                added.Add(a);
+                SetRows(zip, "textures", added.Select(x => new object[] { x.Costume, x.ColAt, x.ColCount, x.NmlAt, x.NmlCount }));
+            }
+            foreach (int c in emms.Keys.ToList())
+            {
+                byte[] header, theirs = color(c, ".obj.emm");
+                var blocks = Blocks(emms[c], out header);
+                foreach (string m in RecordMaterials(donor, po).Where(m => !blocks.Any(b => Same(b.Key, m))))
+                {
+                    byte[] block = theirs != null ? Block(theirs, m) : null;
+                    if (block != null) blocks.Add(new KeyValuePair<string, byte[]>(m, block));
+                }
+                emms[c] = Emm(header, blocks);
+            }
+            SetSwaps(zip, Swaps(zip).Where(s => !Same(s.Part, part)).Concat(new[] { new Swap { Part = part, Costume = costume, From = from } }));
+        }
+
+        /// <summary>The copy's part record `part` its own again. The donor's textures stay in the colors (nothing uses
+        /// them; the normal map numbers count on them); Tidy takes its materials out.</summary>
+        public static void Untake(string zip, string part) { SetSwaps(zip, Swaps(zip).Where(s => !Same(s.Part, part))); }
+
+        /// <summary>A color's .obj.emm without the materials a part taken brought that `emo` no longer draws with
+        /// (`source`: the game costume's .obj.emm, whose materials all stay).</summary>
+        public static byte[] Tidy(byte[] emm, byte[] source, byte[] emo)
+        {
+            byte[] header;
+            var blocks = Blocks(emm, out header);
+            byte[] other;
+            var keep = Blocks(source, out other).Select(b => b.Key).Concat(Subs(emo).Select(s => s.Material)).ToList();
+            return Emm(header, blocks.Where(b => keep.Contains(b.Key, StringComparer.OrdinalIgnoreCase)).ToList());
+        }
+
         // ---------- part names ----------
 
         // The models' material names (1,500 across the game's costumes) are the artists' own: English, misspelled, romaji,
@@ -636,8 +864,14 @@ namespace ExMoreStuff
             checks.Add(new Check { Title = "Bones match the Original", Pass = bones == null, Detail = bones ?? "Hits, throws and pushing play the same for both players." });
             bool cloth = new[] { ".bsr", ".csb" }.All(k => { byte[] a; mine.TryGetValue(k, out a); byte[] b = theirs(k); return a == null ? b == null : b != null && a.SequenceEqual(b); });
             checks.Add(new Check { Title = "Hair and cloth swing as in the game", Pass = cloth, Detail = cloth ? "Cloth bones and physics are " + from + "'s, unchanged." : "Its .bsr or .csb isn't " + from + "'s." });
-            var white = found.Where(f => f.Kind == "WHITE" || f.Kind == "EMM>CAP").ToList();
-            checks.Add(new Check { Title = "Every part has its material", Pass = white.Count == 0, Detail = white.Count == 0 ? "Nothing draws white." : string.Join("; ", white.Select(f => f.Text)) });
+            var white = found.Where(f => f.Kind == "WHITE" || f.Kind == "EMM>CAP").Select(f => f.Text).ToList();
+            if (emo != null)   // a part taken from another costume draws with textures added after the color's own (Take)
+            {
+                int need = CostumePose.ReadEmo(emo, item.Fighter).SelectMany(p => p.Subs).Select(x => x.Texture + 1).DefaultIfEmpty(0).Max();
+                var few = Enumerable.Range(1, 10).Where(c => { byte[] col; return mine.TryGetValue("_" + c.ToString("D2") + ".col.emb", out col) && CostumeEdit.Textures(col).Count < need; }).ToList();
+                if (few.Count > 0) white.Add("color " + string.Join(", ", few) + " lacks the textures of a part taken from another costume: take it again");
+            }
+            checks.Add(new Check { Title = "Every part has its material", Pass = white.Count == 0, Detail = white.Count == 0 ? "Nothing draws white." : string.Join("; ", white) });
             byte[] template = null;
             string agl = SkinImport.GameFile(game, "AGL", GlowFile);
             if (agl != null) template = Block(File.ReadAllBytes(agl), GlowMaterial);

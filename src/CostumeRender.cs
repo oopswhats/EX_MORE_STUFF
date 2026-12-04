@@ -1202,8 +1202,9 @@ namespace ExMoreStuff
             readonly string game, fighter, stem;
             readonly Func<string, byte[]> read;
             List<CostumePose.Part> parts;
-            readonly List<Texture> normals;
-            readonly Dictionary<string, int> layers;
+            List<Texture> normals;   // read again with the model (a Studio swap adds normal maps)
+            Dictionary<string, int> layers;
+            byte[] normalsRead;
 
             readonly bool gimmicks;   // the fight-worn gimmick parts drawn (CostumePose.WearsGimmicks; the player's answer)
 
@@ -1214,9 +1215,6 @@ namespace ExMoreStuff
                 byte[] emo = read(stem + ".obj.emo");
                 if (emo == null) throw new FileNotFoundException(stem + ".obj.emo is missing");
                 Pose(0, 0, true);
-                byte[] nml = read(stem + ".nml.emb");
-                normals = nml != null ? GameArt.ReadContainer(nml).Select(e => Decode(e.Value)).ToList() : new List<Texture>();
-                layers = NormalLayers(emo);
             }
 
             /// <summary>The fighter's animations (CostumePose.Animations), none without its .obj.ema.</summary>
@@ -1234,6 +1232,10 @@ namespace ExMoreStuff
                 try { parts = ema != null ? CostumePose.Posed(emo, File.ReadAllBytes(ema), read(stem + ".bsr"), fighter, animation, frame, mirror, gimmicks) : CostumePose.ReadEmo(emo, fighter, gimmicks); }
                 // ponytail: the stance failed; the model as it's made. A damaged skeleton isn't drawn at all (its error)
                 catch (Exception ex) when (!(ex is CostumePose.Damaged)) { parts = CostumePose.ReadEmo(emo, fighter, gimmicks); }
+                byte[] nml = read(stem + ".nml.emb");
+                if (normals == null || nml != normalsRead) normals = nml != null ? GameArt.ReadContainer(nml).Select(e => Decode(e.Value)).ToList() : new List<Texture>();
+                normalsRead = nml;
+                layers = NormalLayers(emo);
             }
 
             /// <summary>Color 1-12 as the training stage lights it, `width` x `height`, transparent around the fighter, turned

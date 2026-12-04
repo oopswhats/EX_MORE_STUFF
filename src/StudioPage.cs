@@ -25,6 +25,7 @@ namespace ExMoreStuff
         readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = 28, AccessibleName = "Glow strength, 0 is off" };
         readonly Label glowText = Small("");
         readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
+        readonly FlatButton takePart = new FlatButton("Take it from another costume...") { AccessibleName = "Take the part from another costume" };
         byte[] baseModel;   // the model as copied, before trims (Studio.BaseModel)
         bool remodel;       // the model changed: posed again at the next drawing
         readonly FlatButton checkSave = new FlatButton("Check and save...", true) { AccessibleName = "Check and save" };
@@ -71,6 +72,8 @@ namespace ExMoreStuff
             row(trimLine, 2);
             row(heading("Shape"), 2);
             row(hidePart, 1); row(putBack, 1);
+            takePart.Height = 36;
+            row(takePart, 2);
             var note = Small("Hiding only changes the look: hits still land where the fighter's body is, as on the Original.");
             note.AutoSize = true; note.MaximumSize = new Size(Inner, 0);
             row(note, 2);
@@ -87,7 +90,9 @@ namespace ExMoreStuff
             glowStrength.ValueChanged += () => { SyncGlowText(); if (!quietGlow) SetGlow(Color.Empty); };
             glowColor.Click += (s, e) => PickGlow();
             trimLine.Click += (s, e) => ToggleTrim();
+            takePart.Click += (s, e) => TakePart();
             checkSave.Click += async (s, e) => await CheckAndSave();
+            tips.SetToolTip(takePart, "The same part (or another) from one of the fighter's other costumes in your game, put in this one's place");
             tips.SetToolTip(trimLine, "A glowing line along the part's open edges (cuffs, hems, collar), in its glow color: one for all colors");
             tips.SetToolTip(glowStrength, "How strongly the part glows (the game's own glowing material, as C.Viper's neon lines); 0 is off");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
@@ -124,7 +129,8 @@ namespace ExMoreStuff
             string part = Part;
             bool on = part != null && Editable;
             int source = edit != null ? Source : 0;
-            partTitle.Text = part == null ? "No part picked" : Pretty(part) + "   (" + part + (source > 0 ? ", from " + CostumeGrid.CostumeName(source) : "") + ")";
+            var taken = part != null && source > 0 ? Studio.Swaps(edit.Package).FirstOrDefault(s => Same(s.Part, Studio.RecordOf(edit.Get(".obj.emo"), part))) : null;
+            partTitle.Text = part == null ? "No part picked" : Pretty(part) + "   (" + part + (source > 0 ? ", from " + CostumeGrid.CostumeName(taken != null ? taken.Costume : source) : "") + ")";
             partList.AccessibleDescription = part == null ? null : "Material " + part;
             oneColor.Text = "Color " + Own + " only";
             oneColor.Primary = !everyColor; allColors.Primary = everyColor;
@@ -143,7 +149,11 @@ namespace ExMoreStuff
             trimLine.Enabled = on && Base() != null;
             trimLine.Primary = trimLine.Enabled && Studio.Trimmed(edit.Get(".obj.emo"), Base()).Contains(part, StringComparer.OrdinalIgnoreCase);
             putBack.Enabled = on && source > 0;
-            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor, glowColor, trimLine }) b.Invalidate();
+            string record = on ? Studio.RecordOf(edit.Get(".obj.emo"), part) : null;
+            takePart.Text = "Take " + (record != null ? Pretty(record).ToLowerInvariant() : "it") + " from another costume...";
+            takePart.AccessibleName = "Take " + (record != null ? Pretty(record) : "the part") + " from another costume";
+            takePart.Enabled = record != null && Base() != null;
+            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor, glowColor, trimLine, takePart }) b.Invalidate();
         }
 
         // a click on the fighter: its part picked
@@ -218,7 +228,7 @@ namespace ExMoreStuff
 
         List<string> Hidden(byte[] emo) { return partNames.Where(p => Studio.IsHidden(emo, p)).ToList(); }
 
-        byte[] Base() { return baseModel ?? (baseModel = Source > 0 ? Studio.BaseModel(game, Fighter, Source, stem) : null); }
+        byte[] Base() { return baseModel ?? (baseModel = Source > 0 ? Studio.BaseModel(game, Fighter, Source, stem, edit.Package, edit.Col(1)) : null); }
 
         void ToggleTrim()
         {
@@ -233,11 +243,12 @@ namespace ExMoreStuff
         // The model rebuilt from the copy's with a trim on `trim` and `hidden` hidden (Studio.Model). When the trims change,
         // every color's neon_trim material (the model takes it in all of them or none) and the lines on its textures follow:
         // the old lines put back as the game's costume has those pixels, the new painted in the part's glow color.
-        void SetModel(List<string> trim, List<string> hidden, Action then)
+        void SetModel(List<string> trim, List<string> hidden, Action then, bool rebase = false)
         {
             byte[] b = Base(), emo = edit.Get(".obj.emo");
             string fighter = Fighter, part = Part;
             var before = Studio.Trimmed(emo, b);
+            if (rebase) { baseModel = null; b = Base(); }   // a part taken or given back: the copy's model built again
             edit.Set(".obj.emo", Studio.Model(b, trim, hidden));
             if (before.Count == trim.Count && before.All(p => trim.Contains(p, StringComparer.OrdinalIgnoreCase))) { Remodel(); if (then != null) then(); return; }
             Color glow; double strength;
@@ -271,6 +282,40 @@ namespace ExMoreStuff
             }));
         }
 
+        // Take a part from another costume (StudioSwap): the donor's textures and materials into every color, the model
+        // built again with its part in this one's place
+        void TakePart()
+        {
+            string part = Part;
+            byte[] emo = edit.Get(".obj.emo");
+            string record = part != null ? Studio.RecordOf(emo, part) : null;
+            if (record == null || Base() == null) return;
+            Studio.Donor donor;
+            using (var swap = new StudioSwap(game, Fighter, Source, Base(), record))
+            {
+                if (swap.ShowDialog(this) != DialogResult.OK) return;
+                donor = swap.Picked;
+            }
+            var colors = Enumerable.Range(1, 10).Where(c => edit.Col(c) != null && edit.Emm(c) != null).ToList();
+            var cols = colors.ToDictionary(c => c, c => edit.Col(c));
+            var emms = colors.ToDictionary(c => c, c => edit.Emm(c));
+            byte[] nml = edit.Get(".nml.emb");
+            string zip = edit.Package, fighter = Fighter;
+            var trim = Studio.Trimmed(emo, Base());
+            var hidden = Hidden(emo);
+            SetEnabled(false);
+            info.ForeColor = Theme.Muted;
+            info.Text = "Taking " + CostumeGrid.CostumeName(donor.Costume) + "'s " + Pretty(donor.Part).ToLowerInvariant() + "...";
+            Task.Run(() => { Studio.Take(game, fighter, zip, record, donor.Costume, donor.Part, cols, emms, ref nml); return nml; }).ContinueWith(t => OnWindow(() =>
+            {
+                SetEnabled(true);
+                if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It couldn't be taken: " + t.Exception.GetBaseException().Message; return; }
+                foreach (int c in colors) { edit.SetCol(c, cols[c]); edit.SetEmm(c, emms[c]); }
+                if (t.Result != null) edit.Set(".nml.emb", t.Result);
+                SetModel(trim.Where(p => !Same(Studio.RecordOf(emo, p), record)).ToList(), hidden.Where(p => !Same(Studio.RecordOf(emo, p), record)).ToList(), ShowParts, true);
+            }));
+        }
+
         // the part as the game's costume it was copied from has it: its pixels on every color in scope, shown again
         void PutPartBack()
         {
@@ -278,6 +323,22 @@ namespace ExMoreStuff
             int source = Source;
             if (part == null || source == 0) return;
             byte[] emo = edit.Get(".obj.emo");
+            string record = Studio.RecordOf(emo, part);
+            if (Base() != null && Studio.Swaps(edit.Package).Any(s => Same(s.Part, record)))
+            {
+                Studio.Untake(edit.Package, record);
+                SetModel(Studio.Trimmed(emo, Base()), Hidden(emo), () =>
+                {
+                    byte[] now = edit.Get(".obj.emo");
+                    foreach (int c in Enumerable.Range(1, 10).Where(c => edit.Emm(c) != null))
+                    {
+                        byte[] stock = SourceFile("_" + c.ToString("D2") + ".obj.emm", firstEmm, c);
+                        if (stock != null) edit.SetEmm(c, Studio.Tidy(edit.Emm(c), stock, now));
+                    }
+                    ShowParts();
+                }, true);
+                return;
+            }
             if (Base() != null && (Studio.Trimmed(emo, Base()).Any(p => Same(p, part)) || Studio.IsHidden(emo, part)))
             {
                 SetModel(Studio.Trimmed(emo, Base()).Where(p => !Same(p, part)).ToList(), Hidden(emo).Where(p => !Same(p, part)).ToList(), PutPartBack);

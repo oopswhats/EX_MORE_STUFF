@@ -240,6 +240,12 @@ namespace ExMoreStuff
         {
             var entries = GameArt.ReadContainer(col);
             entries[index] = new KeyValuePair<string, byte[]>(entries[index].Key, dds);
+            return WithTextures(col, entries);
+        }
+
+        /// <summary>A copy of the .col.emb (or .nml.emb) holding `entries` (name, DDS), its own header kept.</summary>
+        public static byte[] WithTextures(byte[] col, List<KeyValuePair<string, byte[]>> entries)
+        {
             bool named = BitConverter.ToInt32(col, 28) != 0;
             using (var buffer = new MemoryStream())
             using (var w = new BinaryWriter(buffer))
