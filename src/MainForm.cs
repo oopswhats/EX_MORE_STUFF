@@ -2035,6 +2035,7 @@ namespace ExMoreStuff
                             foreach (string name in Installer.PictureNames(item))
                                 if (File.Exists(Path.Combine(folder, name))) { bytes = File.ReadAllBytes(Path.Combine(folder, name)); break; }
                             if (bytes == null && package != null) bytes = Installer.PackagePicture(package, item);
+                            if (bytes == null && package != null && item.IsStage) bytes = StageRender.KeptPicture(game, package, item.Code);   // none of its own: drawn
                         }
                         return bytes != null ? Pictures.Read(bytes) : null;
                     });

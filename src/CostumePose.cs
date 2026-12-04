@@ -261,7 +261,7 @@ namespace ExMoreStuff
         }
 
         // the model's own skeleton: names, parent indices (-1 for none), local matrices
-        class EmoSkeleton
+        internal class EmoSkeleton
         {
             public List<string> Names = new List<string>();
             public int[] Parents = new int[0];
@@ -1089,6 +1089,21 @@ namespace ExMoreStuff
                 list.Add(new KeyValuePair<string, int>(name, U16(emaData, o)));
             }
             return list;
+        }
+
+        /// <summary>The global matrices of an .ema's nodes by name, in frame `frame` of the animation called `animation` ("#3":
+        /// the fourth; the first when there's none by that): a stage object's pose (StageRender). Empty when it has no animations.</summary>
+        internal static Dictionary<string, double[]> NodePose(byte[] emaData, string animation, double frame = 0)
+        {
+            var byName = new Dictionary<string, double[]>();
+            var ema = new Ema(emaData);
+            if (ema.AnimationOffsets.Length == 0) return byName;
+            int index = Animations(emaData).FindIndex(a => a.Key == animation);
+            if (index < 0 && animation != null && animation.StartsWith("#")) int.TryParse(animation.Substring(1), out index);
+            if (index < 0 || index >= ema.AnimationOffsets.Length) index = 0;
+            var pose = ema.Pose(index, frame);
+            for (int i = 0; i < ema.Names.Count && i < pose.Count; i++) byName[ema.Names[i]] = pose[i];
+            return byName;
         }
 
         /// <summary>The model's parts in frame `frame` of animation `animation` of the fighter's .obj.ema (0: the fighting
