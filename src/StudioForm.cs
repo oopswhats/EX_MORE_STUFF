@@ -18,7 +18,8 @@ namespace ExMoreStuff
         readonly FlowLayoutPanel costumes = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Base, AccessibleName = "Costumes in your game" };
         readonly Label costumesTitle = Title(""), newTitle = Title("");
         readonly ListBox mine = List("Your studio costumes");
-        readonly FlatButton open = new FlatButton("Open") { AccessibleName = "Open the studio costume" }, install = new FlatButton("Put it in my game") { AccessibleName = "Put the studio costume in my game" };
+        readonly FlatButton open = new FlatButton("Open") { AccessibleName = "Open the studio costume" }, install = new FlatButton("Put it in my game") { AccessibleName = "Put the studio costume in my game" },
+                            delete = new FlatButton("Delete") { AccessibleName = "Delete the studio costume" };
         readonly TextBox name = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), AccessibleName = "Name" };
         readonly Label slot = Note(""), legs = Note("");
         readonly FlatButton make = new FlatButton("New Costume Edit", true) { AccessibleName = "New Costume Edit" };
@@ -75,12 +76,12 @@ namespace ExMoreStuff
             make.Size = new Size(S(300), S(40));
             // Open and Put it in my game: under New Costume Edit, shown only with a studio costume picked in the list, in
             // the usual grey (user 2026-12-04)
-            var buttons = new FlowLayoutPanel { AutoSize = true, BackColor = Theme.Button, WrapContents = false };
-            foreach (FlatButton b in new[] { open, install })
+            var buttons = new FlowLayoutPanel { AutoSize = true, BackColor = Theme.Button, WrapContents = true, MaximumSize = new Size(S(308), 0) };
+            foreach (FlatButton b in new[] { open, install, delete })
             {
                 b.Size = new Size(S(146), S(36));
                 b.Fill = Theme.ButtonHover;   // grey, apart from this panel's own grey
-                b.Margin = new Padding(0, 0, S(8), 0);
+                b.Margin = new Padding(0, 0, S(8), S(8));
                 b.Visible = false;
                 buttons.Controls.Add(b);
             }
@@ -107,6 +108,7 @@ namespace ExMoreStuff
             mine.DoubleClick += (s, e) => Open();
             open.Click += (s, e) => Open();
             install.Click += (s, e) => Install();
+            delete.Click += (s, e) => Delete();
             make.Click += (s, e) => Make();
             name.TextChanged += (s, e) => make.Enabled = from > 0 && name.Text.Trim().Length > 0;
             if (codes.Count > 0) fighters.SelectedIndex = 0;
@@ -245,7 +247,8 @@ namespace ExMoreStuff
             // only for a studio costume picked: Open for any, Put it in my game for one still being edited
             open.Visible = Picked != null;
             install.Visible = Picked != null && Picked.Source == Docked.Source;
-            open.Invalidate(); install.Invalidate();
+            delete.Visible = Picked != null;
+            open.Invalidate(); install.Invalidate(); delete.Invalidate();
         }
 
         void Make()
@@ -294,7 +297,30 @@ namespace ExMoreStuff
             ShowMine();
         }
 
-        /// <summary>Whether a studio costume went into the game (the main window reads its lists again).</summary>
+        // Delete (user 2026-12-04): the studio costume gone for good, its zip to the Recycle Bin (so the space comes back) and
+        // its studio.json rows with it; one in the game is taken out of it first, as the Costumes page's trash can does
+        void Delete()
+        {
+            Installed record = Picked;
+            if (record == null) return;
+            bool docked = record.Source == Docked.Source;
+            if (!docked && Game.IsRunning()) { ErrorNote.Show(this, "Street Fighter IV is running", "Close the game, then try again."); return; }
+            if (!Dialog.Ask(this, "Delete " + Weight.Name(record) + "?",
+                            (docked ? "Its zip goes to the Recycle Bin. It isn't in your game." : "It's taken out of your game, and its zip goes to the Recycle Bin.") + " Your edits go with it.",
+                            "Delete", "Keep it", true)) return;
+            try
+            {
+                if (docked) Docked.Remove(record.Package);
+                else { PackagesPanel.PurgeForGood(game, record); PutIn = true; }
+                if (record.Package != null && File.Exists(record.Package)) PackagesPanel.RecycleZip(record.Package);
+                Studio.Forget(record.Package);
+            }
+            catch (Exception ex) { ErrorNote.Show(this, "It wasn't all deleted", ex.Message); }
+            ShowMine();
+        }
+
+        /// <summary>Whether the game changed: a studio costume went into it, or one in it was deleted (the main window
+        /// reads its lists again).</summary>
         public bool PutIn { get; private set; }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitleBar(Handle); }

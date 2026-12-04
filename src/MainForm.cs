@@ -2630,10 +2630,23 @@ namespace ExMoreStuff
             }
             row.Remove.Click += (s, e) =>
             {
-                Docked.Remove(file.Package);
-                if (item.IsStage) try { Directory.Delete(PerfTest.PreviewFolder(file.Package), true); } catch (Exception) { }   // its preview's pictures
+                // a zip EX More Stuff made itself (in its Mods folder: a Character Studio edit ...) that nothing else uses goes
+                // to the Recycle Bin too, after asking, so its space comes back (user 2026-12-04); a file the player docked
+                // from elsewhere stays where it is
+                string zip = file.Package;
+                Func<string, string> full = p => { try { return Path.GetFullPath(p); } catch (Exception) { return p; } };
+                bool ours = zip != null && AppFolders.Inside(zip, AppFolders.Mods) &&
+                            !installed.Concat(removed).Any(r => r.Package != null && string.Equals(full(r.Package), full(zip), StringComparison.OrdinalIgnoreCase));
+                if (ours && !Dialog.Ask(this, "Remove " + row.Title + "?", "EX More Stuff made its zip (in its Mods folder), so the zip goes to the Recycle Bin too.", "Remove", "Keep it", true)) return;
+                Docked.Remove(zip);
+                if (item.IsStage) try { Directory.Delete(PerfTest.PreviewFolder(zip), true); } catch (Exception) { }   // its preview's pictures
+                if (ours)
+                {
+                    try { if (File.Exists(zip)) PackagesPanel.RecycleZip(zip); } catch (Exception ex) { errorNote.Say("Its zip didn't go to the Recycle Bin", ex.Message); }
+                    Studio.Forget(zip);
+                }
                 BuildAdvanced();
-                UpdateStatus(row.Title + " is off Create (its file stays where it is)");
+                UpdateStatus(row.Title + (ours ? " is removed (its zip is in the Recycle Bin)" : " is off Create (its file stays where it is)"));
             };
             // its picture, read from the zip in the background
             Task.Run(() => { byte[] bytes = Installer.PackagePicture(file.Package, item); return bytes != null ? Pictures.Read(bytes) : null; }).ContinueWith(t =>

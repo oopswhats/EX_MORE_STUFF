@@ -24,7 +24,10 @@ namespace ExMoreStuff
         readonly Label keepText = Small("");
         readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
         readonly FlatButton glowColor = new FlatButton("Glow color...") { AccessibleName = "Glow color" };
-        readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = S(28), AccessibleName = "Glow strength, 0 is off" };
+        // the glow's strength: − and + buttons, 0.05 a step (user 2026-12-04: the slider jumped to extremes), 0 off, up to 3
+        readonly FlatButton glowLess = new FlatButton("−") { AccessibleName = "Less glow" }, glowMore = new FlatButton("+") { AccessibleName = "More glow" };
+        const double GlowStep = 0.05, GlowMax = 3.0, GlowStart = 0.5;   // GlowStart: a glow color picked while it's off
+        double glowValue;
         readonly Label glowText = Small("");
         readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
         readonly FlatButton takePart = new FlatButton("Take it from another costume...") { AccessibleName = "Take the part from another costume" };
@@ -32,7 +35,7 @@ namespace ExMoreStuff
         bool remodel;       // the model changed: posed again at the next drawing
         readonly FlatButton checkSave = new FlatButton("Check and save...", true) { AccessibleName = "Check and save" };
         List<string> partNames = new List<string>();
-        bool everyColor, quietGlow;
+        bool everyColor;
         byte[] firstModel;   // the model as opened, for a part shown again when the game's costume isn't known
         readonly Dictionary<int, byte[]> firstCol = new Dictionary<int, byte[]>(), firstEmm = new Dictionary<int, byte[]>();   // the colors as opened, likewise
 
@@ -73,7 +76,9 @@ namespace ExMoreStuff
             row(keep, 2);
             row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, S(10), 0, S(2)); row(glowText, 1);
             glowColor.Height = S(36);
-            row(glowStrength, 1); row(glowColor, 1);
+            var stepper = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
+            foreach (FlatButton b in new[] { glowLess, glowMore }) { b.Size = new Size(S(52), S(36)); b.Margin = new Padding(0, 0, S(6), 0); stepper.Controls.Add(b); }
+            row(stepper, 1); row(glowColor, 1);
             trimLine.Height = S(36);
             row(trimLine, 2);
             row(heading("Shape"), 2);
@@ -94,14 +99,16 @@ namespace ExMoreStuff
             partColor.Click += (s, e) => TurnPart();
             hidePart.Click += (s, e) => HidePart();
             putBack.Click += (s, e) => PutPartBack();
-            glowStrength.ValueChanged += () => { SyncGlowText(); if (!quietGlow) SetGlow(Color.Empty); };
+            glowLess.Click += (s, e) => StepGlow(-1);
+            glowMore.Click += (s, e) => StepGlow(+1);
             glowColor.Click += (s, e) => PickGlow();
             trimLine.Click += (s, e) => ToggleTrim();
             takePart.Click += (s, e) => TakePart();
             checkSave.Click += async (s, e) => await CheckAndSave();
             tips.SetToolTip(takePart, "The same part (or another) from one of the fighter's other costumes in your game, put in this one's place");
             tips.SetToolTip(trimLine, "A glowing line along the part's open edges (cuffs, hems, collar), in its glow color: one for all colors");
-            tips.SetToolTip(glowStrength, "How strongly the part glows (the game's own glowing material, as C.Viper's neon lines); 0 is off");
+            tips.SetToolTip(glowLess, "Less glow (0.05 a click); 0 is off");
+            tips.SetToolTip(glowMore, "More glow (0.05 a click): the game's own glowing material, as C.Viper's neon lines");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
             tips.SetToolTip(keep, "100%: every fold and shadow as it was. Lower: a flatter color");
             tips.SetToolTip(putBack, "The part as the game's costume this was copied from has it: its colors, shown again");
@@ -208,12 +215,12 @@ namespace ExMoreStuff
             putBack.Text = "Put it back";
             Color glow; double strength;
             Studio.Glow(on ? edit.Emm(Own) : null, part, out glow, out strength);
-            quietGlow = true;
-            glowStrength.Value = (int)Math.Round(strength * 10);
-            quietGlow = false;
+            glowValue = Math.Max(0, Math.Min(GlowMax, Math.Round(strength / GlowStep) * GlowStep));
             SyncGlowText();
             glowColor.Fill = glow != Color.Empty ? glow : (Color?)null;
-            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowStrength, glowColor }) c.Enabled = on;
+            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowLess, glowMore, glowColor }) c.Enabled = on;
+            glowLess.Enabled = on && glowValue > 0;
+            glowMore.Enabled = on && glowValue < GlowMax;
             trimLine.Enabled = on && Base() != null;
             trimLine.Primary = trimLine.Enabled && Studio.Trimmed(edit.Get(".obj.emo"), Base()).Contains(part, StringComparer.OrdinalIgnoreCase);
             trimLine.AccessibleName = "Neon line along the part's edges, " + (trimLine.Primary ? "on" : "off");
@@ -472,7 +479,19 @@ namespace ExMoreStuff
             Remodel();
         }
 
-        void SyncGlowText() { glowText.Text = glowStrength.Value == 0 ? "off" : (glowStrength.Value / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); }
+        void SyncGlowText() { glowText.Text = glowValue <= 0 ? "off" : glowValue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); }
+
+        // − or + clicked: one step, then the part glows at it (0: its glow put out)
+        void StepGlow(int direction)
+        {
+            double next = Math.Max(0, Math.Min(GlowMax, Math.Round((glowValue + direction * GlowStep) / GlowStep) * GlowStep));
+            if (next == glowValue) return;
+            glowValue = next;
+            SyncGlowText();
+            glowLess.Enabled = glowValue > 0;
+            glowMore.Enabled = glowValue < GlowMax;
+            SetGlow(Color.Empty);
+        }
 
         // the game costume's file (`suffix` after the stem) it was copied from, else the costume's as opened
         byte[] SourceFile(string suffix, Dictionary<int, byte[]> first, int c)
@@ -489,7 +508,7 @@ namespace ExMoreStuff
         {
             string part = Part, fighter = Fighter;
             if (part == null || !Editable) return;
-            double strength = glowStrength.Value / 10.0;
+            double strength = glowValue;
             byte[] emo = edit.Get(".obj.emo");
             var alpha = new Dictionary<int, bool>();   // colors whose glow goes on (true) or off on the textures
             try
@@ -554,7 +573,7 @@ namespace ExMoreStuff
             using (var picker = new ColorPicker(now, Pretty(part) + "'s glow"))
             {
                 if (!picker.Pick(glowColor)) return;
-                if (glowStrength.Value == 0) { quietGlow = true; glowStrength.Value = 12; quietGlow = false; SyncGlowText(); }
+                if (glowValue <= 0) { glowValue = GlowStart; SyncGlowText(); }
                 SetGlow(picker.Color);
             }
         }

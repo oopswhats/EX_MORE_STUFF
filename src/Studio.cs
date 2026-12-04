@@ -45,6 +45,18 @@ namespace ExMoreStuff
             SafeFile.WriteAllText(ListPath, new JavaScriptSerializer().Serialize(list), true);
         }
 
+        /// <summary>A studio costume deleted: its rows in studio.json go too (where it started, its tints, swaps ...).</summary>
+        public static void Forget(string zip)
+        {
+            if (zip == null) return;
+            var list = Load();
+            string key = Key(zip);
+            var gone = list.Keys.Where(k => k == key || k.StartsWith(key + "|", StringComparison.Ordinal)).ToList();
+            if (gone.Count == 0) return;
+            foreach (string k in gone) list.Remove(k);
+            try { SafeFile.WriteAllText(ListPath, new JavaScriptSerializer().Serialize(list), true); } catch (Exception) { }
+        }
+
         /// <summary>A studio costume: costume `from` of `fighter` copied into a free slot (CostumeEdit.NewCostume), noted as
         /// the studio's. Returns its zip.</summary>
         public static string Copy(string game, string fighter, int from, string name)
