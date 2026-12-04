@@ -1250,7 +1250,7 @@ namespace ExMoreStuff
             cards.AddRange(custom.Select(Card));
             cards.Add(new Heading("The game's stages", width));
             cards.Add(ShadowLabel.Note("Pick one to show another stage in its place. Only you see it, online too. A mod stage brings its own music with it.", width));
-            var grid = new StageGrid(width) { Margin = new Padding(S(6), 0, S(6), S(16)) };
+            var grid = new StageGrid(width - S(16)) { Margin = new Padding(S(8), 0, S(8), S(16)) };   // the edges of the title and the note above
             grid.ReplacedBy = code => { string source = Replacement(wantedReplaced, code); return source == null ? null : StageName(source); };
             grid.StageClicked += ChooseReplacement;
             cards.Add(grid);
