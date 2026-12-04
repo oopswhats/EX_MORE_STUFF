@@ -79,7 +79,7 @@ namespace ExMoreStuff
         /// <summary>The parts of a model: the materials its submeshes draw with, in the model's order.</summary>
         public static List<string> Parts(byte[] emo, string fighter)
         {
-            return CostumePose.ReadEmo(emo, fighter).SelectMany(p => p.Subs).Select(s => s.Material).Where(m => m != "")
+            return CostumePose.ReadEmo(emo, fighter).SelectMany(p => p.Subs).Select(s => s.Material).Where(m => m != "" && !Same(m, TrimMaterial))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
@@ -259,6 +259,11 @@ namespace ExMoreStuff
         /// the part's name: Emission_PS draws the texture times 1 + alpha x (MatScale1.rgb x MatScale1.w - 1)).</summary>
         public static byte[] Glowing(string game, byte[] emm, string part, Color color, double strength)
         {
+            return WithBlock(emm, part, GlowBlock(game, part, color, strength));
+        }
+
+        static byte[] GlowBlock(string game, string part, Color color, double strength)
+        {
             string path = SkinImport.GameFile(game, "AGL", GlowFile);
             if (path == null) throw new FileNotFoundException("C.Viper's " + GlowFile + " (the game's glowing material) wasn't found");
             byte[] template = Block(File.ReadAllBytes(path), GlowMaterial);
@@ -274,7 +279,7 @@ namespace ExMoreStuff
                 string key = Encoding.ASCII.GetString(block, p, 32).TrimEnd('\0');
                 if (key.StartsWith("MatScale1") && key.Length == 10) Buffer.BlockCopy(BitConverter.GetBytes((float)scale["XYZW".IndexOf(key[9])]), 0, block, p + 36, 4);
             }
-            return WithBlock(emm, part, block);
+            return block;
         }
 
         /// <summary>A color's .obj.emm with the part's material as `source` (the game costume's .obj.emm) has it.</summary>
@@ -312,6 +317,229 @@ namespace ExMoreStuff
                 col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
             }
             return col;
+        }
+
+        // ---------- neon trim ----------
+
+        // Lab make_cammy_neon.py's trim: the triangles along a part's open edges (cuffs, hems, collar) moved to their own
+        // submeshes with material "neon_trim" (C.Viper's neon line, one for the whole costume), a line painted along the
+        // edge on the texture glowing. The new submeshes and their tables go at the end of the .obj.emo; the old stay as
+        // bytes nothing points at. The bones stay as they are.
+        public const string TrimMaterial = "neon_trim";
+        const double MinLoop = 0.25;   // the shortest edge loop that gets a line (model units): shorter ones are holes, flaps
+
+        /// <summary>The model as copied, before any trim (the game costume `source`'s, bones set to the Original's as the
+        /// copy's were), or null.</summary>
+        public static byte[] BaseModel(string game, string fighter, int source, string stem)
+        {
+            string path;
+            if (source == 0 || !CostumeSwaps.CostumeFiles(game, fighter, source).TryGetValue(".obj.emo", out path)) return null;
+            var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { { stem + ".obj.emo", File.ReadAllBytes(path) } };
+            CostumeCheck.MakeSafe(game, files, new List<string>());
+            return files[stem + ".obj.emo"];
+        }
+
+        /// <summary>The parts with a trim in `emo` (their submeshes moved past the end of `base`).</summary>
+        public static List<string> Trimmed(byte[] emo, byte[] baseModel)
+        {
+            return Subs(emo).Where(s => s.At >= baseModel.Length && !Same(s.Material, TrimMaterial)).Select(s => s.Material).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>`base` with a trim on `parts` and `hidden` hidden.</summary>
+        public static byte[] Model(byte[] baseModel, ICollection<string> parts, ICollection<string> hidden)
+        {
+            List<TrimLine> lines;
+            byte[] emo = parts.Count > 0 ? Trim(baseModel, parts, out lines) : baseModel;
+            foreach (string p in hidden) emo = Hidden(emo, p, true, null);
+            return emo;
+        }
+
+        sealed class TrimLine { public string Part; public PointF[][] Under, Lines; }
+
+        static int StripCount(List<int> strip, int a, int b, int c)
+        {
+            if (strip.Count > 0) { strip.Add(strip[strip.Count - 1]); strip.Add(a); if (strip.Count % 2 == 1) strip.Add(a); }
+            strip.Add(a); strip.Add(b); strip.Add(c);
+            return strip.Count;
+        }
+
+        static byte[] Trim(byte[] emo, ICollection<string> parts, out List<TrimLine> found)
+        {
+            found = new List<TrimLine>();
+            var data = new List<byte>(emo);
+            int count = BitConverter.ToUInt16(emo, 0x20), namesAt = BitConverter.ToInt32(emo, 0x24);
+            Func<byte[], int> append = blob =>
+            {
+                while (data.Count % 16 != 0) data.Add(0);
+                int at = data.Count;
+                data.AddRange(blob);
+                return at;
+            };
+            for (int i = 0; i < count; i++)
+            {
+                int no = 0x20 + BitConverter.ToInt32(emo, 0x20 + namesAt + i * 4);
+                if (Encoding.ASCII.GetString(emo, no, 3).ToUpperInvariant() == "GIM") continue;
+                int h = 0x20 + BitConverter.ToInt32(emo, 0x28 + i * 4) + 0x20;
+                int vCount = BitConverter.ToUInt16(emo, h + 16), vSize = BitConverter.ToUInt16(emo, h + 18), vOff = BitConverter.ToInt32(emo, h + 20);
+                bool strip = BitConverter.ToUInt16(emo, h + 24) != 0;
+                int subCount = BitConverter.ToUInt16(emo, h + 26), subList = BitConverter.ToInt32(emo, h + 28);
+                Func<int, int, float> f = (v, k) => BitConverter.ToSingle(emo, h + vOff + v * vSize + k * 4);
+                var offsets = new List<int>();
+                bool changed = false;
+                for (int s = 0; s < subCount; s++)
+                {
+                    int off = BitConverter.ToInt32(emo, h + subList + s * 4), p = h + off + 0x10;
+                    int texEntry = BitConverter.ToUInt16(emo, p), idxCount = BitConverter.ToUInt16(emo, p + 2), nodeCount = BitConverter.ToUInt16(emo, p + 4);
+                    int end = p + 6;
+                    while (end < p + 38 && emo[end] != 0) end++;
+                    string material = Encoding.GetEncoding(28591).GetString(emo, p + 6, end - p - 6);
+                    if (!parts.Contains(material, StringComparer.OrdinalIgnoreCase)) { offsets.Add(off); continue; }
+                    var idx = Enumerable.Range(0, idxCount).Select(k => (int)BitConverter.ToUInt16(emo, p + 38 + 2 * k)).ToArray();
+                    var tris = new List<int[]>();
+                    if (strip)
+                        for (int k = 0; k + 2 < idx.Length; k++)
+                        {
+                            int a = idx[k], b = idx[k + 1], c = idx[k + 2];
+                            if (a == b || b == c || a == c) continue;
+                            tris.Add(k % 2 == 0 ? new[] { a, b, c } : new[] { b, a, c });
+                        }
+                    else for (int k = 0; k + 2 < idx.Length; k += 3) tris.Add(new[] { idx[k], idx[k + 1], idx[k + 2] });
+                    // the open edges, the vertices welded by place (a UV seam isn't an edge), in loops long enough
+                    var weld = new Dictionary<string, int>();
+                    Func<int, int> w = v =>
+                    {
+                        string key = Math.Round(f(v, 0), 4) + "," + Math.Round(f(v, 1), 4) + "," + Math.Round(f(v, 2), 4);
+                        int id;
+                        if (!weld.TryGetValue(key, out id)) weld[key] = id = weld.Count;
+                        return id;
+                    };
+                    var edges = new Dictionary<long, int>();
+                    Func<int, int, long> edge = (a, b) => Math.Min(a, b) * 1000000L + Math.Max(a, b);
+                    var welded = tris.Select(t => t.Select(w).ToArray()).ToList();
+                    foreach (var t in welded) for (int k = 0; k < 3; k++) { long e = edge(t[k], t[(k + 1) % 3]); int n; edges.TryGetValue(e, out n); edges[e] = n + 1; }
+                    var open = new List<int[]>();   // triangle, vertex a, vertex b, welded a, welded b
+                    for (int t = 0; t < tris.Count; t++)
+                        for (int k = 0; k < 3; k++)
+                            if (edges[edge(welded[t][k], welded[t][(k + 1) % 3])] == 1) open.Add(new[] { t, tris[t][k], tris[t][(k + 1) % 3], welded[t][k], welded[t][(k + 1) % 3] });
+                    var root = Enumerable.Range(0, weld.Count).ToArray();
+                    Func<int, int> find = null;
+                    find = x => root[x] == x ? x : (root[x] = find(root[x]));
+                    foreach (var o in open) root[find(o[3])] = find(o[4]);
+                    var length = new Dictionary<int, double>();
+                    foreach (var o in open)
+                    {
+                        double dx = f(o[1], 0) - f(o[2], 0), dy = f(o[1], 1) - f(o[2], 1), dz = f(o[1], 2) - f(o[2], 2), l;
+                        length.TryGetValue(find(o[3]), out l);
+                        length[find(o[3])] = l + Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                    }
+                    var kept = open.Where(o => length[find(o[3])] >= MinLoop).ToList();
+                    var chosen = new HashSet<int>(kept.Select(o => o[0]));
+                    if (chosen.Count == 0) { offsets.Add(off); continue; }
+                    byte[] prefix = emo.Skip(p - 0x10).Take(0x10).ToArray(), nodes = emo.Skip(p + 38 + 2 * idxCount).Take(2 * nodeCount).ToArray();
+                    foreach (var piece in new[] { Tuple.Create(material, tris.Where((t, n) => !chosen.Contains(n)).ToList()), Tuple.Create(TrimMaterial, tris.Where((t, n) => chosen.Contains(n)).ToList()) })
+                    {
+                        if (piece.Item2.Count == 0) continue;
+                        var ind = new List<int>();
+                        if (strip) foreach (var t in piece.Item2) StripCount(ind, t[0], t[1], t[2]);
+                        else foreach (var t in piece.Item2) ind.AddRange(t);
+                        if (ind.Count >= 0x10000) throw new InvalidDataException(material + " is too big for a trim");
+                        var blob = new List<byte>(prefix);
+                        blob.AddRange(BitConverter.GetBytes((ushort)texEntry)); blob.AddRange(BitConverter.GetBytes((ushort)ind.Count)); blob.AddRange(BitConverter.GetBytes((ushort)nodeCount));
+                        var name = new byte[32];
+                        Encoding.GetEncoding(28591).GetBytes(piece.Item1, 0, Math.Min(31, piece.Item1.Length), name, 0);
+                        blob.AddRange(name);
+                        foreach (int v in ind) blob.AddRange(BitConverter.GetBytes((ushort)v));
+                        blob.AddRange(nodes);
+                        offsets.Add(append(blob.ToArray()) - h);
+                    }
+                    Func<int, PointF> uv = v => new PointF((float)Wrap(f(v, 6)), (float)Wrap(f(v, 7)));
+                    found.Add(new TrimLine
+                    {
+                        Part = material,
+                        Under = chosen.Select(n => tris[n].Select(uv).ToArray()).ToArray(),
+                        Lines = kept.Select(o => new[] { uv(o[1]), uv(o[2]) }).ToArray(),
+                    });
+                    changed = true;
+                }
+                if (!changed) continue;
+                int table = append(offsets.SelectMany(BitConverter.GetBytes).ToArray());
+                byte[] head = data.ToArray();
+                Buffer.BlockCopy(BitConverter.GetBytes((ushort)offsets.Count), 0, head, h + 26, 2);
+                Buffer.BlockCopy(BitConverter.GetBytes(table - h), 0, head, h + 28, 4);
+                data = new List<byte>(head);
+            }
+            if (found.Count > 0)
+            {
+                byte[] head = data.ToArray();
+                int capacity = BitConverter.ToInt32(head, 0x0C) + 2;   // the materials the model takes (CostumeCheck.MaterialCapacity): + neon_trim
+                Buffer.BlockCopy(BitConverter.GetBytes((ushort)(BitConverter.ToUInt16(head, capacity) + 1)), 0, head, capacity, 2);
+                return head;
+            }
+            return data.ToArray();
+        }
+
+        /// <summary>A color's .col.emb with the trim of `parts` painted (`color`, white-hot where the part glows: its alpha,
+        /// the glow, full on the line, none on the rest of the trim's triangles), or put back as `source` (the game
+        /// costume's .col.emb) has those pixels when `color` is Empty.</summary>
+        public static byte[] TrimTexture(byte[] col, byte[] baseModel, string fighter, ICollection<string> parts, byte[] emm, Color color, byte[] source)
+        {
+            List<TrimLine> found;
+            Trim(baseModel, parts, out found);
+            var textures = CostumeEdit.Textures(col);
+            var stock = source != null ? CostumeEdit.Textures(source) : null;
+            foreach (var group in found.GroupBy(l => TexturesOf(baseModel, fighter, l.Part).FirstOrDefault()))
+            {
+                int t = group.Key;
+                if (t >= textures.Count) continue;
+                int w = 0, h = 0, sw = 0, sh = 0;
+                string format = CostumeEdit.Format(textures[t]);
+                byte[] px = format != null ? GameArt.DecodePixels(textures[t], out w, out h) : null;
+                byte[] from = stock != null && t < stock.Count && CostumeEdit.Format(stock[t]) != null ? GameArt.DecodePixels(stock[t], out sw, out sh) : null;
+                if (px == null || (color == Color.Empty && (from == null || sw != w || sh != h))) continue;
+                foreach (TrimLine line in group)
+                {
+                    bool glows = emm != null && IsGlowing(emm, line.Part);
+                    byte[] under = Draw(w, h, g => { foreach (var tri in line.Under) g.FillPolygon(Brushes.White, Scale(tri, w, h)); });
+                    byte[] on = Draw(w, h, g => { using (var pen = new Pen(Color.White, Math.Max(2f, 7f * w / 1024))) foreach (var l in line.Lines) g.DrawLine(pen, Scale(l, w, h)[0], Scale(l, w, h)[1]); });
+                    Color hot = glows ? Color.FromArgb((color.R + 255 * 2) / 3, (color.G + 255 * 2) / 3, (color.B + 255 * 2) / 3) : color;
+                    for (int i = 0; i < w * h; i++)
+                    {
+                        if (under[i] == 0 && on[i] == 0) continue;
+                        if (color == Color.Empty) { Buffer.BlockCopy(from, i * 4, px, i * 4, 4); continue; }
+                        if (on[i] != 0) { px[i * 4] = hot.B; px[i * 4 + 1] = hot.G; px[i * 4 + 2] = hot.R; px[i * 4 + 3] = 255; }
+                        else if (!glows) px[i * 4 + 3] = 0;   // Emission_PS: alpha 0 is the plain texture, unlit
+                    }
+                }
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
+            }
+            return col;
+        }
+
+        static PointF[] Scale(PointF[] uv, int w, int h) { return uv.Select(p => new PointF(p.X * w, p.Y * h)).ToArray(); }
+
+        static byte[] Draw(int w, int h, Action<Graphics> draw)
+        {
+            using (var b = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+            {
+                using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.Black); draw(g); }
+                var data = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                var px = new byte[w * h * 4];
+                for (int y = 0; y < h; y++) Marshal.Copy(data.Scan0 + y * data.Stride, px, y * w * 4, w * 4);
+                b.UnlockBits(data);
+                var mask = new byte[w * h];
+                for (int i = 0; i < mask.Length; i++) mask[i] = px[i * 4];
+                return mask;
+            }
+        }
+
+        /// <summary>A color's .obj.emm with the neon_trim material (glowing in `color`), or without it (Empty).</summary>
+        public static byte[] WithTrimMaterial(string game, byte[] emm, Color color)
+        {
+            byte[] header;
+            var blocks = Blocks(emm, out header);
+            blocks.RemoveAll(b => Same(b.Key, TrimMaterial));
+            if (color != Color.Empty) blocks.Add(new KeyValuePair<string, byte[]>(TrimMaterial, GlowBlock(game, TrimMaterial, color, 1.2)));
+            return Emm(header, blocks);
         }
 
         // ---------- hiding a part ----------

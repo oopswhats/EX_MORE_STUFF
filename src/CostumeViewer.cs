@@ -929,7 +929,8 @@ namespace ExMoreStuff
             if (busy || saving) { pending = full; return; }
             busy = true;
             int c = color, yaw = turn.Value, animation = Math.Max(0, stance.SelectedIndex), f = frame.Value;
-            bool m = mirror, repose = Pose() != posed;
+            bool m = mirror, repose = Pose() != posed || remodel;   // (remodel: the model changed, Parts)
+            remodel = false;
             string pose = Pose();
             info.ForeColor = Theme.Muted;
             if (full || repose) info.Text = repose ? "Posing..." : "Drawing...";

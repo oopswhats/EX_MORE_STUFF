@@ -24,6 +24,9 @@ namespace ExMoreStuff
         readonly FlatButton glowColor = new FlatButton("Glow color...") { AccessibleName = "Glow color" };
         readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = 28, AccessibleName = "Glow strength, 0 is off" };
         readonly Label glowText = Small("");
+        readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
+        byte[] baseModel;   // the model as copied, before trims (Studio.BaseModel)
+        bool remodel;       // the model changed: posed again at the next drawing
         List<string> partNames = new List<string>();
         bool everyColor, quietGlow;
         byte[] firstModel;   // the model as opened, for a part shown again when the game's costume isn't known
@@ -61,6 +64,8 @@ namespace ExMoreStuff
             row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, 10, 0, 2); row(glowText, 1);
             glowColor.Height = 36;
             row(glowStrength, 1); row(glowColor, 1);
+            trimLine.Height = 36;
+            row(trimLine, 2);
             row(heading("Shape"), 2);
             row(hidePart, 1); row(putBack, 1);
             var note = Small("Hiding only changes the look: hits still land where the fighter's body is, as on the Original.");
@@ -78,6 +83,8 @@ namespace ExMoreStuff
             putBack.Click += (s, e) => PutPartBack();
             glowStrength.ValueChanged += () => { SyncGlowText(); if (!quietGlow) SetGlow(Color.Empty); };
             glowColor.Click += (s, e) => PickGlow();
+            trimLine.Click += (s, e) => ToggleTrim();
+            tips.SetToolTip(trimLine, "A glowing line along the part's open edges (cuffs, hems, collar), in its glow color: one for all colors");
             tips.SetToolTip(glowStrength, "How strongly the part glows (the game's own glowing material, as C.Viper's neon lines); 0 is off");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
             tips.SetToolTip(keep, "100%: every fold and shadow as it was. Lower: a flatter color");
@@ -132,8 +139,10 @@ namespace ExMoreStuff
             SyncGlowText();
             glowColor.Fill = glow != Color.Empty ? glow : (Color?)null;
             foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowStrength, glowColor }) c.Enabled = on;
+            trimLine.Enabled = on && Base() != null;
+            trimLine.Primary = trimLine.Enabled && Studio.Trimmed(edit.Get(".obj.emo"), Base()).Contains(part, StringComparer.OrdinalIgnoreCase);
             putBack.Enabled = on && source > 0;
-            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor, glowColor }) b.Invalidate();
+            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor, glowColor, trimLine }) b.Invalidate();
         }
 
         // a click on the fighter: its part picked
@@ -182,7 +191,7 @@ namespace ExMoreStuff
             SetEnabled(false);
             info.ForeColor = Theme.Muted;
             info.Text = "Turning " + Pretty(part) + " to the color in " + (colors.Count == 1 ? "color " + own : colors.Count + " colors") + "...";
-            Task.Run(() => colors.ToDictionary(c => c, c => Studio.Recolor(before[c], emo, fighter, part, final, k))).ContinueWith(t => OnWindow(() =>
+            Task.Run(() => colors.AsParallel().ToDictionary(c => c, c => Studio.Recolor(before[c], emo, fighter, part, final, k))).ContinueWith(t => OnWindow(() =>
             {
                 SetEnabled(true);
                 if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It couldn't be recolored: " + t.Exception.GetBaseException().Message; return; }
@@ -198,8 +207,67 @@ namespace ExMoreStuff
             if (part == null) return;
             byte[] emo = edit.Get(".obj.emo");
             bool hide = !Studio.IsHidden(emo, part);
-            edit.Set(".obj.emo", Studio.Hidden(emo, part, hide, SourceModel() ?? firstModel));
-            Remodel();
+            if (Base() == null) { edit.Set(".obj.emo", Studio.Hidden(emo, part, hide, firstModel)); Remodel(); return; }
+            var hidden = Hidden(emo).Where(p => !Same(p, part)).ToList();
+            if (hide) hidden.Add(part);
+            SetModel(Studio.Trimmed(emo, Base()), hidden, null);
+        }
+
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+        List<string> Hidden(byte[] emo) { return partNames.Where(p => Studio.IsHidden(emo, p)).ToList(); }
+
+        byte[] Base() { return baseModel ?? (baseModel = Source > 0 ? Studio.BaseModel(game, Fighter, Source, stem) : null); }
+
+        void ToggleTrim()
+        {
+            string part = Part;
+            if (part == null || Base() == null) return;
+            byte[] emo = edit.Get(".obj.emo");
+            var trim = Studio.Trimmed(emo, Base());
+            if (trim.Any(p => Same(p, part))) trim.RemoveAll(p => Same(p, part)); else trim.Add(part);
+            SetModel(trim, Hidden(emo), null);
+        }
+
+        // The model rebuilt from the copy's with a trim on `trim` and `hidden` hidden (Studio.Model). When the trims change,
+        // every color's neon_trim material (the model takes it in all of them or none) and the lines on its textures follow:
+        // the old lines put back as the game's costume has those pixels, the new painted in the part's glow color.
+        void SetModel(List<string> trim, List<string> hidden, Action then)
+        {
+            byte[] b = Base(), emo = edit.Get(".obj.emo");
+            string fighter = Fighter, part = Part;
+            var before = Studio.Trimmed(emo, b);
+            edit.Set(".obj.emo", Studio.Model(b, trim, hidden));
+            if (before.Count == trim.Count && before.All(p => trim.Contains(p, StringComparer.OrdinalIgnoreCase))) { Remodel(); if (then != null) then(); return; }
+            Color glow; double strength;
+            Studio.Glow(edit.Emm(Own), part, out glow, out strength);
+            if (glow == Color.Empty)
+            {
+                double h, s, v;
+                ColorPicker.ToHsv(Studio.MainColor(edit.Col(Own), b, fighter, part), out h, out s, out v);
+                glow = ColorPicker.FromHsv(h, Math.Max(0.8, s), 1);
+            }
+            var colors = Enumerable.Range(1, 10).Where(c => edit.Col(c) != null && edit.Emm(c) != null).ToList();
+            var cols = colors.ToDictionary(c => c, c => edit.Col(c));
+            var emms = colors.ToDictionary(c => c, c => edit.Emm(c));
+            var stock = colors.ToDictionary(c => c, c => SourceFile("_" + c.ToString("D2") + ".col.emb", firstCol, c));
+            SetEnabled(false);
+            info.ForeColor = Theme.Muted;
+            info.Text = "Drawing the neon lines in " + colors.Count + " colors...";
+            Task.Run(() => colors.AsParallel().ToDictionary(c => c, c =>
+            {
+                byte[] emm = Studio.WithTrimMaterial(game, emms[c], trim.Count > 0 ? glow : Color.Empty);
+                byte[] col = Studio.TrimTexture(cols[c], b, fighter, before, emm, Color.Empty, stock[c]);
+                if (trim.Count > 0) col = Studio.TrimTexture(col, b, fighter, trim, emm, glow, null);
+                return Tuple.Create(col, emm);
+            })).ContinueWith(t => OnWindow(() =>
+            {
+                SetEnabled(true);
+                if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "The neon lines couldn't be drawn: " + t.Exception.GetBaseException().Message; return; }
+                foreach (var p in t.Result) { edit.SetCol(p.Key, p.Value.Item1); edit.SetEmm(p.Key, p.Value.Item2); }
+                Remodel();
+                if (then != null) then();
+            }));
         }
 
         // the part as the game's costume it was copied from has it: its pixels on every color in scope, shown again
@@ -208,8 +276,13 @@ namespace ExMoreStuff
             string part = Part;
             int source = Source;
             if (part == null || source == 0) return;
-            var files = CostumeSwaps.CostumeFiles(game, Fighter, source);
             byte[] emo = edit.Get(".obj.emo");
+            if (Base() != null && (Studio.Trimmed(emo, Base()).Any(p => Same(p, part)) || Studio.IsHidden(emo, part)))
+            {
+                SetModel(Studio.Trimmed(emo, Base()).Where(p => !Same(p, part)).ToList(), Hidden(emo).Where(p => !Same(p, part)).ToList(), PutPartBack);
+                return;
+            }
+            var files = CostumeSwaps.CostumeFiles(game, Fighter, source);
             string col, emm;
             foreach (int c in Scope)
             {
@@ -218,7 +291,6 @@ namespace ExMoreStuff
                 if (files.TryGetValue("_" + c.ToString("D2") + ".obj.emm", out emm))
                     edit.SetEmm(c, Studio.NotGlowing(edit.Emm(c), File.ReadAllBytes(emm), part));
             }
-            if (Studio.IsHidden(emo, part)) edit.Set(".obj.emo", Studio.Hidden(emo, part, false, SourceModel() ?? firstModel));
             Remodel();
         }
 
@@ -271,7 +343,7 @@ namespace ExMoreStuff
             info.ForeColor = Theme.Muted;
             info.Text = (strength > 0 ? "Lighting " : "Putting out ") + Pretty(part) + "...";
             var cols = alpha.Keys.ToDictionary(c => c, c => edit.Col(c));
-            Task.Run(() => alpha.ToDictionary(p => p.Key, p => Studio.GlowAlpha(cols[p.Key], emo, fighter, part, p.Value))).ContinueWith(t => OnWindow(() =>
+            Task.Run(() => alpha.AsParallel().ToDictionary(p => p.Key, p => Studio.GlowAlpha(cols[p.Key], emo, fighter, part, p.Value))).ContinueWith(t => OnWindow(() =>
             {
                 SetEnabled(true);
                 if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It can't glow: " + t.Exception.GetBaseException().Message; return; }
@@ -296,16 +368,10 @@ namespace ExMoreStuff
             }
         }
 
-        byte[] SourceModel()
-        {
-            string path;
-            return Source > 0 && CostumeSwaps.CostumeFiles(game, Fighter, Source).TryGetValue(".obj.emo", out path) ? File.ReadAllBytes(path) : null;
-        }
-
         // the model changed: posed again, its parts listed again
         void Remodel()
         {
-            posed = null;
+            remodel = true;
             ShowColor();
             Changed();
         }
