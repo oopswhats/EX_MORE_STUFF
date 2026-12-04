@@ -138,12 +138,13 @@ namespace ExMoreStuff
                 var tile = new RadioButton
                 {
                     Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, Size = new Size(118, 196), Margin = new Padding(4),
-                    Image = CostumeArt.Picture(fighter, n, 1), TextImageRelation = TextImageRelation.ImageAboveText, TextAlign = ContentAlignment.BottomCenter,
+                    Image = Scaled(CostumeArt.Picture(fighter, n, 1)), TextImageRelation = TextImageRelation.ImageAboveText, TextAlign = ContentAlignment.BottomCenter,
                     Text = CostumeGrid.CostumeName(n) + "\n" + (!have ? "Not in your game" : n == 1 ? "Stand-in online" : "From the game"),
                     ForeColor = have ? Theme.Text : Theme.Muted, BackColor = Theme.Button, Enabled = have, Font = Theme.Font(9f),
                     AccessibleName = CostumeGrid.CostumeName(n) + (have ? "" : ", not in your game"),
                 };
                 tile.FlatAppearance.BorderColor = Theme.Button;
+                tile.Disposed += (s, e) => { if (tile.Image != null) tile.Image.Dispose(); };
                 tile.FlatAppearance.CheckedBackColor = Theme.ButtonHover;
                 tile.CheckedChanged += (s, e) =>
                 {
@@ -155,6 +156,20 @@ namespace ExMoreStuff
             var first = costumes.Controls.OfType<RadioButton>().FirstOrDefault(t => t.Enabled);
             if (first != null) first.Checked = true; else Pick(0);
             ShowMine();
+        }
+
+        // a costume's picture at the screen's scale (the art is drawn for 100%), as CostumeGrid draws it
+        static Image Scaled(Image art)
+        {
+            if (art == null) return null;
+            var b = new Bitmap(art.Width, art.Height);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.DrawImage(art, 0, 0, b.Width, b.Height);
+            }
+            return b;
         }
 
         void Pick(int costume)
