@@ -1301,7 +1301,7 @@ namespace ExMoreStuff
             {
                 Symbol = "✦", Title = "Character Studio",
                 Detail = "Start from a costume of the game, change each part's colors, glow or hide it, and keep it safe online.",
-                Margin = new Padding(6),
+                Margin = new Padding(S(6)),
             };
             studio.Click += (s, e) =>
             {

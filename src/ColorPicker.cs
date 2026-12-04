@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -14,7 +15,7 @@ namespace ExMoreStuff
     // Cancel (or Escape) means the color it opened with.
     class ColorPicker : Form
     {
-        const int Square = 240, Bar = 22, Gap = 12, Pad = 18;
+        static readonly int Square = S(240), Bar = S(22), Gap = S(12), Pad = S(18);
         double hue, saturation, value;
         readonly Color before;
         readonly PictureBox square = new PictureBox(), bar = new PictureBox();
@@ -39,7 +40,7 @@ namespace ExMoreStuff
             BackColor = Theme.Base;   // (Theme.Card is see-through: a window can't take it)
             ForeColor = Theme.Text;
             Font = Theme.Font(9.5f);
-            ClientSize = new Size(Pad + Square + Gap + Bar + Gap + 120 + Pad, Pad + Square + Gap + 40 + Pad);
+            ClientSize = new Size(Pad + Square + Gap + Bar + Gap + S(120) + Pad, Pad + Square + Gap + S(40) + Pad);
             KeyPreview = true;
 
             square.Bounds = new Rectangle(Pad, Pad, Square, Square);
@@ -47,18 +48,18 @@ namespace ExMoreStuff
             square.Cursor = bar.Cursor = Cursors.Cross;
             int x = bar.Right + Gap;
             var wasLabel = Label("Before", x, Pad);
-            was.Bounds = new Rectangle(x, Pad + 22, 120, 44);
-            var nowLabel = Label("Now", x, was.Bottom + 8);
-            now.Bounds = new Rectangle(x, nowLabel.Bottom, 120, 44);
+            was.Bounds = new Rectangle(x, Pad + S(22), S(120), S(44));
+            var nowLabel = Label("Now", x, was.Bottom + S(8));
+            now.Bounds = new Rectangle(x, nowLabel.Bottom, S(120), S(44));
             was.BackColor = before;
             was.Cursor = Cursors.Hand;
             was.Click += (s, e) => { ToHsv(before, out hue, out saturation, out value); Picked(); };
             new ToolTip().SetToolTip(was, "Back to the color it had");
-            var hexLabel = Label("Hex", x, now.Bottom + 8);
-            hex.Bounds = new Rectangle(x, hexLabel.Bottom, 120, 28);
+            var hexLabel = Label("Hex", x, now.Bottom + S(8));
+            hex.Bounds = new Rectangle(x, hexLabel.Bottom, S(120), S(28));
             hex.TextChanged += (s, e) => Typed();
-            ok.Bounds = new Rectangle(ClientSize.Width - Pad - 100, ClientSize.Height - Pad - 40, 100, 40);
-            cancel.Bounds = new Rectangle(ok.Left - 8 - 100, ok.Top, 100, 40);
+            ok.Bounds = new Rectangle(ClientSize.Width - Pad - S(100), ClientSize.Height - Pad - S(40), S(100), S(40));
+            cancel.Bounds = new Rectangle(ok.Left - S(8) - S(100), ok.Top, S(100), S(40));
             ok.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             FormClosed += (s, e) => { if (DialogResult != DialogResult.OK && Changing != null) Changing(before); };
@@ -84,12 +85,12 @@ namespace ExMoreStuff
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 float px = (float)(saturation * (Square - 1)), py = (float)((1 - value) * (Square - 1));
-                using (var pen = new Pen(value > 0.5 && saturation < 0.5 ? Color.Black : Color.White, 2)) e.Graphics.DrawEllipse(pen, px - 6, py - 6, 12, 12);
+                using (var pen = new Pen(value > 0.5 && saturation < 0.5 ? Color.Black : Color.White, S(2))) e.Graphics.DrawEllipse(pen, px - S(6), py - S(6), S(12), S(12));
             };
             bar.Paint += (s, e) =>
             {
                 float py = (float)(hue / 360 * (Square - 1));
-                using (var pen = new Pen(Color.White, 2)) e.Graphics.DrawRectangle(pen, 1, py - 3, Bar - 3, 6);
+                using (var pen = new Pen(Color.White, S(2))) e.Graphics.DrawRectangle(pen, 1, py - S(3), Bar - S(3), S(6));
             };
             DrawBar();
             DrawSquare();
@@ -99,7 +100,7 @@ namespace ExMoreStuff
         /// <summary>Opens beside `near` (a control on the window it belongs to) and returns whether a color was kept.</summary>
         public bool Pick(Control near)
         {
-            Point at = near.PointToScreen(new Point(near.Width + 8, 0));
+            Point at = near.PointToScreen(new Point(near.Width + S(8), 0));
             Rectangle screen = Screen.FromControl(near).WorkingArea;
             Size size = SizeFromClientSize(ClientSize);
             Location = new Point(Math.Max(screen.Left, Math.Min(at.X, screen.Right - size.Width)), Math.Max(screen.Top, Math.Min(at.Y, screen.Bottom - size.Height)));
@@ -108,7 +109,7 @@ namespace ExMoreStuff
 
         static Label Label(string text, int x, int y)
         {
-            return new Label { Text = text, Bounds = new Rectangle(x, y, 120, 22), ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9.5f) };
+            return new Label { Text = text, Bounds = new Rectangle(x, y, S(120), S(22)), ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9.5f) };
         }
 
         static double Clamp(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }

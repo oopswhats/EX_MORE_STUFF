@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -31,7 +32,7 @@ namespace ExMoreStuff
         readonly FlatButton undo = Tool("Undo"), redo = Tool("Redo");
         readonly FlatButton all = Tool("All"), none = Tool("None"), invert = Tool("The rest");
         readonly FlatButton joined = Tool("Joined"), anywhere = Tool("Anywhere"), done = Tool("Done");
-        readonly ValueSlider tolerance = new ValueSlider { Maximum = 100, Step = 2, Size = new Size(110, 26) }, soft = new ValueSlider { Maximum = 12, Size = new Size(80, 26) };
+        readonly ValueSlider tolerance = new ValueSlider { Maximum = 100, Step = 2, Size = new Size(S(110), S(26)) }, soft = new ValueSlider { Maximum = 12, Size = new Size(S(80), S(26)) };
         readonly Label toleranceText = Note(""), softText = Note(""), status = Note(""), title = Note("");
         readonly ToolTip tips = new ToolTip();
         string key;
@@ -50,8 +51,8 @@ namespace ExMoreStuff
         {
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Theme.Card, Padding = new Padding(8, 6, 8, 4) };
-            Func<string, Label> group = text => { var l = Note(text); l.AutoSize = true; l.Margin = new Padding(8, 8, 2, 0); return l; };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Theme.Card, Padding = new Padding(S(8), S(6), S(8), S(4)) };
+            Func<string, Label> group = text => { var l = Note(text); l.AutoSize = true; l.Margin = new Padding(S(8), S(8), S(2), 0); return l; };
             bar.Controls.AddRange(new Control[] { title });
             bar.SetFlowBreak(title, true);
             bar.Controls.AddRange(new Control[] { group("Tool"), wand, lasso, box, group("Picking"), replace, add, take, overlap });
@@ -59,10 +60,10 @@ namespace ExMoreStuff
             bar.Controls.AddRange(new Control[] { group("How alike"), tolerance, toleranceText, joined, anywhere, group("Soft edge"), soft, softText });
             bar.SetFlowBreak(softText, true);
             bar.Controls.AddRange(new Control[] { all, none, invert, undo, redo, done });
-            foreach (Control c in new Control[] { tolerance, soft }) c.Margin = new Padding(2, 4, 2, 0);
-            foreach (Label l in new[] { toleranceText, softText }) { l.AutoSize = false; l.Size = new Size(46, 22); l.Margin = new Padding(0, 8, 6, 0); }
-            title.AutoSize = true; title.ForeColor = Theme.Text; title.Margin = new Padding(4, 2, 4, 2);
-            status.Dock = DockStyle.Bottom; status.AutoSize = false; status.Height = 26; status.Padding = new Padding(10, 4, 0, 0); status.BackColor = Theme.Card;
+            foreach (Control c in new Control[] { tolerance, soft }) c.Margin = new Padding(S(2), S(4), S(2), 0);
+            foreach (Label l in new[] { toleranceText, softText }) { l.AutoSize = false; l.Size = new Size(S(46), S(22)); l.Margin = new Padding(0, S(8), S(6), 0); }
+            title.AutoSize = true; title.ForeColor = Theme.Text; title.Margin = new Padding(S(4), S(2), S(4), S(2));
+            status.Dock = DockStyle.Bottom; status.AutoSize = false; status.Height = S(26); status.Padding = new Padding(S(10), S(4), 0, 0); status.BackColor = Theme.Card;
             canvas.Dock = DockStyle.Fill;
             Controls.Add(canvas);
             Controls.Add(status);
@@ -107,8 +108,8 @@ namespace ExMoreStuff
 
         static FlatButton Tool(string text)
         {
-            var b = new FlatButton(text) { Margin = new Padding(2, 2, 2, 2) };
-            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + 22, 30);
+            var b = new FlatButton(text) { Margin = new Padding(S(2), S(2), S(2), S(2)) };
+            b.Size = new Size(TextRenderer.MeasureText(text, b.Font).Width + S(22), S(30));
             return b;
         }
 
@@ -375,7 +376,7 @@ namespace ExMoreStuff
             return b;
         }
 
-        double Zoom { get { return zoom > 0 ? zoom : width == 0 ? 1 : Math.Min((Width - 24.0) / width, (Height - 24.0) / height); } }
+        double Zoom { get { return zoom > 0 ? zoom : width == 0 ? 1 : Math.Min((Width - S(24)) / (double)width, (Height - S(24)) / (double)height); } }
         PointF Origin
         {
             get
@@ -463,7 +464,7 @@ namespace ExMoreStuff
                 var points = outline.Select(p => new PointF((float)(o.X + p.X * s), (float)(o.Y + p.Y * s))).ToList();
                 if (Tool == "box") { PointF a = points[0], b = points[1]; points = new List<PointF> { a, new PointF(b.X, a.Y), b, new PointF(a.X, b.Y), a }; }
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var dark = new Pen(Color.Black, 3)) g.DrawLines(dark, points.ToArray());
+                using (var dark = new Pen(Color.Black, S(3))) g.DrawLines(dark, points.ToArray());
                 using (var light = new Pen(Color.White, 1.5f) { DashStyle = DashStyle.Dash }) g.DrawLines(light, points.ToArray());
             }
         }
@@ -496,20 +497,20 @@ namespace ExMoreStuff
                     g.SmoothingMode = SmoothingMode.None;
                     Action<Pen> cross = pen =>
                     {
-                        g.DrawLine(pen, 10, 0, 10, 7); g.DrawLine(pen, 10, 13, 10, 20);
-                        g.DrawLine(pen, 0, 10, 7, 10); g.DrawLine(pen, 13, 10, 20, 10);
+                        g.DrawLine(pen, S(10), 0, S(10), S(7)); g.DrawLine(pen, S(10), S(13), S(10), S(20));
+                        g.DrawLine(pen, 0, S(10), S(7), S(10)); g.DrawLine(pen, S(13), S(10), S(20), S(10));
                     };
-                    using (var dark = new Pen(Color.Black, 3)) cross(dark);
+                    using (var dark = new Pen(Color.Black, S(3))) cross(dark);
                     using (var light = new Pen(Color.White, 1)) cross(light);
                     if (mode != "replace")
                     {
                         g.SmoothingMode = SmoothingMode.AntiAlias;
-                        using (var back = new SolidBrush(Color.FromArgb(230, 20, 20, 24))) g.FillEllipse(back, 17, 17, 14, 14);
-                        using (var pen = new Pen(Color.White, 2))
+                        using (var back = new SolidBrush(Color.FromArgb(230, 20, 20, 24))) g.FillEllipse(back, S(17), S(17), S(14), S(14));
+                        using (var pen = new Pen(Color.White, S(2)))
                         {
-                            if (mode == "add" || mode == "take") g.DrawLine(pen, 20, 24, 28, 24);
-                            if (mode == "add") g.DrawLine(pen, 24, 20, 24, 28);
-                            if (mode == "intersect") { g.DrawLine(pen, 21, 21, 27, 27); g.DrawLine(pen, 27, 21, 21, 27); }
+                            if (mode == "add" || mode == "take") g.DrawLine(pen, S(20), S(24), S(28), S(24));
+                            if (mode == "add") g.DrawLine(pen, S(24), S(20), S(24), S(28));
+                            if (mode == "intersect") { g.DrawLine(pen, S(21), S(21), S(27), S(27)); g.DrawLine(pen, S(27), S(21), S(21), S(27)); }
                         }
                     }
                 }

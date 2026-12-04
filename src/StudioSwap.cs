@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -15,9 +16,9 @@ namespace ExMoreStuff
         readonly string fighter, record;
         readonly List<string> mine;
         readonly FlatButton same = new FlatButton("Same part") { AccessibleName = "Show the same part only" }, every = new FlatButton("Every part") { AccessibleName = "Show every part" };
-        readonly ListBox rows = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 50, IntegralHeight = false, AccessibleName = "Parts of other costumes" };
+        readonly ListBox rows = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(50), IntegralHeight = false, AccessibleName = "Parts of other costumes" };
         readonly FlatButton bring = new FlatButton("") { Visible = false };
-        readonly Label why = new Label { AutoSize = true, ForeColor = Theme.Text, Font = Theme.Font(9.5f), Margin = new Padding(0, 8, 0, 0) };   // the picked row's reason, whole
+        readonly Label why = new Label { AutoSize = true, ForeColor = Theme.Text, Font = Theme.Font(9.5f), Margin = new Padding(0, S(8), 0, 0) };   // the picked row's reason, whole
         bool bringToo = true;
         readonly FlatButton cancel = new FlatButton("Cancel") { AccessibleName = "Cancel" }, use = new FlatButton("Use it", true) { AccessibleName = "Use the part" };
         List<Studio.Donor> donors = new List<Studio.Donor>();
@@ -47,13 +48,13 @@ namespace ExMoreStuff
             Font = Theme.Font(9.5f);
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            ClientSize = new Size(760, 560);
-            MinimumSize = new Size(560, 420);
+            ClientSize = new Size(S(760), S(560));
+            MinimumSize = new Size(S(560), S(420));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
 
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(16), BackColor = Theme.Base };
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(S(16)), BackColor = Theme.Base };
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -64,23 +65,23 @@ namespace ExMoreStuff
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var title = new Label { Text = "Take " + Studio.Label(record).ToLowerInvariant() + " from another costume", AutoSize = true, ForeColor = Theme.Text, Font = Theme.Bold(14f) };
             var sub = Note(name + "'s costumes in your game. Other fighters' parts can't fit: their bones are not " + name + "'s.");
-            var filter = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Base, Margin = new Padding(0, 8, 0, 8) };
-            foreach (FlatButton b in new[] { same, every }) { b.Size = new Size(120, 32); b.Margin = new Padding(0, 0, 8, 0); }
+            var filter = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Base, Margin = new Padding(0, S(8), 0, S(8)) };
+            foreach (FlatButton b in new[] { same, every }) { b.Size = new Size(S(120), S(32)); b.Margin = new Padding(0, 0, S(8), 0); }
             filter.Controls.AddRange(new Control[] { same, every });
             var note = Note("A part you take comes with its own colors for all 12; change them after in the Color section. Only the look moves over: " + name + " still gets hit and thrown the same.");
-            note.MaximumSize = new Size(700, 0);
+            note.MaximumSize = new Size(S(700), 0);
             var buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Base };
-            use.Size = new Size(260, 38); cancel.Size = new Size(110, 38);
-            cancel.Margin = new Padding(0, 0, 8, 0);
+            use.Size = new Size(S(260), S(38)); cancel.Size = new Size(S(110), S(38));
+            cancel.Margin = new Padding(0, 0, S(8), 0);
             buttons.Controls.AddRange(new Control[] { use, cancel });
             grid.Controls.Add(title, 0, 0);
             grid.Controls.Add(sub, 0, 1);
             grid.Controls.Add(filter, 0, 2);
             grid.Controls.Add(rows, 0, 3);
-            bring.Height = 34;
-            bring.Margin = new Padding(0, 8, 0, 0);
+            bring.Height = S(34);
+            bring.Margin = new Padding(0, S(8), 0, 0);
             bring.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            why.MaximumSize = new Size(700, 0);
+            why.MaximumSize = new Size(S(700), 0);
             grid.Controls.Add(why, 0, 4);
             grid.Controls.Add(bring, 0, 5);
             grid.Controls.Add(note, 0, 6);
@@ -105,7 +106,7 @@ namespace ExMoreStuff
             };
         }
 
-        static Label Note(string text) { return new Label { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Margin = new Padding(0, 2, 0, 6) }; }
+        static Label Note(string text) { return new Label { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Margin = new Padding(0, S(2), 0, S(6)) }; }
 
         // the same part: its name, or a material of this part (Ken's Wear_env and Alternate 3's "wear")
         bool IsSame(Studio.Donor d)
@@ -161,18 +162,18 @@ namespace ExMoreStuff
             bool selected = (e.State & DrawItemState.Selected) != 0;
             using (var back = new SolidBrush(selected ? Theme.ButtonHover : Theme.Well)) e.Graphics.FillRectangle(back, e.Bounds);
             var row = rows.Items[e.Index] as Row;
-            var r = Rectangle.Inflate(e.Bounds, -10, -4);
+            var r = Rectangle.Inflate(e.Bounds, -S(10), -S(4));
             if (row == null) { TextRenderer.DrawText(e.Graphics, rows.Items[e.Index].ToString(), rows.Font, r, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter); return; }
             Color tag = !row.Donor.Fits ? Theme.Warning : row.Donor.Gaps.Count > 0 ? Theme.Accent : Theme.GoodText;
             Font bold = Theme.Bold(10f);   // Theme's own, not disposed
             {
                 Size tagSize = TextRenderer.MeasureText(row.Donor.Tag, bold);
-                TextRenderer.DrawText(e.Graphics, row.Donor.Tag, bold, new Rectangle(r.Right - tagSize.Width, r.Top, tagSize.Width, 22), tag, TextFormatFlags.Right);
+                TextRenderer.DrawText(e.Graphics, row.Donor.Tag, bold, new Rectangle(r.Right - tagSize.Width, r.Top, tagSize.Width, S(22)), tag, TextFormatFlags.Right);
                 Size nameSize = TextRenderer.MeasureText(row.Name, bold);
                 TextRenderer.DrawText(e.Graphics, row.Name, bold, new Point(r.Left, r.Top), Theme.Text);
-                TextRenderer.DrawText(e.Graphics, row.From + (row.Donor.Part != null ? "  ·  " + row.Donor.Part : ""), rows.Font, new Point(r.Left + nameSize.Width + 6, r.Top), Theme.Muted);
+                TextRenderer.DrawText(e.Graphics, row.From + (row.Donor.Part != null ? "  ·  " + row.Donor.Part : ""), rows.Font, new Point(r.Left + nameSize.Width + S(6), r.Top), Theme.Muted);
             }
-            TextRenderer.DrawText(e.Graphics, row.Donor.Why, Theme.Font(9f), new Rectangle(r.Left, r.Top + 22, r.Width, 22), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, row.Donor.Why, Theme.Font(9f), new Rectangle(r.Left, r.Top + S(22), r.Width, S(22)), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
             if ((e.State & DrawItemState.Focus) != 0) e.DrawFocusRectangle();
         }
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -14,15 +15,15 @@ namespace ExMoreStuff
     {
         readonly FlatButton partsTab = new FlatButton("Parts");
         readonly Panel partsPage = Page();
-        readonly ListBox partList = new ListBox { BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), IntegralHeight = false, Height = 160, AccessibleName = "Parts" };
-        readonly Label partTitle = new Label { AutoSize = true, ForeColor = Theme.Text, BackColor = Color.Transparent, Font = Theme.Bold(11f), Margin = new Padding(0, 8, 0, 2) };
+        readonly ListBox partList = new ListBox { BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), IntegralHeight = false, Height = S(160), AccessibleName = "Parts" };
+        readonly Label partTitle = new Label { AutoSize = true, ForeColor = Theme.Text, BackColor = Color.Transparent, Font = Theme.Bold(11f), Margin = new Padding(0, S(8), 0, S(2)) };
         readonly FlatButton oneColor = new FlatButton("This color") { AccessibleName = "Change this color only" }, allColors = new FlatButton("All colors") { AccessibleName = "Change all colors" };
         readonly FlatButton partColor = new FlatButton("Turn it to a color...", true) { AccessibleName = "Turn the part to a color" };
-        readonly ValueSlider keep = new ValueSlider { Maximum = 100, Step = 5, Value = 80, Height = 28, AccessibleName = "Keep folds and shading" };
+        readonly ValueSlider keep = new ValueSlider { Maximum = 100, Step = 5, Value = 80, Height = S(28), AccessibleName = "Keep folds and shading" };
         readonly Label keepText = Small("");
         readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
         readonly FlatButton glowColor = new FlatButton("Glow color...") { AccessibleName = "Glow color" };
-        readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = 28, AccessibleName = "Glow strength, 0 is off" };
+        readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = S(28), AccessibleName = "Glow strength, 0 is off" };
         readonly Label glowText = Small("");
         readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
         readonly FlatButton takePart = new FlatButton("Take it from another costume...") { AccessibleName = "Take the part from another costume" };
@@ -44,7 +45,7 @@ namespace ExMoreStuff
 
         void BuildParts()
         {
-            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoScroll = true, BackColor = Color.Transparent, Padding = new Padding(Inset - 3, 0, Inset - 3, 0) };
+            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoScroll = true, BackColor = Color.Transparent, Padding = new Padding(Inset - S(3), 0, Inset - S(3), 0) };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             Action<Control, int> row = (c, span) =>
@@ -53,26 +54,26 @@ namespace ExMoreStuff
                 table.Controls.Add(c);
                 table.SetColumnSpan(c, span);
             };
-            Func<string, Label> heading = text => { var l = Small(text); l.AutoSize = true; l.Margin = new Padding(0, 10, 0, 2); return l; };
-            checkSave.Height = 36;
+            Func<string, Label> heading = text => { var l = Small(text); l.AutoSize = true; l.Margin = new Padding(0, S(10), 0, S(2)); return l; };
+            checkSave.Height = S(36);
             row(checkSave, 2);
             row(heading("Parts: pick one here or click it on the fighter"), 2);
             row(partList, 2);
             row(partTitle, 2);
             row(heading("Color"), 2);
-            foreach (FlatButton b in new[] { oneColor, allColors, partColor, hidePart, putBack }) b.Height = 36;
+            foreach (FlatButton b in new[] { oneColor, allColors, partColor, hidePart, putBack }) b.Height = S(36);
             row(oneColor, 1); row(allColors, 1);
             row(partColor, 2);
-            row(heading("Keep folds and shading"), 1); keepText.TextAlign = ContentAlignment.TopRight; keepText.Margin = new Padding(0, 10, 0, 2); row(keepText, 1);
+            row(heading("Keep folds and shading"), 1); keepText.TextAlign = ContentAlignment.TopRight; keepText.Margin = new Padding(0, S(10), 0, S(2)); row(keepText, 1);
             row(keep, 2);
-            row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, 10, 0, 2); row(glowText, 1);
-            glowColor.Height = 36;
+            row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, S(10), 0, S(2)); row(glowText, 1);
+            glowColor.Height = S(36);
             row(glowStrength, 1); row(glowColor, 1);
-            trimLine.Height = 36;
+            trimLine.Height = S(36);
             row(trimLine, 2);
             row(heading("Shape"), 2);
             row(hidePart, 1); row(putBack, 1);
-            takePart.Height = 36;
+            takePart.Height = S(36);
             row(takePart, 2);
             var note = Small("Hiding only changes the look: hits still land where the fighter's body is, as on the Original.");
             note.AutoSize = true; note.MaximumSize = new Size(Inner, 0);

@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -32,16 +33,16 @@ namespace ExMoreStuff
             Font = Theme.Font(9.5f);
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            ClientSize = new Size(1180, 720);
-            MinimumSize = new Size(900, 560);
+            ClientSize = new Size(S(1180), S(720));
+            MinimumSize = new Size(S(900), S(560));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
 
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(12), BackColor = Theme.Base };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(S(12)), BackColor = Theme.Base };
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(190)));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 340));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(340)));
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var left = Column();
@@ -57,32 +58,32 @@ namespace ExMoreStuff
             middle.Controls.Add(costumes, 0, 2);
             middle.Controls.Add(Title("Your studio costumes"), 0, 3);
             middle.Controls.Add(mine, 0, 4);
-            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, BackColor = Theme.Base, Margin = new Padding(0, 6, 0, 0) };
-            foreach (FlatButton b in new[] { open, install }) { b.Size = new Size(170, 36); buttons.Controls.Add(b); }
+            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, BackColor = Theme.Base, Margin = new Padding(0, S(6), 0, 0) };
+            foreach (FlatButton b in new[] { open, install }) { b.Size = new Size(S(170), S(36)); buttons.Controls.Add(b); }
             middle.Controls.Add(buttons, 0, 5);
             middle.RowStyles.Clear();
             foreach (var style in new[] { SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.Absolute, SizeType.AutoSize })
-                middle.RowStyles.Add(style == SizeType.Percent ? new RowStyle(SizeType.Percent, 100) : style == SizeType.Absolute ? new RowStyle(SizeType.Absolute, 150) : new RowStyle(SizeType.AutoSize));
+                middle.RowStyles.Add(style == SizeType.Percent ? new RowStyle(SizeType.Percent, 100) : style == SizeType.Absolute ? new RowStyle(SizeType.Absolute, S(150)) : new RowStyle(SizeType.AutoSize));
             mine.Dock = DockStyle.Fill;
 
             var right = Column();
             right.BackColor = Theme.Button;
-            right.Padding = new Padding(14);
+            right.Padding = new Padding(S(14));
             right.RowCount = 9;
             var nameLabel = Note("Name");
             name.Dock = DockStyle.Top;
             var can = Note("You can change\n  · Colors of each part, for all 12 colors\n  · Glow on a part\n  · Hide a part");
             var kept = Note("Kept as the game has it\n  · Bones: they decide hits and throws\n  · How hair and cloth swing\n  · The fighter's size and moves");
-            make.Size = new Size(300, 40);
+            make.Size = new Size(S(300), S(40));
             int r = 0;
             foreach (Control c in new Control[] { newTitle, nameLabel, name, slot, can, kept, legs, make })
             {
-                c.Margin = new Padding(0, 4, 0, 8);
+                c.Margin = new Padding(0, S(4), 0, S(8));
                 right.Controls.Add(c, 0, r++);
             }
             right.RowStyles.Clear();
             for (int i = 0; i < 9; i++) right.RowStyles.Add(i == 8 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
-            foreach (Label l in new[] { slot, can, kept, legs }) l.MaximumSize = new Size(300, 0);
+            foreach (Label l in new[] { slot, can, kept, legs }) l.MaximumSize = new Size(S(300), 0);
 
             grid.Controls.Add(left, 0, 0);
             grid.Controls.Add(middle, 1, 0);
@@ -108,13 +109,13 @@ namespace ExMoreStuff
             return new ListBox { BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10.5f), IntegralHeight = false, AccessibleName = accessible };
         }
 
-        static Label Title(string text) { return new Label { Text = text, AutoSize = true, ForeColor = Theme.Text, Font = Theme.Bold(11f), Margin = new Padding(0, 6, 0, 6) }; }
+        static Label Title(string text) { return new Label { Text = text, AutoSize = true, ForeColor = Theme.Text, Font = Theme.Bold(11f), Margin = new Padding(0, S(6), 0, S(6)) }; }
 
-        static Label Note(string text) { return new Label { Text = text, AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Margin = new Padding(0, 0, 0, 6) }; }
+        static Label Note(string text) { return new Label { Text = text, AutoSize = true, MaximumSize = new Size(S(600), 0), ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Margin = new Padding(0, 0, 0, S(6)) }; }
 
         static TableLayoutPanel Column()
         {
-            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Theme.Base, Margin = new Padding(6) };
+            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Theme.Base, Margin = new Padding(S(6)) };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -137,7 +138,7 @@ namespace ExMoreStuff
                 bool have = owned.Contains(n);
                 var tile = new RadioButton
                 {
-                    Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, Size = new Size(118, 196), Margin = new Padding(4),
+                    Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, Size = new Size(S(118), S(196)), Margin = new Padding(S(4)),
                     Image = Scaled(CostumeArt.Picture(fighter, n, 1)), TextImageRelation = TextImageRelation.ImageAboveText, TextAlign = ContentAlignment.BottomCenter,
                     Text = CostumeGrid.CostumeName(n) + "\n" + (!have ? "Not in your game" : n == 1 ? "Stand-in online" : "From the game"),
                     ForeColor = have ? Theme.Text : Theme.Muted, BackColor = Theme.Button, Enabled = have, Font = Theme.Font(9f),
@@ -162,7 +163,7 @@ namespace ExMoreStuff
         static Image Scaled(Image art)
         {
             if (art == null) return null;
-            var b = new Bitmap(art.Width, art.Height);
+            var b = new Bitmap(S(art.Width), S(art.Height));
             using (var g = Graphics.FromImage(b))
             {
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;

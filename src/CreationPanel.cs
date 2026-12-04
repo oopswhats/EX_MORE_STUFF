@@ -502,15 +502,15 @@ namespace ExMoreStuff
         {
             if (newBar == null)
             {
-                newBar = new CheckCard { Margin = new Padding(8, 2, 8, 8), About = "Start a costume of your own from a fighter's Original (or one of your costumes): a copy in a free slot, " +
+                newBar = new CheckCard { Margin = new Padding(S(8), S(2), S(8), S(8)), About = "Start a costume of your own from a fighter's Original (or one of your costumes): a copy in a free slot, " +
                                                                                "docked (out of the game) and opened in the editor, where its colors and materials change." };
                 newBar.Controls.Add(newCostume);
                 newCostume.Click += (s, e) => NewCostume();
             }
-            int textHeight = TextRenderer.MeasureText(newBar.About, Theme.Font(10.5f), new Size(width - 16 - 32, 0), TextFormatFlags.WordBreak).Height;
-            int y = 14 + textHeight + 12;
-            newBar.Size = new Size(width - 16, y + 36 + 16);
-            newCostume.Location = new Point(16, y);
+            int textHeight = TextRenderer.MeasureText(newBar.About, Theme.Font(10.5f), new Size(width - S(16) - S(32), 0), TextFormatFlags.WordBreak).Height;
+            int y = S(14) + textHeight + S(12);
+            newBar.Size = new Size(width - S(16), y + S(36) + S(16));
+            newCostume.Location = new Point(S(16), y);
             return newBar;
         }
 

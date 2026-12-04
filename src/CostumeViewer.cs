@@ -23,7 +23,8 @@ namespace ExMoreStuff
     // materials' parameters set. The picture shows each change at once; Save puts them into the costume's package.
     partial class CostumeViewer : Form
     {
-        const int DrawWidth = 600, DrawHeight = 800, Settle = 250, Inset = 22, Inner = 336;
+        const int DrawWidth = 600, DrawHeight = 800, Settle = 250;
+        static readonly int Inset = S(22), Inner = S(336);
         readonly string game, stem, title;
         readonly Func<CostumeRender.Costume> open;
         readonly CostumeEdit edit;   // null: only viewing
@@ -72,7 +73,7 @@ namespace ExMoreStuff
         string pressMode = "replace";   // Shift, Alt as the button went down (a click on the fighter)
         CostumeRender.Pick shownPick;   // what each pixel of the picture shown shows
         string page = "pose";
-        readonly Panel side = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Theme.Card };
+        readonly Panel side = new Panel { Dock = DockStyle.Right, Width = S(380), BackColor = Theme.Card };
 
         /// <summary>Whether changes were saved into the costume's package (the caller shows it again).</summary>
         public bool Saved { get; private set; }
@@ -85,8 +86,8 @@ namespace ExMoreStuff
             Font = Theme.Font(9f);
             BackColor = Theme.Base;
             ForeColor = Theme.Text;
-            ClientSize = new Size(1160, 860);
-            MinimumSize = new Size(900, 780);
+            ClientSize = new Size(S(1160), S(860));
+            MinimumSize = new Size(S(900), S(780));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
@@ -95,53 +96,53 @@ namespace ExMoreStuff
             var left = leftPane = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Well };
             picture.Dock = DockStyle.Fill;
             info.Dock = DockStyle.Bottom;
-            info.Height = 30;
-            info.Padding = new Padding(14, 0, 0, 8);
+            info.Height = S(30);
+            info.Padding = new Padding(S(14), 0, 0, S(8));
             left.Controls.Add(picture);
             left.Controls.Add(info);
 
-            int y = 22, x = Inset, w = Inner;
-            panel.Controls.Add(Small("Color", x, y)); y += 24;
-            int cell = (w - 5 * 6) / 6;
+            int y = S(22), x = Inset, w = Inner;
+            panel.Controls.Add(Small("Color", x, y)); y += S(24);
+            int cell = (w - 5 * S(6)) / 6;
             for (int i = 0; i < colorButtons.Length; i++)
             {
                 int c = i + 1;
-                var b = new FlatButton(c.ToString()) { Size = new Size(cell, 40), Location = new Point(x + i % 6 * (cell + 6), y + i / 6 * 46) };
+                var b = new FlatButton(c.ToString()) { Size = new Size(cell, S(40)), Location = new Point(x + i % 6 * (cell + S(6)), y + i / 6 * S(46)) };
                 b.Click += (s, e) => { if (c == color) return; Commit(); color = c; Changed(); ShowColor(); };
                 colorButtons[i] = b;
                 panel.Controls.Add(b);
             }
-            y += 2 * 46 + 8;
+            y += 2 * S(46) + S(8);
             if (edit != null)
             {
-                int tab = (w - 18) / 4;
-                poseTab.Bounds = new Rectangle(x, y, tab, 34);
-                partsTab.Bounds = new Rectangle(x + tab + 6, y, tab, 34);
-                colorsTab.Bounds = new Rectangle(x + 2 * (tab + 6), y, tab, 34);
-                materialsTab.Bounds = new Rectangle(x + 3 * (tab + 6), y, w - 3 * (tab + 6), 34);
+                int tab = (w - S(18)) / 4;
+                poseTab.Bounds = new Rectangle(x, y, tab, S(34));
+                partsTab.Bounds = new Rectangle(x + tab + S(6), y, tab, S(34));
+                colorsTab.Bounds = new Rectangle(x + 2 * (tab + S(6)), y, tab, S(34));
+                materialsTab.Bounds = new Rectangle(x + 3 * (tab + S(6)), y, w - 3 * (tab + S(6)), S(34));
                 poseTab.Click += (s, e) => ShowPage("pose");
                 partsTab.Click += (s, e) => ShowPage("parts");
                 colorsTab.Click += (s, e) => ShowPage("colors");
                 materialsTab.Click += (s, e) => ShowPage("materials");
                 panel.Controls.AddRange(new Control[] { poseTab, partsTab, colorsTab, materialsTab });
-                y += 44;
+                y += S(44);
             }
             int top = y;
             foreach (Panel p in new[] { posePage, colorsPage, materialsPage, partsPage }) panel.Controls.Add(p);
             BuildPose();
             if (edit != null) { BuildColors(); BuildMaterials(); BuildParts(); }
-            foreach (FlatButton b in new[] { saveEdits, undoEdits }) { b.Size = new Size(w, 40); panel.Controls.Add(b); }
-            editNote.Size = new Size(w, 40);
+            foreach (FlatButton b in new[] { saveEdits, undoEdits }) { b.Size = new Size(w, S(40)); panel.Controls.Add(b); }
+            editNote.Size = new Size(w, S(40));
             panel.Controls.Add(editNote);
             saveEdits.Click += async (s, e) => await SaveEdits();
             undoEdits.Click += (s, e) => { Commit(); edit.Undo(Own); Changed(); ShowColor(); };
             panel.Layout += (s, e) =>
             {
-                int bottom = panel.ClientSize.Height - 22;
-                saveEdits.Location = new Point(x, bottom - 40);
-                undoEdits.Location = new Point(x, saveEdits.Top - 48);
-                editNote.Location = new Point(x, undoEdits.Top - 44);
-                int end = page == "pose" ? panel.ClientSize.Height : editNote.Top - 4;
+                int bottom = panel.ClientSize.Height - S(22);
+                saveEdits.Location = new Point(x, bottom - S(40));
+                undoEdits.Location = new Point(x, saveEdits.Top - S(48));
+                editNote.Location = new Point(x, undoEdits.Top - S(44));
+                int end = page == "pose" ? panel.ClientSize.Height : editNote.Top - S(4);
                 foreach (Panel p in new[] { posePage, colorsPage, materialsPage, partsPage }) p.Bounds = new Rectangle(0, top, panel.Width, Math.Max(0, end - top));
             };
 
@@ -151,7 +152,7 @@ namespace ExMoreStuff
             picture.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && turn.Enabled) { dragX = e.X; dragTurn = turn.Value; downAt = e.Location; pressMode = TextureAreas.ModeFor(ModifierKeys, areas != null ? areas.ButtonMode : null); } };
             picture.MouseUp += (s, e) =>
             {
-                bool click = dragX >= 0 && Math.Abs(e.X - downAt.X) + Math.Abs(e.Y - downAt.Y) < 5;
+                bool click = dragX >= 0 && Math.Abs(e.X - downAt.X) + Math.Abs(e.Y - downAt.Y) < S(5);
                 dragX = -1;
                 if (click) { turn.Value = dragTurn; PickOnFighter(e.Location, pressMode); }
             };
@@ -179,13 +180,13 @@ namespace ExMoreStuff
         // a drop-down list in the app's colors, the box and its list
         static ComboBox Combo()
         {
-            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 24 };
+            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24) };
             box.DrawItem += (s, e) =>
             {
                 if (e.Index < 0) return;
                 bool lit = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
                 using (var back = new SolidBrush(lit ? Theme.ButtonHover : Theme.Button)) e.Graphics.FillRectangle(back, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, box.Items[e.Index].ToString(), box.Font, Rectangle.Inflate(e.Bounds, -6, 0), box.Enabled ? Theme.Text : Theme.Muted,
+                TextRenderer.DrawText(e.Graphics, box.Items[e.Index].ToString(), box.Font, Rectangle.Inflate(e.Bounds, -S(6), 0), box.Enabled ? Theme.Text : Theme.Muted,
                                       TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
             return box;
@@ -194,8 +195,8 @@ namespace ExMoreStuff
         void BuildPose()
         {
             int y = 0, x = Inset, w = Inner;
-            posePage.Controls.Add(Small("Stance", x, y)); y += 24;
-            stance.Bounds = new Rectangle(x, y, w, 30);
+            posePage.Controls.Add(Small("Stance", x, y)); y += S(24);
+            stance.Bounds = new Rectangle(x, y, w, S(30));
             stance.SelectedIndexChanged += (s, e) =>
             {
                 if (loading) return;
@@ -204,32 +205,32 @@ namespace ExMoreStuff
                 loading = false;
                 Changed();
             };
-            posePage.Controls.Add(stance); y += 46;
+            posePage.Controls.Add(stance); y += S(46);
             posePage.Controls.Add(Small("Frame", x, y));
-            frameText.Bounds = new Rectangle(x + w - 160, y, 160, 22); frameText.TextAlign = ContentAlignment.TopRight;
-            posePage.Controls.Add(frameText); y += 24;
-            frame.Bounds = new Rectangle(x, y, w, 28);
+            frameText.Bounds = new Rectangle(x + w - S(160), y, S(160), S(22)); frameText.TextAlign = ContentAlignment.TopRight;
+            posePage.Controls.Add(frameText); y += S(24);
+            frame.Bounds = new Rectangle(x, y, w, S(28));
             frame.ValueChanged += Moved;
-            posePage.Controls.Add(frame); y += 44;
+            posePage.Controls.Add(frame); y += S(44);
             posePage.Controls.Add(Small("Turn", x, y));
-            turnText.Bounds = new Rectangle(x + w - 220, y, 220, 22); turnText.TextAlign = ContentAlignment.TopRight;
-            posePage.Controls.Add(turnText); y += 24;
-            turn.Bounds = new Rectangle(x, y, w, 28);
+            turnText.Bounds = new Rectangle(x + w - S(220), y, S(220), S(22)); turnText.TextAlign = ContentAlignment.TopRight;
+            posePage.Controls.Add(turnText); y += S(24);
+            turn.Bounds = new Rectangle(x, y, w, S(28));
             turn.Value = (int)CostumeRender.YawDegrees;
             turn.ValueChanged += Moved;
-            posePage.Controls.Add(turn); y += 44;
-            posePage.Controls.Add(Small("Side", x, y)); y += 24;
-            side1.Bounds = new Rectangle(x, y, (w - 6) / 2, 40);
-            side2.Bounds = new Rectangle(x + (w - 6) / 2 + 6, y, (w - 6) / 2, 40);
+            posePage.Controls.Add(turn); y += S(44);
+            posePage.Controls.Add(Small("Side", x, y)); y += S(24);
+            side1.Bounds = new Rectangle(x, y, (w - S(6)) / 2, S(40));
+            side2.Bounds = new Rectangle(x + (w - S(6)) / 2 + S(6), y, (w - S(6)) / 2, S(40));
             side1.Click += (s, e) => { mirror = true; Changed(); };
             side2.Click += (s, e) => { mirror = false; Changed(); };
             posePage.Controls.Add(side1); posePage.Controls.Add(side2);
-            foreach (FlatButton b in new[] { saveAll, save, reset }) { b.Size = new Size(w, 40); posePage.Controls.Add(b); }
+            foreach (FlatButton b in new[] { saveAll, save, reset }) { b.Size = new Size(w, S(40)); posePage.Controls.Add(b); }
             posePage.Layout += (s, e) =>
             {
-                saveAll.Location = new Point(x, posePage.ClientSize.Height - 22 - 40);
-                save.Location = new Point(x, saveAll.Top - 48);
-                reset.Location = new Point(x, save.Top - 56);
+                saveAll.Location = new Point(x, posePage.ClientSize.Height - S(22) - S(40));
+                save.Location = new Point(x, saveAll.Top - S(48));
+                reset.Location = new Point(x, save.Top - S(56));
             };
             reset.Click += (s, e) =>
             {
@@ -249,25 +250,25 @@ namespace ExMoreStuff
         void BuildColors()
         {
             int y = 0, x = Inset, w = Inner;
-            turnTo.Bounds = new Rectangle(x, y, w - 126, 32);
+            turnTo.Bounds = new Rectangle(x, y, w - S(126), S(32));
             turnTo.Click += (s, e) => TurnToColor();
             new ToolTip().SetToolTip(turnTo, "Pick the color the texture picked (or all of them) should turn to: the sliders follow");
             colorsPage.Controls.Add(turnTo);
-            allTextures.Bounds = new Rectangle(x + w - 120, y, 120, 32);
+            allTextures.Bounds = new Rectangle(x + w - S(120), y, S(120), S(32));
             allTextures.Click += (s, e) => { Commit(); texture = -1; ShowTextures(); };
-            colorsPage.Controls.Add(allTextures); y += 40;
-            thumbs.Bounds = new Rectangle(x, y, w, 2 * 68);
-            colorsPage.Controls.Add(thumbs); y += 2 * 68 + 4;
-            textureInfo.Bounds = new Rectangle(x, y, w, 22);
-            colorsPage.Controls.Add(textureInfo); y += 28;
+            colorsPage.Controls.Add(allTextures); y += S(40);
+            thumbs.Bounds = new Rectangle(x, y, w, 2 * S(68));
+            colorsPage.Controls.Add(thumbs); y += 2 * S(68) + S(4);
+            textureInfo.Bounds = new Rectangle(x, y, w, S(22));
+            colorsPage.Controls.Add(textureInfo); y += S(28);
             foreach (var row in new[] { Tuple.Create("Hue", hue, hueText), Tuple.Create("Saturation", saturation, saturationText), Tuple.Create("Brightness", brightness, brightnessText) })
             {
                 colorsPage.Controls.Add(Small(row.Item1, x, y));
-                row.Item3.Bounds = new Rectangle(x + w - 160, y, 160, 22); row.Item3.TextAlign = ContentAlignment.TopRight;
-                colorsPage.Controls.Add(row.Item3); y += 24;
-                row.Item2.Bounds = new Rectangle(x, y, w, 28);
+                row.Item3.Bounds = new Rectangle(x + w - S(160), y, S(160), S(22)); row.Item3.TextAlign = ContentAlignment.TopRight;
+                colorsPage.Controls.Add(row.Item3); y += S(24);
+                row.Item2.Bounds = new Rectangle(x, y, w, S(28));
                 row.Item2.ValueChanged += Recolor;
-                colorsPage.Controls.Add(row.Item2); y += 38;
+                colorsPage.Controls.Add(row.Item2); y += S(38);
             }
             Neutral();
             tips.SetToolTip(hue, "Turns every color of the texture (or the area picked) around the color wheel: red toward yellow, green, blue ...");
@@ -276,20 +277,20 @@ namespace ExMoreStuff
             tips.SetToolTip(allTextures, "The sliders change every texture of this color at once (click a texture above for one only)");
             tips.SetToolTip(thumbs, "This color's textures: click one to change only it. The alpha (the tint mask the materials use) is left as it is");
             tips.SetToolTip(copyColor, "This color's textures and materials become the other color's, to start from");
-            int third = (w - 12) / 3;
-            pickArea.Bounds = new Rectangle(x, y, third, 36);
-            exportTexture.Bounds = new Rectangle(x + third + 6, y, third, 36);
-            replaceTexture.Bounds = new Rectangle(x + 2 * (third + 6), y, w - 2 * (third + 6), 36);
+            int third = (w - S(12)) / 3;
+            pickArea.Bounds = new Rectangle(x, y, third, S(36));
+            exportTexture.Bounds = new Rectangle(x + third + S(6), y, third, S(36));
+            replaceTexture.Bounds = new Rectangle(x + 2 * (third + S(6)), y, w - 2 * (third + S(6)), S(36));
             pickArea.Click += (s, e) => OpenAreas();
             new ToolTip().SetToolTip(pickArea, "Pick part of the texture (magic wand, lasso, rectangle): the sliders and Turn to a color change only it");
             exportTexture.Click += (s, e) => ExportTexture();
             replaceTexture.Click += (s, e) => ReplaceTexture();
-            colorsPage.Controls.Add(pickArea); colorsPage.Controls.Add(exportTexture); colorsPage.Controls.Add(replaceTexture); y += 48;
+            colorsPage.Controls.Add(pickArea); colorsPage.Controls.Add(exportTexture); colorsPage.Controls.Add(replaceTexture); y += S(48);
             var startFrom = Small("Start from another color (its textures and materials)", x, y);
             startFrom.Width = w;
-            colorsPage.Controls.Add(startFrom); y += 24;
-            copyFrom.Bounds = new Rectangle(x, y, w - 110, 30);
-            copyColor.Bounds = new Rectangle(x + w - 100, y - 2, 100, 34);
+            colorsPage.Controls.Add(startFrom); y += S(24);
+            copyFrom.Bounds = new Rectangle(x, y, w - S(110), S(30));
+            copyColor.Bounds = new Rectangle(x + w - S(100), y - S(2), S(100), S(34));
             copyColor.Click += (s, e) => CopyColor();
             colorsPage.Controls.Add(copyFrom); colorsPage.Controls.Add(copyColor);
         }
@@ -369,7 +370,7 @@ namespace ExMoreStuff
             if (areas == null)
             {
                 areas = new TextureAreas { Dock = DockStyle.Right, Visible = false };
-                areaSplit = new Splitter { Dock = DockStyle.Right, Width = 6, BackColor = Theme.Base, Visible = false, MinSize = 320, MinExtra = 320 };
+                areaSplit = new Splitter { Dock = DockStyle.Right, Width = S(6), BackColor = Theme.Base, Visible = false, MinSize = S(320), MinExtra = S(320) };
                 areas.AreaChanged += () =>
                 {
                     if (recolorFrom != null) Recolor();   // the sliders' change, on the new area
@@ -384,13 +385,13 @@ namespace ExMoreStuff
             if (!areas.Visible)
             {
                 Rectangle screen = Screen.FromControl(this).WorkingArea;
-                int wide = Math.Min(screen.Width, 1640);
+                int wide = Math.Min(screen.Width, S(1640));
                 if (Width < wide)
                 {
                     int grow = wide - Width;
                     Bounds = new Rectangle(Math.Max(screen.Left, Math.Min(Left - grow / 2, screen.Right - wide)), Top, wide, Height);
                 }
-                areas.Width = Math.Max(420, (leftPane.ClientSize.Width - 6) * 11 / 20);
+                areas.Width = Math.Max(S(420), (leftPane.ClientSize.Width - S(6)) * 11 / 20);
                 areas.Visible = areaSplit.Visible = true;
                 ShowTextures();
             }
@@ -479,14 +480,14 @@ namespace ExMoreStuff
             thumbs.Controls.Clear();
             var textures = Editable ? CostumeEdit.Textures(edit.Col(Own)) : new List<byte[]>();
             if (texture >= textures.Count) texture = -1;
-            int size = 62;
+            int size = S(62);
             for (int i = 0; i < textures.Count && i < 10; i++)
             {
                 int n = i;
                 Bitmap full = CostumeEdit.Picture(textures[i], true);
                 Bitmap small = null;
-                if (full != null) using (full) small = new Bitmap(full, new Size(size - 6, size - 6));
-                var box = new PictureBox { Bounds = new Rectangle(i % 5 * (size + 6), i / 5 * (size + 6), size, size), Image = small, SizeMode = PictureBoxSizeMode.CenterImage,
+                if (full != null) using (full) small = new Bitmap(full, new Size(size - S(6), size - S(6)));
+                var box = new PictureBox { Bounds = new Rectangle(i % 5 * (size + S(6)), i / 5 * (size + S(6)), size, size), Image = small, SizeMode = PictureBoxSizeMode.CenterImage,
                                            BackColor = texture == -1 || texture == i ? Theme.Accent : Theme.Well, Cursor = Cursors.Hand };
                 new ToolTip().SetToolTip(box, "Texture " + (i + 1));
                 box.Click += (s, e) => { Commit(); texture = texture == n ? -1 : n; ShowTextures(); };
@@ -567,15 +568,15 @@ namespace ExMoreStuff
         void BuildMaterials()
         {
             int y = 0, x = Inset, w = Inner;
-            materialsPage.Controls.Add(Small("Material", x, y)); y += 24;
-            materialBox.Bounds = new Rectangle(x, y, w, 30);
+            materialsPage.Controls.Add(Small("Material", x, y)); y += S(24);
+            materialBox.Bounds = new Rectangle(x, y, w, S(30));
             materialBox.SelectedIndexChanged += (s, e) => ShowParameters();
-            materialsPage.Controls.Add(materialBox); y += 38;
-            shaderText.Bounds = new Rectangle(x, y, w, 60);
-            materialsPage.Controls.Add(shaderText); y += 64;
+            materialsPage.Controls.Add(materialBox); y += S(38);
+            shaderText.Bounds = new Rectangle(x, y, w, S(60));
+            materialsPage.Controls.Add(shaderText); y += S(64);
             parameters.Location = new Point(x, y);
             materialsPage.Controls.Add(parameters);
-            materialsPage.Layout += (s, e) => parameters.Size = new Size(w + 18, Math.Max(40, materialsPage.ClientSize.Height - parameters.Top));
+            materialsPage.Layout += (s, e) => parameters.Size = new Size(w + S(18), Math.Max(S(40), materialsPage.ClientSize.Height - parameters.Top));
         }
 
         static readonly Dictionary<string, string> Friendly = new Dictionary<string, string>
@@ -691,25 +692,25 @@ namespace ExMoreStuff
                 foreach (var q in parts) done.Add(q.Name);
                 string key = parts.Count > 1 ? group : p.Name, label;
                 label = Friendly.TryGetValue(key, out label) ? label : key;
-                var name = Small(label, 0, y + 6);
-                name.Width = 130;
+                var name = Small(label, 0, y + S(6));
+                name.Width = S(130);
                 new ToolTip().SetToolTip(name, key);
                 parameters.Controls.Add(name);
-                int bx = 132;
+                int bx = S(132);
                 if (parts.Count > 1)
                 {
                     var rgb = parts.Take(3).ToList();
-                    var swatch = new FlatButton("") { Bounds = new Rectangle(bx, y + 2, 44, 28), Fill = Swatch(rgb), Tag = rgb };
+                    var swatch = new FlatButton("") { Bounds = new Rectangle(bx, y + S(2), S(44), S(28)), Fill = Swatch(rgb), Tag = rgb };
                     new ToolTip().SetToolTip(swatch, "Pick " + label.ToLowerInvariant() + "'s color");
                     string what = label;
                     swatch.Click += (s, e) => PickColor(rgb, swatch, what);
                     parameters.Controls.Add(swatch);
-                    bx += 50;
+                    bx += S(50);
                 }
-                int box = parts.Count > 1 ? (Inner - bx - (parts.Count - 1) * 4) / parts.Count : 90;
+                int box = parts.Count > 1 ? (Inner - bx - (parts.Count - 1) * S(4)) / parts.Count : S(90);
                 foreach (var q in parts)
                 {
-                    var field = new TextBox { Bounds = new Rectangle(bx, y + 3, box, 26), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f),
+                    var field = new TextBox { Bounds = new Rectangle(bx, y + S(3), box, S(26)), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f),
                                               Text = CostumeEdit.Number(q.Value, q.Integer) };
                     new ToolTip().SetToolTip(field, q.Name + (q.Integer ? " (a whole number)" : ""));
                     var param = q;
@@ -717,18 +718,18 @@ namespace ExMoreStuff
                     field.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; apply(); } };
                     field.Leave += (s, e) => apply();
                     parameters.Controls.Add(field);
-                    bx += box + 4;
+                    bx += box + S(4);
                 }
                 string meaning;
                 if (Explain.TryGetValue(key, out meaning) || Explain.TryGetValue(key.TrimEnd('0', '1', '2', '3'), out meaning))
                 {
                     Font small = Theme.Font(8.5f);
-                    int tall = TextRenderer.MeasureText(meaning, small, new Size(Inner, 0), TextFormatFlags.WordBreak).Height + 4;
-                    var about = new Label { Text = meaning, AutoSize = false, Bounds = new Rectangle(0, y + 32, Inner, tall), BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = small };
+                    int tall = TextRenderer.MeasureText(meaning, small, new Size(Inner, 0), TextFormatFlags.WordBreak).Height + S(4);
+                    var about = new Label { Text = meaning, AutoSize = false, Bounds = new Rectangle(0, y + S(32), Inner, tall), BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = small };
                     parameters.Controls.Add(about);
-                    y += 34 + tall + 6;
+                    y += S(34) + tall + S(6);
                 }
-                else y += 34;
+                else y += S(34);
             }
             parameters.ResumeLayout();
         }

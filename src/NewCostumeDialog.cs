@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using static ExMoreStuff.Dpi;
 
 namespace ExMoreStuff
 {
@@ -34,19 +35,19 @@ namespace ExMoreStuff
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(460, 372);
-            int x = 22, w = 416, y = 20;
-            Controls.Add(Small("Fighter", x, y)); y += 24;
-            fighter.Bounds = new Rectangle(x, y, w, 30); y += 44;
-            Controls.Add(Small("Start from", x, y)); y += 24;
-            from.Bounds = new Rectangle(x, y, w, 30); y += 44;
-            Controls.Add(Small("Name", x, y)); y += 24;
-            name.Bounds = new Rectangle(x, y, w, 28); y += 40;
-            note.Bounds = new Rectangle(x, y, w, 76);
+            ClientSize = new Size(S(460), S(372));
+            int x = S(22), w = S(416), y = S(20);
+            Controls.Add(Small("Fighter", x, y)); y += S(24);
+            fighter.Bounds = new Rectangle(x, y, w, S(30)); y += S(44);
+            Controls.Add(Small("Start from", x, y)); y += S(24);
+            from.Bounds = new Rectangle(x, y, w, S(30)); y += S(44);
+            Controls.Add(Small("Name", x, y)); y += S(24);
+            name.Bounds = new Rectangle(x, y, w, S(28)); y += S(40);
+            note.Bounds = new Rectangle(x, y, w, S(76));
             note.Text = "It's a copy in a free slot of your own, docked: out of the game while you edit it. Install it (or share it) when it's ready. " +
                         "Only the Original or a costume of your own can be the start: the game's alternates and DLC costumes are bought.";
-            make.Bounds = new Rectangle(ClientSize.Width - 22 - 170, ClientSize.Height - 22 - 40, 170, 40);
-            cancel.Bounds = new Rectangle(make.Left - 8 - 110, make.Top, 110, 40);
+            make.Bounds = new Rectangle(ClientSize.Width - S(22) - S(170), ClientSize.Height - S(22) - S(40), S(170), S(40));
+            cancel.Bounds = new Rectangle(make.Left - S(8) - S(110), make.Top, S(110), S(40));
             Controls.AddRange(new Control[] { fighter, from, name, note, make, cancel });
 
             // the fighters this game has (their Original there)
@@ -64,18 +65,18 @@ namespace ExMoreStuff
 
         static Label Small(string text, int x, int y)
         {
-            return new Label { Text = text, Bounds = new Rectangle(x, y, 300, 22), ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9.5f) };
+            return new Label { Text = text, Bounds = new Rectangle(x, y, S(300), S(22)), ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9.5f) };
         }
 
         static ComboBox Combo()
         {
-            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 24, MaxDropDownItems = 16 };
+            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24), MaxDropDownItems = 16 };
             box.DrawItem += (s, e) =>
             {
                 if (e.Index < 0) return;
                 bool lit = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
                 using (var back = new SolidBrush(lit ? Theme.ButtonHover : Theme.Button)) e.Graphics.FillRectangle(back, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, box.Items[e.Index].ToString(), box.Font, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(e.Graphics, box.Items[e.Index].ToString(), box.Font, Rectangle.Inflate(e.Bounds, -S(6), 0), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
             return box;
         }
