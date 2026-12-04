@@ -513,6 +513,50 @@ namespace ExMoreStuff
         }
     }
 
+    // The header's status line ("Finished? You can close EX More Stuff and play.", an install's steps), in the room the tabs
+    // leave. Where its words don't fit (a narrow window, a big scaling) it's an (i) instead of "F...": its words in its name
+    // and tooltip, and Space, Enter or a click shows them as a toast.
+    class StatusLine : Clear
+    {
+        static readonly Font Icon = new Font("Segoe MDL2 Assets", 12f * Dpi.FontBoost);
+        bool hover;
+
+        public StatusLine()
+        {
+            Font = Theme.Font(9f);
+            Clickable(AccessibleRole.StaticText);
+        }
+
+        bool Fits { get { return TextRenderer.MeasureText(Text, Font).Width <= Width; } }
+        protected override string Spoken { get { return Text; } }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            TabStop = Text.Length > 0;
+            Invalidate();
+            Said();
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            if (Text.Length > 0) Toast.Show(this, Text);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Text.Length == 0) return;
+            Cursor = Fits ? Cursors.Default : Cursors.Hand;
+            if (Fits) Theme.Draw(e.Graphics, Text, Font, Theme.Muted, ClientRectangle, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            else Theme.Draw(e.Graphics, "\uE946", Icon, hover ? Theme.Text : Theme.Muted, ClientRectangle, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
     // A header tab: the open page is bright with an orange line under it.
     class TabButton : Clear
     {

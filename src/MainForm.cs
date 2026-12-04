@@ -89,7 +89,7 @@ namespace ExMoreStuff
         // Settings > Game: the game folder, and what's done to the game as a whole
         readonly Label gameLabel = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(9f), AutoEllipsis = true };
         readonly FlatButton change = new FlatButton("Change..."), openGame = new FlatButton("Open folder");
-        readonly Label status = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(9.5f), AutoEllipsis = true };
+        readonly StatusLine status = new StatusLine();
         readonly Strip header = new Strip { Height = S(60) };
         readonly Strip pendingBar = new Strip { Height = S(64), LineOnTop = true, Accent = true };
         readonly Label pendingTitle = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(10.5f) };
@@ -152,9 +152,10 @@ namespace ExMoreStuff
             logo.MouseUp += (s, e) => hold.Stop();
             logo.MouseLeave += (s, e) => hold.Stop();
             hold.Tick += (s, e) => { hold.Stop(); DevMode.On = !DevMode.On; logo.Image = DevMode.On ? blueShrine : shrine; };
-            var title = new PictureBox { Image = wordmark, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(S(64), S(16), S(130), S(28)), AccessibleName = Program.Title };
+            var title = titleBox = new PictureBox { Image = wordmark, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Bounds = new Rectangle(S(64), S(16), S(130), S(28)), AccessibleName = Program.Title };
             int left = title.Right + S(24);
-            foreach (TabButton tab in new[] { costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab })
+            tabs = new[] { costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab };
+            foreach (TabButton tab in tabs)
             {
                 tab.Bounds = new Rectangle(left, 0, tab.Width, header.Height);
                 left = tab.Right;
@@ -172,9 +173,6 @@ namespace ExMoreStuff
             // the right side, from the right edge in: the folder button, Warnings, the EX update (when there is one), then the status with its
             // progress bar in what's left after the tabs (LayOutHeader)
             tabsEnd = left;
-            status.TextAlign = ContentAlignment.MiddleRight;
-            status.ForeColor = Theme.Muted;
-            status.Font = Theme.Font(9f);
             header.Controls.AddRange(new Control[] { logo, title, costumesTab, stagesTab, musicTab, communityTab, createTab, settingsTab, status, progress, lockedCostumes, folderButton });
             lockedCostumes.Click += (s, e) => ShowLockedCostumes();
             // laid out now and at every new width (the header may already be as wide as it gets, with no Resize to come)
@@ -601,14 +599,25 @@ namespace ExMoreStuff
         FlatButton updateLink;
         int lockedCount;   // the Warnings button's number
         int tabsEnd;   // the header's tabs end here
+        PictureBox titleBox;
+        TabButton[] tabs;
 
         // The header's right side at the window's width: the folder button at the edge, Warnings left of it, the update button ("Update to
-        // 0.98" or just "Update" when the tabs leave less room), the status and its progress bar in the rest.
+        // 0.98" or just "Update" when the tabs leave less room), the status and its progress bar in the rest. Where even that
+        // doesn't fit (the narrowest window, a big scaling: Update lay over Settings), the wordmark makes room.
         void LayOutHeader()
         {
+            if (tabs == null) return;   // not built yet
+            int side = (folderButton.Folder != null ? folderButton.Width + S(12) : 0) + S(14) + S(12) + S(20) +   // the status's (i) at the least
+                       TextRenderer.MeasureText("⚠ " + lockedCount, lockedCostumes.Font).Width + S(24) + S(12) +
+                       (updateLink == null ? 0 : TextRenderer.MeasureText("Update", updateLink.Font).Width + S(28) + S(12));
+            titleBox.Visible = titleBox.Right + S(24) + tabs.Sum(t => t.Width) + side <= header.Width;
+            int left = titleBox.Visible ? titleBox.Right + S(24) : titleBox.Left;
+            foreach (TabButton tab in tabs) { tab.Left = left; left = tab.Right; }
+            tabsEnd = left;
             int right = header.Width - S(14);
             folderButton.Location = new Point(right - folderButton.Width, (header.Height - folderButton.Height) / 2);
-            right = folderButton.Left - S(12);
+            if (folderButton.Folder != null) right = folderButton.Left - S(12);   // a page without a folder: no room kept for it
             // "⚠ Warnings (3)", or just "⚠ 3" when the tabs need the room (as the update button does)
             foreach (string text in new[] { "⚠ Warnings (" + lockedCount + ")", "⚠ " + lockedCount })
             {
@@ -630,7 +639,8 @@ namespace ExMoreStuff
                 right = updateLink.Left - S(12);
             }
             status.Bounds = new Rectangle(tabsEnd + S(12), S(12), Math.Max(0, right - tabsEnd - S(12)), S(22));
-            progress.Bounds = new Rectangle(right - S(120), S(36), S(120), S(4));
+            int bar = Math.Min(S(120), status.Width);   // never over the tabs
+            progress.Bounds = new Rectangle(right - bar, S(36), bar, S(4));
         }
 
         // The update link: asked first. On Yes, once nothing is working (an install, Apply, a download ... finishes first,
@@ -765,6 +775,7 @@ namespace ExMoreStuff
                 else if (openTool == "creation") path = Path.Combine(AppFolders.Mods, "Characters");
             }
             folderButton.SetFolder(path, name ?? (path == null ? null : Path.GetFileName(path.TrimEnd('\\'))));
+            LayOutHeader();   // with or without its room
             if (path != null) tips.SetToolTip(folderButton, "Open " + path);
         }
 
