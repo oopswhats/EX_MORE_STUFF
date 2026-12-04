@@ -2631,13 +2631,12 @@ namespace ExMoreStuff
             row.Remove.Click += (s, e) =>
             {
                 // a zip EX More Stuff made itself (in its Mods folder: a Character Studio edit ...) that nothing else uses goes
-                // to the Recycle Bin too, after asking, so its space comes back (user 2026-12-04); a file the player docked
-                // from elsewhere stays where it is
+                // to the Recycle Bin too, without asking, so its space comes back (user 2026-12-04: "a transient file, remove it
+                // when i click it"); a file the player docked from elsewhere stays where it is
                 string zip = file.Package;
                 Func<string, string> full = p => { try { return Path.GetFullPath(p); } catch (Exception) { return p; } };
                 bool ours = zip != null && AppFolders.Inside(zip, AppFolders.Mods) &&
                             !installed.Concat(removed).Any(r => r.Package != null && string.Equals(full(r.Package), full(zip), StringComparison.OrdinalIgnoreCase));
-                if (ours && !Dialog.Ask(this, "Remove " + row.Title + "?", "EX More Stuff made its zip (in its Mods folder), so the zip goes to the Recycle Bin too.", "Remove", "Keep it", true)) return;
                 Docked.Remove(zip);
                 if (item.IsStage) try { Directory.Delete(PerfTest.PreviewFolder(zip), true); } catch (Exception) { }   // its preview's pictures
                 if (ours)
