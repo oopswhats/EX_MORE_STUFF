@@ -1120,6 +1120,7 @@ namespace ExMoreStuff
 
         void ShowCostumes(string code)
         {
+            previewing++;   // the last fighter's preview still on its way isn't shown
             costumeGrid = null;
             openFighter = code;
             costumeTitle.Text = Fighters.Name(code);
@@ -1211,15 +1212,19 @@ namespace ExMoreStuff
             costumePage.Visible = costumesTab.Selected;
         }
 
+        int previewing;   // which Preview is the latest (one still reading its card's picture doesn't show over a later one)
         async Task Preview(Item item, ItemCard card)
         {
+            int mine = ++previewing;
             foreach (var c in costumeCards.Controls.OfType<ItemCard>().Concat(new[] { card })) { c.Selected = c == card; c.Invalidate(); }
             Installed record = installed.FirstOrDefault(r => r.Item.Key == item.Key), own = record ?? RemovedRecord(item.Key);
             // drawn from the game's files when it's in, else from its zip (switched off, or docked)
             string g = game, docked = own != null && (record == null || own.Source == Docked.Source) && File.Exists(own.Package) ? own.Package : null;
             Func<CostumeRender.Costume> open = null;
             if (Game.IsGameFolder(g) && (record != null || docked != null)) open = () => PerfTest.Costume(g, item, docked);
-            preview.Show(g, item.Fighter + "_" + item.Slot.ToString("D2"), CardName(item, own), open, open == null ? await ReadPicture(item) : null);
+            Image picture = open == null ? await ReadPicture(item) : null;
+            if (mine != previewing) return;   // another costume or fighter was picked meanwhile
+            preview.Show(g, item.Fighter + "_" + item.Slot.ToString("D2"), CardName(item, own), open, picture);
         }
 
         void BuildStages()
