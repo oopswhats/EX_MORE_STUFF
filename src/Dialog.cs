@@ -70,7 +70,7 @@ namespace ExMoreStuff
                 if (focused == null) return;
                 Rectangle r = focused.Bounds;
                 r.Inflate(S(3), S(3));
-                using (var pen = new Pen(Theme.Accent, S(2))) e.Graphics.DrawRectangle(pen, r);
+                using (var pen = new Pen(Theme.Accent, S(2f))) e.Graphics.DrawRectangle(pen, r);
             };
 
             var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Dock = DockStyle.Fill };

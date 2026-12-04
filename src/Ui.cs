@@ -2521,6 +2521,8 @@ namespace ExMoreStuff
             BackColor = Color.FromArgb(Theme.Card.R, Theme.Card.G, Theme.Card.B);
             Font = small ? Theme.Bold(9.5f) : Theme.Bold(12f);
             Text = text;
+            AccessibleRole = AccessibleRole.Alert;
+            AccessibleName = text;
             mark = small ? "" : "✓  ";
             corner = small ? S(7) : S(10);
             stay = small ? 100 : 400;
@@ -2538,6 +2540,9 @@ namespace ExMoreStuff
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
+
+        // a screen reader says it as it comes, as it does the error note (it never takes the focus to be read from there)
+        protected override void OnShown(EventArgs e) { base.OnShown(e); AccessibilityNotifyClients(AccessibleEvents.SystemAlert, -1); }
 
         protected override CreateParams CreateParams
         {
