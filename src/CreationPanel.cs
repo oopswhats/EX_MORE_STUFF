@@ -256,13 +256,22 @@ namespace ExMoreStuff
             if (problem) BugReport.Noted(text);
         }
 
-        // the costume's renders in any color, pose and turn (CostumeViewer)
+        // the costume's renders in any color, pose and turn, and its colors and materials edited (CostumeViewer, CostumeEdit)
         void View(Installed record)
         {
             if (working) return;
             string g = game, docked = DockedZip(record);
-            using (var viewer = new CostumeViewer(g, record.Item.Fighter + "_" + record.Item.Slot.ToString("D2"), Weight.Name(record), () => PerfTest.Costume(g, record.Item, docked)))
+            bool saved;
+            using (var viewer = new CostumeViewer(g, record.Item.Prefix, Weight.Name(record), null, new CostumeEdit(g, record, docked)))
+            {
                 viewer.ShowDialog(FindForm());
+                saved = viewer.Saved;
+            }
+            if (!saved) return;
+            Say(Weight.Name(record) + ": its new colors are in its package" + (docked == null ? " and the game" : "") + ". Make its color pictures again to show them");
+            var changed = Changed;
+            if (changed != null) changed(record.Item.Key);
+            Fill(true);
         }
 
         async Task Make(Installed record, List<int> colors)
