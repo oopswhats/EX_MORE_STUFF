@@ -51,7 +51,7 @@ namespace ExMoreStuff
         readonly Clear rosterGrid = new Clear { Dock = DockStyle.Fill };
         readonly Label rosterSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
         readonly SearchBox findFighter = new SearchBox("Find a fighter", 240);
-        readonly Choice rosterShows = new Choice("All", "With custom costumes") { Font = Theme.Bold(9.5f), Height = S(38) };
+        readonly Choice rosterShows = new Choice("All", "With custom costumes") { AccessibleName = "Fighters shown", Font = Theme.Bold(9.5f), Height = S(38) };
         readonly Clear costumePage = new Clear { Dock = DockStyle.Fill, Visible = false };
         readonly Label costumeTitle = new Label { AutoSize = true, BackColor = Color.Transparent, Font = Theme.Bold(16f), ForeColor = Theme.Text };
         readonly Label costumeSays = new Label { AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
@@ -213,6 +213,7 @@ namespace ExMoreStuff
             costumePage.Controls.Add(costumeCards);
             costumePage.Controls.Add(preview);   // under the bar, right of the cards
             costumePage.Controls.Add(bar);
+            bar.TabIndex = 0; costumeCards.TabIndex = 1; preview.TabIndex = 2;   // Tab: top to bottom, left to right
             var rosterBar = new Clear { Dock = DockStyle.Top, Height = S(58) };
             var rosterTitle = new Label { Text = "Costumes", AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(S(4), S(6)) };
             rosterBar.Controls.AddRange(new Control[] { rosterTitle, rosterSays, findFighter, rosterShows });
@@ -226,6 +227,7 @@ namespace ExMoreStuff
             rosterShows.Changed += LayOutRoster;
             rosterPage.Controls.Add(rosterGrid);
             rosterPage.Controls.Add(rosterBar);
+            rosterBar.TabIndex = 0; rosterGrid.TabIndex = 1;
             rosterGrid.Resize += (s, e) => LayOutRoster();
 
             // The tools (from Create's, Settings' and Music's pages), each with the way back to its tab.
@@ -241,6 +243,7 @@ namespace ExMoreStuff
                 toolBar.Controls.Add(toAdvanced);
                 view.Item1.Controls.Add(view.Item2);
                 view.Item1.Controls.Add(toolBar);
+                toolBar.TabIndex = 0; view.Item2.TabIndex = 1;
             }
             packagesPage.Changed += () => ReloadKeeping(null);   // a move or a delete there: the rest waiting for Apply stays
             packagesPage.Blocked = () => Pending() > 0 ? "apply or undo the other changes waiting first" : null;
@@ -299,6 +302,7 @@ namespace ExMoreStuff
             Controls.Add(errorNote);
             Controls.Add(pendingBar);
             Controls.Add(header);
+            header.TabIndex = 0; content.TabIndex = 1; pendingBar.TabIndex = 2;
             // The window opens already drawn: invisible until its first paint is done (the first is slow: GDI+ starting,
             // every tile and picture drawn the first time), then it fades in. The stage pictures are decoded meanwhile.
             Opacity = 0;

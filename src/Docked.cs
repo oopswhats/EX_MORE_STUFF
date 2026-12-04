@@ -80,7 +80,7 @@ namespace ExMoreStuff
         public Image Picture;
         public string Title, Kind, FilePath;
         bool Stage { get { return Kind == "Stage"; } }
-        public readonly TextBox Code = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
+        public readonly TextBox Code = new TextBox { AccessibleName = "Slot or stage code", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                      CharacterCasing = CharacterCasing.Upper, TextAlign = HorizontalAlignment.Center };
         // (user 2026-10-21: "change "change" to "confirm" and "remove" to "remove docked file"", the unused stage code its own button)
         public readonly FlatButton Change = new FlatButton("Confirm"), Remove = new FlatButton("Remove docked file"), ColorPictures = new FlatButton("Color pictures") { Visible = false },
@@ -97,8 +97,11 @@ namespace ExMoreStuff
         // its buttons in a row along the bottom
         public static readonly int RowHeight = S(140), ShotsHeight = S(112), ThumbWidth = S(176), ThumbHeight = S(99);
 
+        protected override string Spoken { get { return Title + ". " + Kind + ", docked for edits. " + FilePath; } }
+
         public DockedRow()
         {
+            Clickable(AccessibleRole.ListItem);
             Controls.AddRange(new Control[] { Code, Change, Remove, ColorPictures, Preview, UnusedCode, ShowFile, SavePictures });
             SavePictures.Width = TextRenderer.MeasureText(SavePictures.Text, SavePictures.Font).Width + S(36);
             for (int i = 0; i < Thumbs.Length; i++)
@@ -185,7 +188,7 @@ namespace ExMoreStuff
         public Image Picture;
         bool hover;
 
-        public ShotThumb() { Cursor = Cursors.Hand; }
+        public ShotThumb() { Cursor = Cursors.Hand; Clickable(AccessibleRole.PushButton); AccessibleName = "Picture, full size"; }
 
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }

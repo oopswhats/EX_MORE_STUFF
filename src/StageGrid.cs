@@ -34,6 +34,28 @@ namespace ExMoreStuff
             for (int i = 0; i < Grid.Length; i++)
                 if (Grid[i] != null)
                     try { pictures[i] = Stages.Picture(Grid[i]); } catch (Exception) { }
+            Clickable(AccessibleRole.Table);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys move the orange edge from stage to stage, Space or Enter replaces it
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover, Grid.Length, Columns, i => Grid[i] != null);
+            if (to >= 0) { hover = to; Invalidate(); Said(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press() { if (hover >= 0 && StageClicked != null) StageClicked(Grid[hover]); }
+
+        protected override string Spoken
+        {
+            get
+            {
+                if (hover < 0) return "Stages: the arrow keys pick one";
+                string by = ReplacedBy(Grid[hover]);
+                return Stages.Name(Grid[hover]) + (by != null ? ", plays as " + by : "");
+            }
         }
 
         int CardWidth { get { return (Width - (Columns - 1) * Gap) / Columns; } }

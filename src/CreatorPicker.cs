@@ -40,6 +40,48 @@ namespace ExMoreStuff
             Size = new Size(ListWidth, Header + Math.Min(MostRows, rows.Count + 1) * RowHeight + Pad);
             Cursor = Cursors.Hand;
             BackColor = Theme.Strip;
+            Clickable(AccessibleRole.List);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: Up and Down go over the list (it scrolls along), Space or Enter picks, H hearts the creator
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover, Places, 1);
+            if (to >= 0)
+            {
+                hover = to;
+                scroll = Math.Max(Math.Min(scroll, hover), hover - Shown + 1);
+                Invalidate();
+                Said();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.H && hover > 0)
+            {
+                Row row = rows[hover - 1];
+                if (Hearted != null) row.Favorite = Hearted(row);
+                if (HeartedAt != null) HeartedAt(row, HeartArea(Cell(hover)));
+                Invalidate();
+                Said();
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press()
+        {
+            var picked = Picked;
+            if (hover >= 0 && picked != null) picked(hover == 0 ? FavoritesKey : rows[hover - 1].Key);
+        }
+
+        protected override string Spoken
+        {
+            get
+            {
+                if (hover < 0) return "Creators: the arrow keys pick one, H makes one a favorite";
+                if (hover == 0) return "Favorites, " + favoritesCount;
+                Row row = rows[hover - 1];
+                return row.Name + ", " + row.Count + (row.Favorite ? ", favorite" : "");
+            }
         }
 
         int Places { get { return rows.Count + 1; } }   // Favorites, then the creators

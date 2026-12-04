@@ -121,7 +121,9 @@ namespace ExMoreStuff
         public bool Selected;
         bool hover;
 
-        public StageTile() { Cursor = Cursors.Hand; }
+        public StageTile() { Cursor = Cursors.Hand; Clickable(AccessibleRole.RadioButton); }
+        protected override string Spoken { get { return Title + (Note != null ? ", " + Note : ""); } }
+        protected override AccessibleStates Marked { get { return Selected ? AccessibleStates.Checked : AccessibleStates.None; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }

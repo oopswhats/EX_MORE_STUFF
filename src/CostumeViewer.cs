@@ -28,8 +28,9 @@ namespace ExMoreStuff
         readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well };
         readonly Label info = new Label { AutoSize = false, BackColor = Theme.Well, ForeColor = Theme.Muted, Font = Theme.Font(9f) };
         readonly FlatButton[] colorButtons = new FlatButton[CostumeRender.Colors];
-        readonly ComboBox stance = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f) };
-        readonly ValueSlider frame = new ValueSlider(), turn = new ValueSlider { Maximum = 359, Step = 5 };
+        readonly ComboBox stance = new ComboBox { AccessibleName = "Stance", DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f) };
+        // (turn: the arrow keys turn the fighter as dragging across the picture does)
+        readonly ValueSlider frame = new ValueSlider { AccessibleName = "Pose frame" }, turn = new ValueSlider { Maximum = 359, Step = 5, AccessibleName = "Turn the fighter, degrees" };
         readonly Label frameText = Small(""), turnText = Small("");
         readonly FlatButton side1 = new FlatButton("1P"), side2 = new FlatButton("2P");
         readonly FlatButton reset = new FlatButton("Back to character select's look"), save = new FlatButton("Save picture...", true), saveAll = new FlatButton("Save all 12 colors...");
@@ -452,7 +453,8 @@ namespace ExMoreStuff
         public int Step = 1;
         public event Action ValueChanged;
 
-        public ValueSlider() { SetStyle(ControlStyles.Selectable, true); TabStop = true; Cursor = Cursors.Hand; }
+        public ValueSlider() { Clickable(AccessibleRole.Slider); Cursor = Cursors.Hand; }
+        protected override string Spoken { get { return AccessibleName + " " + value; } }
 
         public int Maximum { get { return maximum; } set { maximum = Math.Max(0, value); if (this.value > maximum) Value = maximum; Invalidate(); } }
 
@@ -465,6 +467,7 @@ namespace ExMoreStuff
                 if (v == this.value) return;
                 this.value = v;
                 Invalidate();
+                Said();
                 if (ValueChanged != null) ValueChanged();
             }
         }

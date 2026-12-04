@@ -239,6 +239,90 @@ namespace ExMoreStuff
                      ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
             ForeColor = Theme.Text;
+            // most are pictures and words: off the Tab key's way (what can be clicked says so: Clickable)
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+        }
+
+        // Keyboard and screen readers (redesign phase 6): a control that can be clicked is a tab stop with a role, Space
+        // or Enter clicks it, and an orange ring shows where the keyboard is.
+        protected void Clickable(AccessibleRole role)
+        {
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = role;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (GetStyle(ControlStyles.Selectable) && Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) && e.Modifiers == Keys.None)
+            {
+                Press();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        /// <summary>Space or Enter: a click (a control that acts on where it's clicked says what instead).</summary>
+        protected virtual void Press() { OnClick(EventArgs.Empty); }
+
+        // A grid of places (stages, costumes, fighters): the arrow keys move from place to place.
+        protected bool ArrowKeys;
+        protected override bool IsInputKey(Keys key)
+        {
+            return ArrowKeys && (key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down) || base.IsInputKey(key);
+        }
+
+        /// <summary>The place an arrow key moves `at` to among `count` places, `across` to a row (`down`: numbered down the
+        /// columns instead), over the ones `usable` says no to; from nothing, the first. -1 for a key that isn't an arrow.</summary>
+        protected static int Arrow(Keys key, int at, int count, int across, Func<int, bool> usable = null, bool down = false)
+        {
+            int side = down ? across : 1, line = down ? 1 : across;
+            int step = key == Keys.Left ? -side : key == Keys.Right ? side : key == Keys.Up ? -line : key == Keys.Down ? line : 0;
+            if (step == 0) return -1;
+            if (at < 0) { at = -1; step = 1; }
+            for (int i = at + step; i >= 0 && i < count; i += step) if (usable == null || usable(i)) return i;
+            return at;
+        }
+
+        // what a screen reader says: Spoken (a card's lines, a tile's counts, a slider's name and value), else AccessibleName, else the text
+        protected virtual string Spoken { get { return null; } }
+        // on, picked, shown: said as well, where only the color shows it
+        protected virtual AccessibleStates Marked { get { return AccessibleStates.None; } }
+
+        /// <summary>Tells a screen reader that what it says changed (Spoken, Marked).</summary>
+        protected void Said()
+        {
+            if (!IsHandleCreated) return;
+            AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
+            AccessibilityNotifyClients(AccessibleEvents.StateChange, -1);
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Reader(this); }
+
+        class Reader : ControlAccessibleObject
+        {
+            readonly Clear owner;
+            public Reader(Clear owner) : base(owner) { this.owner = owner; }
+            public override string Name { get { return owner.Spoken ?? owner.AccessibleName ?? owner.Text; } set { owner.AccessibleName = value; } }
+            public override AccessibleStates State { get { return base.State | owner.Marked; } }
+        }
+
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        // the ring, over whatever the control drew (every control paints on its own: none calls a base OnPaint)
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x000F || !Focused || !ShowFocusCues || Width < 4 || Height < 4) return;   // WM_PAINT
+            using (Graphics g = CreateGraphics())
+            using (var path = Theme.Rounded(new RectangleF(S(1f), S(1f), Width - S(2f) - 1, Height - S(2f) - 1), S(6)))
+            using (var pen = new Pen(Theme.AccentHover, S(2f)))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.DrawPath(pen, path);
+            }
         }
 
         // On a plain color (ISolidBelow), that color is put straight in. Otherwise everything under it is painted again
@@ -297,7 +381,10 @@ namespace ExMoreStuff
             Font = Theme.Bold(9.5f);
             Cursor = Cursors.Hand;
             Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(36), S(36));
+            Clickable(AccessibleRole.PushButton);
         }
+
+        protected override string Spoken { get { return Sub == null ? null : Text + ", " + Sub; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -346,7 +433,10 @@ namespace ExMoreStuff
             Font = Theme.Font(8f);
             Cursor = Cursors.Hand;
             Size = new Size(S(84), S(46));
+            Clickable(AccessibleRole.PushButton);
         }
+
+        protected override string Spoken { get { return "Open the " + Text + " folder"; } }
 
         public void SetFolder(string folder, string name)
         {
@@ -384,10 +474,13 @@ namespace ExMoreStuff
     {
         public static readonly Color Red = Color.FromArgb(240, 80, 100);
         bool on, hover;
-        public bool On { get { return on; } set { on = value; Invalidate(); } }
+        public bool On { get { return on; } set { on = value; Invalidate(); Said(); } }
+        protected override string Spoken { get { return "Favorite creator"; } }
+        protected override AccessibleStates Marked { get { return on ? AccessibleStates.Checked : AccessibleStates.None; } }
 
         public HeartButton()
         {
+            Clickable(AccessibleRole.CheckButton);
             Size = new Size(S(20), S(20));
             Cursor = Cursors.Hand;
         }
@@ -410,7 +503,9 @@ namespace ExMoreStuff
     class TabButton : Clear
     {
         bool selected, hover, dot, heart;
-        public bool Selected { get { return selected; } set { selected = value; Invalidate(); } }
+        public bool Selected { get { return selected; } set { selected = value; Invalidate(); Said(); } }
+        protected override AccessibleStates Marked { get { return selected ? AccessibleStates.Selected : AccessibleStates.None; } }
+        protected override string Spoken { get { return Text + (dot ? ", updates" : "") + (heart ? ", new from favorite creators" : ""); } }
 
         /// <summary>A small red heart at the top left of the word (Browse Mods: new mods from favorite creators).</summary>
         public bool Heart { get { return heart; } set { heart = value; Invalidate(); } }
@@ -431,8 +526,7 @@ namespace ExMoreStuff
             Font = Theme.Bold(11f);
             Cursor = Cursors.Hand;
             Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(26), S(60));
-            AccessibleRole = AccessibleRole.PageTab;
-            AccessibleName = text;
+            Clickable(AccessibleRole.PageTab);
             pulse.Tick += (s, e) => Invalidate();
         }
 
@@ -476,15 +570,24 @@ namespace ExMoreStuff
     {
         bool on;
         public event EventHandler CheckedChanged;
-        public bool Checked { get { return on; } set { if (on == value) return; on = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } }
+        public bool Checked { get { return on; } set { if (on == value) return; on = value; Invalidate(); Said(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } }
+        protected override AccessibleStates Marked { get { return on ? AccessibleStates.Checked : AccessibleStates.None; } }
 
         public Toggle(string text)
         {
             Text = text;
             Font = Theme.Bold(9f);
             Cursor = Cursors.Hand;
+            Clickable(AccessibleRole.CheckButton);
             // as wide as its switch and word, so it can't cover a link beside it
             Size = new Size(S(46) + TextRenderer.MeasureText(text, Font).Width + S(6), S(24));
+        }
+
+        // never narrower than that: a width set for 100% can be short of the word at 150% (text doesn't grow exactly with the scaling)
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            if (Font != null) width = Math.Max(width, S(46) + TextRenderer.MeasureText(Text, Font).Width + S(6));
+            base.SetBoundsCore(x, y, width, height, specified);
         }
 
         protected override void OnClick(EventArgs e) { if (Enabled) Checked = !Checked; base.OnClick(e); }
@@ -535,7 +638,21 @@ namespace ExMoreStuff
             };
         }
 
-        public FighterTile() { Cursor = Cursors.Hand; }
+        public FighterTile() { Cursor = Cursors.Hand; Clickable(AccessibleRole.PushButton); }
+
+        // the bubbles' numbers, which only their colors tell apart
+        protected override string Spoken
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (Active > 0) parts.Add(Active + " on");
+                if (Own > 0) parts.Add(Own + " of your own on");
+                if (Inactive > 0) parts.Add(Inactive + " off");
+                if (Colors > 0) parts.Add(Colors + " extra colors on");
+                return FighterName + (parts.Count > 0 ? ": " + string.Join(", ", parts) : "");
+            }
+        }
 
         public Image Portrait
         {
@@ -662,7 +779,8 @@ namespace ExMoreStuff
         bool hover;
         static readonly Font SymbolFont = new Font("Segoe UI Symbol", 22f * Dpi.FontBoost);
 
-        public ToolCard() { Cursor = Cursors.Hand; Size = new Size(S(380), S(112)); }
+        public ToolCard() { Cursor = Cursors.Hand; Size = new Size(S(380), S(112)); Clickable(AccessibleRole.PushButton); }
+        protected override string Spoken { get { return Title + ". " + Detail; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -693,10 +811,23 @@ namespace ExMoreStuff
     class ItemCard : Clear
     {
         public Image Picture;
-        public string Title, Detail, Note;
+        string title;
+        public string Title { get { return title; } set { title = value; Use.AccessibleName = value + " in the game"; } }
+        public string Detail, Note;
         public string Badge;                 // a green tag on the picture ("Update to 1.1")
         public bool Selected;                // shown in the fighter page's preview: a full orange edge
         public readonly Toggle Use = new Toggle("On");
+
+        protected override string Spoken
+        {
+            get
+            {
+                var lines = new[] { Title, Detail, Note, Badge, Selected ? "shown in the preview" : null, Warning.Visible ? Warning.AccessibleDescription : null,
+                                    Incomplete.Visible ? Incomplete.AccessibleDescription : null };
+                return string.Join(". ", lines.Where(l => !string.IsNullOrEmpty(l)));
+            }
+        }
+        protected override AccessibleStates Marked { get { return Selected ? AccessibleStates.Selected : AccessibleStates.None; } }
         // A button at the bottom ("Rename", "Forget"), hidden until ShowLink.
         public readonly FlatButton Link = Small("");
 
@@ -755,6 +886,7 @@ namespace ExMoreStuff
 
         public ItemCard()
         {
+            Clickable(AccessibleRole.ListItem);
             Size = new Size(S(286), S(262));
             Use.Location = new Point(Width - S(12) - Use.Width, S(155));
             Warning.Location = new Point(Width - S(38), S(12));
@@ -832,7 +964,8 @@ namespace ExMoreStuff
         public string Page;
         bool hover;
 
-        public PageButton() { Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; }
+        public PageButton() { Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; Clickable(AccessibleRole.Link); }
+        protected override string Spoken { get { return "Open on GameBanana"; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -860,7 +993,8 @@ namespace ExMoreStuff
         public readonly string Link;
         bool hover;
 
-        public SupportButton(bool kofi, string link) { Kofi = kofi; Link = link; Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; }
+        public SupportButton(bool kofi, string link) { Kofi = kofi; Link = link; Size = new Size(S(24), S(29)); Cursor = Cursors.Hand; Clickable(AccessibleRole.Link); }
+        protected override string Spoken { get { return Kofi ? "Support on Ko-fi" : "Support on Patreon"; } }
 
         const float Grow = 1.2f;   // the marks 20% larger than first drawn (user 2026-10-16)
 
@@ -938,7 +1072,8 @@ namespace ExMoreStuff
         static readonly Font Glyph = new Font("Segoe MDL2 Assets", 11f * Dpi.FontBoost);
         bool hover;
 
-        public TrashButton() { Size = new Size(S(22), S(22)); Cursor = Cursors.Hand; }
+        public TrashButton() { Size = new Size(S(22), S(22)); Cursor = Cursors.Hand; Clickable(AccessibleRole.PushButton); }
+        protected override string Spoken { get { return "Delete"; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -968,8 +1103,9 @@ namespace ExMoreStuff
             bool any = colors != null && colors.Count > 0;
             Visible = any;
             if (!any) return;
-            tip.SetToolTip(this, "This costume has incomplete textures: the mod doesn't have " + (colors.Count == 1 ? "color " : "colors ") + Ranges(colors) +
-                                 ",\nso EX More Stuff gave " + (colors.Count == 1 ? "it a pattern texture" : "them pattern textures") + " in their place.");
+            AccessibleDescription = "This costume has incomplete textures: the mod doesn't have " + (colors.Count == 1 ? "color " : "colors ") + Ranges(colors) +
+                                    ",\nso EX More Stuff gave " + (colors.Count == 1 ? "it a pattern texture" : "them pattern textures") + " in their place.";
+            tip.SetToolTip(this, AccessibleDescription);
         }
 
         // 2, 5, 7-10 as "2, 5 and 7-10"
@@ -1020,7 +1156,7 @@ namespace ExMoreStuff
         {
             Message = message;
             good = false;
-            tip.SetToolTip(this, message);
+            tip.SetToolTip(this, AccessibleDescription = message);
             Visible = message != null;
         }
 
@@ -1029,8 +1165,10 @@ namespace ExMoreStuff
         {
             Message = message;
             good = message == null;
-            tip.SetToolTip(this, message != null ? message + "\n\n" + hint : hint);
+            tip.SetToolTip(this, AccessibleDescription = message != null ? message + "\n\n" + hint : hint);
             Cursor = Cursors.Hand;
+            Clickable(AccessibleRole.PushButton);
+            AccessibleName = message != null ? "Size warning: test" : "Performance test";
             Visible = true;
             Invalidate();
         }
@@ -1097,6 +1235,7 @@ namespace ExMoreStuff
             Size = new Size(width - S(16), S(46));
             Margin = new Padding(S(8), S(4), S(8), S(4));
             box.Text = Shown(this.value);
+            box.AccessibleName = before.Trim();
             less.Click += (s, e) => Set(this.value - Step);
             more.Click += (s, e) => Set(this.value + Step);
             box.Leave += (s, e) => Typed();
@@ -1779,6 +1918,7 @@ namespace ExMoreStuff
             Font = Theme.Bold(size);
             Cursor = Cursors.Hand;
             Size = new Size(TextRenderer.MeasureText(text, Font).Width + S(2), height);
+            Clickable(AccessibleRole.Link);
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); shown.Add(this); }

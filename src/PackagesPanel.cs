@@ -461,12 +461,15 @@ namespace ExMoreStuff
         public string Title, Detail;
         public string Kind = "Costume";   // Costume, Color or Stage
         bool Stage { get { return Kind == "Stage"; } }
-        public readonly TextBox Code = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
+        public readonly TextBox Code = new TextBox { AccessibleName = "Slot or stage code", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                      CharacterCasing = CharacterCasing.Upper, TextAlign = HorizontalAlignment.Center };
         public readonly FlatButton Change = new FlatButton("Change"), Remove = new FlatButton("Delete");
 
+        protected override string Spoken { get { return Title + ". " + Kind + ". " + Detail; } }
+
         public PackageRow()
         {
+            Clickable(AccessibleRole.ListItem);
             Controls.Add(Code);
             Controls.Add(Change);
             Controls.Add(Remove);

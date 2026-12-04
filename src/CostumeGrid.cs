@@ -37,6 +37,54 @@ namespace ExMoreStuff
         {
             Width = width;
             Margin = new Padding(S(6), 0, S(6), S(16));
+            Clickable(AccessibleRole.Table);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys go over the costumes and then the shown one's extra colors' switches; Space or
+        // Enter picks the costume or flips the switch
+        int place = -1;
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int extras = shown < Costumes.Count ? Extras(Costumes[shown]).Count : 0;
+            int to = place >= Costumes.Count && (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right)
+                ? Costumes.Count + Math.Max(0, Math.Min(extras - 1, place - Costumes.Count + (e.KeyCode == Keys.Left ? -1 : 1)))
+                : Arrow(e.KeyCode, place, Costumes.Count + extras, PerRow);
+            if (to >= 0)
+            {
+                place = to;
+                if (place < Costumes.Count) hover = shown = place;
+                Invalidate();
+                Said();
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press()
+        {
+            if (place < 0) return;
+            if (place < Costumes.Count) { var clicked = Clicked; if (clicked != null) clicked(Costumes[place]); return; }
+            var extras = Extras(Costumes[shown]);
+            Extra x = place - Costumes.Count < extras.Count ? extras[place - Costumes.Count] : null;
+            if (x != null) { x.Switch(!x.On()); Invalidate(); Said(); }
+        }
+
+        protected override string Spoken
+        {
+            get
+            {
+                if (place < 0 || shown >= Costumes.Count) return "Costumes: the arrow keys pick one";
+                if (place < Costumes.Count)
+                {
+                    string playsAs = PlaysAs(Costumes[place]);
+                    return CostumeName(Costumes[place]) + (playsAs != null ? ", plays as " + playsAs : "");
+                }
+                var extras = Extras(Costumes[shown]);
+                Extra x = place - Costumes.Count < extras.Count ? extras[place - Costumes.Count] : null;
+                return x == null ? "" : CostumeName(Costumes[shown]) + " extra color " + x.Number + (x.On() ? ", on" : ", off");
+            }
         }
 
         int PerRow { get { return Math.Max(1, (Width + Gap) / (TileWidth + Gap)); } }
@@ -167,6 +215,9 @@ namespace ExMoreStuff
                 int column = i % SwatchesPerRow, row = i / SwatchesPerRow, left = column * (SwatchWidth + SwatchGap), y = top + row * ExtraRowHeight;
                 var knob = new Rectangle(left + (SwatchWidth - SwitchWidth) / 2, y, SwitchWidth, SwitchHeight);
                 switches.Add(Tuple.Create(Rectangle.Inflate(knob, S(4), S(3)), x));
+                if (Focused && place == Costumes.Count + i)
+                    using (var ring = Theme.Rounded(Rectangle.Inflate(knob, S(3), S(3)), SwitchHeight / 2f + S(3)))
+                    using (var pen = new Pen(Theme.AccentHover, S(2f))) g.DrawPath(pen, ring);
                 using (var pill = Theme.Rounded(knob, SwitchHeight / 2f))
                 using (var fill = new SolidBrush(on ? Theme.Accent : Theme.Off)) g.FillPath(fill, pill);
                 int d = SwitchHeight - S(6);

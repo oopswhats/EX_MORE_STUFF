@@ -17,8 +17,8 @@ namespace ExMoreStuff
         bool read, reading;
         readonly ScrollList list = new ScrollList { Dock = DockStyle.Fill };
         readonly FlatButton character = new FlatButton("Character  ▾");
-        readonly TextBox slot = new TextBox { Width = S(64), MaxLength = 2, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f), TextAlign = HorizontalAlignment.Center };
-        readonly TextBox stage = new TextBox { Width = S(76), MaxLength = 3, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
+        readonly TextBox slot = new TextBox { AccessibleName = "Slot", Width = S(64), MaxLength = 2, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f), TextAlign = HorizontalAlignment.Center };
+        readonly TextBox stage = new TextBox { AccessibleName = "Stage code", Width = S(76), MaxLength = 3, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                TextAlign = HorizontalAlignment.Center, CharacterCasing = CharacterCasing.Upper };
         readonly ShadowLabel slotAnswer = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight }, stageAnswer = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight };
         readonly ShadowLabel status = new ShadowLabel { Wrap = false, Height = ShadowLabel.LineHeight, Margin = new Padding(S(8), 0, S(8), S(4)), Visible = false };
@@ -193,6 +193,23 @@ namespace ExMoreStuff
                 x = word.Right + S(16);
             }
             Controls.AddRange(words);
+            Clickable(AccessibleRole.Table);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys go over the seats (whose each is, said as the pointer's tip says it), Space or Enter picks
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover > 0 ? hover - First : -1, Count, PerRow);
+            if (to >= 0) { hover = First + to; Invalidate(); Said(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press() { var picked = Picked; if (hover > 0 && picked != null) picked(hover); }
+
+        protected override string Spoken
+        {
+            get { return hover == 0 || (Fighter == null && Answer == null) ? "Slots: the arrow keys go over them" : hover.ToString("D2") + ": " + AnswerFor(hover).Text; }
         }
 
         int LegendTop { get { return Height - LegendHeight + S(10); } }

@@ -32,7 +32,7 @@ namespace ExMoreStuff
                        "English letters, numbers, spaces and _ - . only. Leave it empty for \"Custom\" and the number.",
                 AutoSize = false, BackColor = Color.Transparent, Font = Theme.Font(9f), ForeColor = Theme.Muted, Bounds = new Rectangle(S(22), S(52), S(396), S(54)),
             };
-            box = new TextBox { Text = Installer.CleanName(current), MaxLength = Installer.NameBytes, Bounds = new Rectangle(S(24), S(114), S(392), S(26)), BackColor = Theme.Well, ForeColor = Theme.Text,
+            box = new TextBox { AccessibleName = "Name", Text = Installer.CleanName(current), MaxLength = Installer.NameBytes, Bounds = new Rectangle(S(24), S(114), S(392), S(26)), BackColor = Theme.Well, ForeColor = Theme.Text,
                                 BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f) };
             var save = new FlatButton("Save", true);
             var cancel = new FlatButton("Cancel");

@@ -180,6 +180,9 @@ namespace ExMoreStuff
         public long Bytes;
         public double Share;
 
+        public StorageRow() { Clickable(AccessibleRole.ListItem); }
+        protected override string Spoken { get { return Title + ", " + Kind + ": " + StoragePanel.Megabytes(Bytes); } }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;

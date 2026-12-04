@@ -25,7 +25,7 @@ namespace ExMoreStuff
         // Stages, Fighters or Your songs (was STAGES / CHARACTERS / MANAGE MUSIC, user 2026-10-16), in the title row's right side
         readonly FlatButton editor = new FlatButton("Song editor") { Anchor = AnchorStyles.Top | AnchorStyles.Right };   // the song editor (MusicPanel)
         public event Action OpenEditor;
-        readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { Font = Theme.Bold(9.5f), Height = S(38), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        readonly Choice views = new Choice("Stages", "Fighters", "Your songs") { AccessibleName = "Music for", Font = Theme.Bold(9.5f), Height = S(38), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         // MANAGE MUSIC's order (user 2026-11-17: "a sorting toggle newest/a-z. no need for oldest"), kept while EX More Stuff is open
         static bool byName;
         readonly FlatButton newestButton = new FlatButton("Newest"), nameButton = new FlatButton("A-Z");
@@ -442,7 +442,7 @@ namespace ExMoreStuff
     class PlayerBar : Clear
     {
         public readonly FlatButton Toggle = new FlatButton("▶");
-        public readonly Slider Seek = new Slider(), Volume = new Slider { Value = 0.33 };
+        public readonly Slider Seek = new Slider { AccessibleName = "Song position" }, Volume = new Slider { Value = 0.33, AccessibleName = "Preview volume" };
         readonly Label title = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(10f), AutoEllipsis = true };
         readonly Label of = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(8.5f), AutoEllipsis = true };
         readonly Label time = new Label { AutoSize = false, BackColor = Color.Transparent, ForeColor = Theme.Muted, Font = Theme.Font(8.5f), TextAlign = ContentAlignment.MiddleRight };
@@ -513,7 +513,25 @@ namespace ExMoreStuff
         public bool Held { get; private set; }
         public event Action Moved, Done;
 
-        public Slider() { Cursor = Cursors.Hand; }
+        public Slider() { Cursor = Cursors.Hand; Clickable(AccessibleRole.Slider); }
+
+        protected override string Spoken { get { return AccessibleName + " " + Math.Round(value * 100) + "%"; } }
+
+        // the arrow keys: 5% a press (Home, End: the ends)
+        protected override bool IsInputKey(Keys key) { return key == Keys.Left || key == Keys.Right || base.IsInputKey(key); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            double to = e.KeyCode == Keys.Left ? value - 0.05 : e.KeyCode == Keys.Right ? value + 0.05 : e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? 1 : -1;
+            if (to >= -0.05 && Enabled)
+            {
+                Value = to;
+                Said();
+                if (Moved != null) Moved();
+                if (Done != null) Done();
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
 
         public double Value
         {
@@ -551,7 +569,8 @@ namespace ExMoreStuff
         public string Title, Detail;
         public readonly FlatButton Uninstall = new FlatButton("Uninstall");
 
-        public ManageRow() { Controls.Add(Uninstall); }
+        public ManageRow() { Controls.Add(Uninstall); Clickable(AccessibleRole.ListItem); }
+        protected override string Spoken { get { return Title + ". " + Detail; } }
 
         System.Drawing.Image thumbnail;   // its zip's picture (MusicLibrary.Thumbnail), or none
 
@@ -602,9 +621,13 @@ namespace ExMoreStuff
         bool hover;
         static readonly int PictureWidth = S(150);
 
+        protected override string Spoken { get { return Caption + ": " + Song + (Changed ? ", changed" : ""); } }
+        protected override void Press() { if (Clicked != null) Clicked(); }
+
         public SlotCard()
         {
             Cursor = Cursors.Hand;
+            Clickable(AccessibleRole.PushButton);
             Play.Size = new Size(S(48), S(48));
             Play.Font = Theme.Bold(14f);
             Controls.Add(Play);
@@ -913,7 +936,10 @@ namespace ExMoreStuff
             this.count = count;
             this.back = back;
             Cursor = Cursors.Hand;
+            Clickable(AccessibleRole.PushButton);
         }
+
+        protected override string Spoken { get { return back ? name : name + ", " + (count == 1 ? "1 song" : count + " songs"); } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -967,6 +993,7 @@ namespace ExMoreStuff
             Song = song;
             this.rounds = rounds;
             Cursor = Cursors.Hand;
+            Clickable(AccessibleRole.ListItem);
             Play.Width = S(40);
             Play.Location = new Point(S(8), S(6));
             Controls.Add(Play);
@@ -1004,6 +1031,24 @@ namespace ExMoreStuff
         protected override void OnResize(EventArgs e) { base.OnResize(e); Play.Location = new Point(S(8), (Height - Play.Height) / 2); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        // Enter picks it; 1, 2 or 3 picks it for that round (the boxes on the right)
+        protected override void Press() { if (Picked != null) Picked(); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int round = e.KeyCode - Keys.D0;
+            if (rounds && round >= 1 && round <= 3 && RoundPicked != null) { RoundPicked(round); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override string Spoken
+        {
+            get
+            {
+                var on = Enumerable.Range(1, 3).Where(n => Lit[n - 1]).Select(n => "round " + n).ToList();
+                return Song.Name + (Now ? ", plays now" : "") + (on.Count > 0 ? ", picked for " + string.Join(" and ", on) : "") + (rounds ? ". Keys 1, 2, 3: pick it for that round" : "");
+            }
+        }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {

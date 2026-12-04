@@ -77,7 +77,7 @@ namespace ExMoreStuff
                         gameLevel = new Toggle("Hear it as in game") { Checked = true, Width = S(170) };
         readonly Label clock = MakeLabel(Theme.Font(9f), Theme.Muted);
         readonly Label startLabel = MakeLabel(Theme.Bold(9f), Color.FromArgb(70, 210, 120)), endLabel = MakeLabel(Theme.Bold(9f), Theme.Accent);
-        readonly TextBox startBox = DarkBox(92), endBox = DarkBox(92);
+        readonly TextBox startBox = DarkBox(92, "Loop start"), endBox = DarkBox(92, "Loop end");
         readonly FlatButton startHere = Small("At cursor"), endHere = Small("At cursor");
         // no loop found by itself any more (user 2026-10-16: "remove the automatic looping thing. instead the user puts the
         // green slider where they want the loop to be, then the orange slider can be ticked to find next closest match")
@@ -88,11 +88,11 @@ namespace ExMoreStuff
                         smooth = new Toggle("Smooth the seam") { Checked = true, Width = S(150) };
         readonly Label volumeLabel = MakeLabel(Theme.Bold(9f), Theme.Text), volumeNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
         readonly FlatButton quieter = Small("-"), louder = Small("+");
-        readonly TextBox volumeBox = DarkBox(52);
+        readonly TextBox volumeBox = DarkBox(52, "Volume, dB");
         readonly Label roundLabel = MakeLabel(Theme.Bold(9f), Theme.Text), layerLabel = MakeLabel(Theme.Bold(9f), Theme.Text), roundNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
-        readonly Choice round = new Choice("1", "2", "3"), layer = new Choice(MusicBank.LayerNames);
+        readonly Choice round = new Choice("1", "2", "3") { AccessibleName = "Round" }, layer = new Choice(MusicBank.LayerNames) { AccessibleName = "Layer" };
         readonly Label ultraLabel = MakeLabel(Theme.Bold(9f), Theme.Text), lowLabel = MakeLabel(Theme.Bold(9f), Theme.Text), layerNote = MakeLabel(Theme.Font(8.5f), Theme.Muted);
-        readonly Choice ultraMode = new Choice(UltraModes), lowMode = new Choice(LowModes);
+        readonly Choice ultraMode = new Choice(UltraModes) { AccessibleName = "Ultra plays" }, lowMode = new Choice(LowModes) { AccessibleName = "Low health plays" };
         readonly FlatButton install = new FlatButton("Put in the game", true), restore = new FlatButton("Give back the game's music"), save = new FlatButton("Save");
         // user 2026-10-16: a zip to upload (the song-mod format the Music tab and Browse Mods read), and the loop as an MP3
         readonly FlatButton exportBanana = new FlatButton("Export for GameBanana"), exportLoop = new FlatButton("Export loop");
@@ -223,9 +223,9 @@ namespace ExMoreStuff
             return b;
         }
 
-        static TextBox DarkBox(int width)
+        static TextBox DarkBox(int width, string name)
         {
-            return new TextBox { Width = S(width), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f) };
+            return new TextBox { Width = S(width), AccessibleName = name, BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f) };
         }
 
         protected override void Dispose(bool disposing)
@@ -1409,9 +1409,11 @@ namespace ExMoreStuff
         public string Song;
         public string Docked, Label;   // a docked stage's: its zip, and its name in the list ("Urban War Zone (U05)")
         bool selected, hover;
-        public bool Selected { get { return selected; } set { selected = value; Invalidate(); } }
+        public bool Selected { get { return selected; } set { selected = value; Invalidate(); Said(); } }
 
-        public SlotRow() { Cursor = Cursors.Hand; }
+        public SlotRow() { Cursor = Cursors.Hand; Clickable(AccessibleRole.ListItem); }
+        protected override string Spoken { get { return (Label ?? (Slot.Fighter ? Fighters.Name(Slot.Code) : Slot.Name)) + (Song != null ? ", plays " + Song : ""); } }
+        protected override AccessibleStates Marked { get { return selected ? AccessibleStates.Selected : AccessibleStates.None; } }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -1449,10 +1451,10 @@ namespace ExMoreStuff
             edges = new int[options.Length + 1];
             Measure();
             Height = S(28);
-            SetStyle(ControlStyles.Selectable, true);   // the arrow keys move it once it has focus
-            TabStop = true;
-            AccessibleRole = AccessibleRole.PageTabList;
+            Clickable(AccessibleRole.PageTabList);   // the arrow keys move it once it has focus
         }
+
+        protected override string Spoken { get { return (AccessibleName != null ? AccessibleName + ": " : "") + options[selected] + " (" + (selected + 1) + " of " + options.Length + ")"; } }
 
         // each option as wide as its word, in the font it has (a bigger one: wider)
         void Measure()
@@ -1476,7 +1478,7 @@ namespace ExMoreStuff
         public int Selected
         {
             get { return selected; }
-            set { value = Math.Max(0, Math.Min(options.Length - 1, value)); if (selected == value) return; selected = value; Invalidate(); if (Changed != null) Changed(); }
+            set { value = Math.Max(0, Math.Min(options.Length - 1, value)); if (selected == value) return; selected = value; Invalidate(); Said(); if (Changed != null) Changed(); }
         }
 
         int At(int x) { for (int i = 0; i < options.Length; i++) if (x >= edges[i] && x < edges[i + 1]) return i; return -1; }

@@ -1613,8 +1613,20 @@ namespace ExMoreStuff
             }
         }
 
+        // a screen reader's card: its lines, the why (only on hover otherwise), whether it's on the game
+        protected override string Spoken
+        {
+            get
+            {
+                var lines = new[] { title, "by " + author.Text, extra, FileSize, Why ?? goes, WhyDetail, into != null ? (outdated ? "installed, an update is out" : "installed") : null,
+                                    Warning.Visible ? Warning.AccessibleDescription : null };
+                return string.Join(". ", lines.Where(l => !string.IsNullOrEmpty(l)));
+            }
+        }
+
         public ModCard(string title, string authorName, string page, string extra, string goes, string into, bool outdated)
         {
+            Clickable(AccessibleRole.ListItem);
             this.title = title;
             this.outdated = outdated;
             this.extra = extra;
@@ -1981,8 +1993,12 @@ namespace ExMoreStuff
         readonly GoldName owner;
         bool hover;
 
+        protected override string Spoken { get { return title + ", a mod pack by " + owner.Text + ", " + count; } }
+        protected override void Press() { var handler = Opened; if (handler != null) handler(this, EventArgs.Empty); }
+
         public PackCard(string name, string ownerName, int mods)
         {
+            Clickable(AccessibleRole.PushButton);
             title = name;
             count = mods + (mods == 1 ? " mod" : " mods");
             Size = new Size(S(286), S(292));

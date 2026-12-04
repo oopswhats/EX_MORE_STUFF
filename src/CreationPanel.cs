@@ -27,7 +27,7 @@ namespace ExMoreStuff
         bool stale, working;
         // a search over the list (user 2026-10-16: "costume creation tab needs a search function"): every word in its name,
         // fighter or zip; it stays put while the rows below it change
-        readonly TextBox search = new TextBox { Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
+        readonly TextBox search = new TextBox { AccessibleName = "Search", Width = S(220), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), Margin = new Padding(S(8), S(2), S(8), S(6)) };
         readonly Timer typing = new Timer { Interval = 300 };
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -489,6 +489,7 @@ namespace ExMoreStuff
         {
             public const string About = "Finds what breaks a costume: online desyncs (bones the fight uses sitting differently from the costume a player without it sees), " +
                                         "parts that draw white, missing files. Only the files are read, so the game can stay open. A fix always goes into a copy.";
+            protected override string Spoken { get { return Text + ". " + About; } }
 
             protected override void OnPaint(PaintEventArgs e)
             {
@@ -602,6 +603,32 @@ namespace ExMoreStuff
             Controls.Add(all);
             Controls.Add(View);
             Controls.Add(Check);
+            Clickable(AccessibleRole.List);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys go over the colors, Space or Enter picks or leaves one out, the menu key (or
+        // Shift+F10) opens its menu
+        int place = -1;
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int across = Math.Max(1, (Make.Left - S(24)) / (Thumb + S(6)));
+            int to = Arrow(e.KeyCode, place, pictures.Length, across);
+            if (to >= 0) { place = to; Invalidate(); Said(); e.Handled = true; }
+            else if ((e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift)) && place >= 0 && !busy) { Menu(place, new Point(Cell(place).Right, Cell(place).Top)); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press() { if (place >= 0 && !busy) { picked[place] = !picked[place]; Picked(); Said(); } }
+
+        protected override string Spoken
+        {
+            get
+            {
+                string row = title + ". " + detail + ". " + Colors.Count + " of " + pictures.Length + " colors picked";
+                return place < 0 ? row : "Color " + numbers[place] + (picked[place] ? ", picked" : ", left out") + ". " + row;
+            }
         }
 
         /// <summary>The colors picked (their numbers).</summary>
@@ -639,26 +666,27 @@ namespace ExMoreStuff
             base.OnMouseClick(e);
             int i = CellAt(e.Location);
             if (busy || i < 0) return;
-            if (e.Button == MouseButtons.Right)   // its menu: this color at full size
-            {
-                ContextMenuStrip menu = DarkMenu.Create();
-                int color = numbers[i];
-                var full = new ToolStripMenuItem("Make a full-size picture of color " + color);
-                full.Click += (s, a) => { var asked = FullSizeAsked; if (asked != null) asked(color); };
-                menu.Items.Add(full);
-                if (canForce)
-                {
-                    var force = new ToolStripMenuItem("Force debug color");
-                    force.Click += (s, a) => { var asked = ForceAsked; if (asked != null) asked(color); };
-                    menu.Items.Add(force);
-                }
-                menu.Closed += (s, a) => CharacterPicker.BeginDispose(menu);
-                menu.Show(this, e.Location);
-                return;
-            }
+            if (e.Button == MouseButtons.Right) { Menu(i, e.Location); return; }   // its menu: this color at full size
             if (e.Button != MouseButtons.Left) return;
             picked[i] = !picked[i];
             Picked();
+        }
+
+        void Menu(int i, Point at)
+        {
+            ContextMenuStrip menu = DarkMenu.Create();
+            int color = numbers[i];
+            var full = new ToolStripMenuItem("Make a full-size picture of color " + color);
+            full.Click += (s, a) => { var asked = FullSizeAsked; if (asked != null) asked(color); };
+            menu.Items.Add(full);
+            if (canForce)
+            {
+                var force = new ToolStripMenuItem("Force debug color");
+                force.Click += (s, a) => { var asked = ForceAsked; if (asked != null) asked(color); };
+                menu.Items.Add(force);
+            }
+            menu.Closed += (s, a) => CharacterPicker.BeginDispose(menu);
+            menu.Show(this, at);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -681,6 +709,7 @@ namespace ExMoreStuff
                 if (!picked[i]) using (var dim = new SolidBrush(Color.FromArgb(160, 0, 0, 0))) g.FillRectangle(dim, cell);   // left out
                 Theme.Draw(g, numbers[i].ToString(), Theme.Font(7.5f), picked[i] ? Theme.Text : Theme.Muted, new Rectangle(cell.X, cell.Bottom - S(14), cell.Width - S(3), S(14)), TextFormatFlags.Right | TextFormatFlags.Bottom);
                 if (picked[i]) using (var frame = new Pen(Theme.Accent, S(2f))) g.DrawRectangle(frame, cell.X - 1, cell.Y - 1, cell.Width + 1, cell.Height + 1);   // picked
+                if (i == place && Focused) using (var ring = new Pen(Theme.AccentHover, S(2f))) g.DrawRectangle(ring, Rectangle.Inflate(cell, S(4), S(4)));   // the keyboard's
             }
         }
 

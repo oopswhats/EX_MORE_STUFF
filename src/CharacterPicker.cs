@@ -26,6 +26,33 @@ namespace ExMoreStuff
             Size = new Size(Pad * 2 + Columns * ColumnWidth, Header + Rows * RowHeight + Pad);
             Cursor = Cursors.Hand;
             BackColor = Theme.Strip;
+            Clickable(AccessibleRole.List);
+            ArrowKeys = true;
+        }
+
+        // the keyboard: the arrow keys go over the fighters (alphabetical down each column), Space or Enter picks one
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = Arrow(e.KeyCode, hover, Fighters.DisplayOrder.Length, Rows, null, true);
+            if (to >= 0) { hover = to; Invalidate(); Said(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void Press()
+        {
+            var picked = Picked;
+            if (hover >= 0 && picked != null) picked(Fighters.Codes[Fighters.DisplayOrder[hover]]);
+        }
+
+        protected override string Spoken
+        {
+            get
+            {
+                if (hover < 0) return "Characters: the arrow keys pick one";
+                string code = Fighters.Codes[Fighters.DisplayOrder[hover]];
+                int count = Count != null ? Count(code) : 0;
+                return Fighters.Names[Fighters.DisplayOrder[hover]] + (count > 0 ? ", " + count : "") + (code == Selected ? ", shown" : "");
+            }
         }
 
         Rectangle Cell(int place)
@@ -114,6 +141,7 @@ namespace ExMoreStuff
             picker.Picked += code => { drop.Close(); picked(code); };
             drop.Closed += (s, e) => BeginDispose(drop);
             drop.Show(under, new Point(0, under.Height + S(4)));
+            picker.Focus();   // the arrow keys
             return drop;
         }
 

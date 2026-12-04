@@ -390,7 +390,8 @@ namespace ExMoreStuff
         public string Title, Detail;
         public readonly FlatButton PutBack = new FlatButton("Put back");
 
-        public ImportedRow() { Controls.Add(PutBack); }
+        public ImportedRow() { Controls.Add(PutBack); Clickable(AccessibleRole.ListItem); }
+        protected override string Spoken { get { return Title + ". " + Detail; } }
 
         protected override void OnResize(EventArgs e)
         {
@@ -486,6 +487,9 @@ namespace ExMoreStuff
         public string Title, Detail;
         public string State;
         public bool CanImport;
+
+        public OldModRow() { Clickable(AccessibleRole.ListItem); }
+        protected override string Spoken { get { return Title + ". " + Detail + ". " + State; } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
