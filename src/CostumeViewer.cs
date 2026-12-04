@@ -79,6 +79,9 @@ namespace ExMoreStuff
         /// <summary>Whether changes were saved into the costume's package (the caller shows it again).</summary>
         public bool Saved { get; private set; }
 
+        /// <summary>Whether Check and save put the studio costume in the game (the main window reads its lists again).</summary>
+        public bool PutIn { get; private set; }
+
         public CostumeViewer(string game, string stem, string title, Func<CostumeRender.Costume> open, CostumeEdit edit = null)
         {
             this.game = game; this.stem = stem; this.title = title; this.edit = edit;

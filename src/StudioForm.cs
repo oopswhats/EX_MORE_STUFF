@@ -230,17 +230,22 @@ namespace ExMoreStuff
             {
                 viewer.StartOnParts();
                 viewer.ShowDialog(this);
+                PutIn |= viewer.PutIn;   // put in through Check and save
             }
             ShowMine();
         }
 
+        // Put it in my game goes through Check and save (StudioSave), the same as from the View window: the checks that keep
+        // it safe online, its color pictures, then in. Nothing goes in the game unchecked.
         void Install()
         {
             Installed record = Picked;
             if (record == null) return;
-            try { Studio.Install(game, record); }
-            catch (Exception ex) { ErrorNote.Show(this, Weight.Name(record) + " wasn't put in", ex.Message); return; }
-            PutIn = true;
+            using (var save = new StudioSave(game, record, Studio.Source(record.Package)))
+            {
+                save.ShowDialog(this);
+                PutIn |= save.PutIn;
+            }
             ShowMine();
         }
 

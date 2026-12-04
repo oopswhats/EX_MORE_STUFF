@@ -505,7 +505,7 @@ namespace ExMoreStuff
             using (var save = new StudioSave(game, record, Source))
             {
                 save.ShowDialog(this);
-                if (save.PutIn) { Saved = true; Close(); }
+                if (save.PutIn) { Saved = PutIn = true; Close(); }
             }
         }
 
