@@ -544,6 +544,71 @@ namespace ExMoreStuff
             return Emm(header, blocks);
         }
 
+        // ---------- part names ----------
+
+        // The models' material names (1,500 across the game's costumes) are the artists' own: English, misspelled, romaji,
+        // fighter codes. A part's name for the player: the words read as English, the technical ones (alpha, cls, mat,
+        // env ...) left out; the material's own name stays beside it (Label is for the list, the raw name for the title).
+        static readonly Dictionary<string, string> Words = new Dictionary<string, string>
+        {
+            // romaji
+            { "dougi", "gi" }, { "sode", "sleeve" }, { "suso", "hem" }, { "obi", "belt" }, { "hada", "skin" }, { "kao", "face" }, { "kuti", "mouth" },
+            { "hige", "beard" }, { "kuchihige", "moustache" }, { "mayu", "eyebrows" }, { "mayuge", "eyebrows" }, { "matuge", "eyelashes" }, { "kutu", "shoes" },
+            { "kutsu", "shoes" }, { "himo", "string" }, { "nuno", "cloth" }, { "kinzoku", "metal" }, { "zubon", "trousers" }, { "fuku", "clothes" },
+            { "huku", "clothes" }, { "kawa", "leather" }, { "tsume", "nails" }, { "udewa", "bracelet" }, { "hachimaki", "headband" }, { "hatimaki", "headband" },
+            { "tasuki", "sash" }, { "taoru", "towel" }, { "setta", "sandals" }, { "waraji", "sandals" }, { "warazi", "sandals" }, { "sandaru", "sandals" },
+            { "ashi", "legs" }, { "kata", "shoulder" }, { "koshi", "waist" }, { "uti", "inner" }, { "ura", "inside" }, { "eri", "collar" }, { "kyahan", "leggings" },
+            { "kosimaki", "waistcloth" }, { "momo", "thigh" }, { "utiwa", "fan" }, { "bousi", "hat" }, { "tetsu", "iron" }, { "kiiro", "yellow" },
+            { "murasaki", "purple" }, { "gomu", "rubber" }, { "mage", "topknot" }, { "kazari", "ornament" }, { "kanagu", "metal fittings" }, { "mimiate", "earmuffs" },
+            { "omen", "mask" }, { "syatsu", "shirt" }, { "sukafu", "scarf" }, { "sukafuf", "scarf" }, { "jyuzu", "prayer beads" }, { "juzu", "prayer beads" },
+            { "jezu", "prayer beads" }, { "nawa", "rope" }, { "kusari", "chain" }, { "kote", "gauntlet" }, { "maekake", "apron" }, { "gantai", "eye patch" },
+            { "fundoshi", "loincloth" }, { "fundosi", "loincloth" }, { "sarashi", "chest wrap" }, { "nagaobi", "long belt" }, { "obihimo", "belt string" },
+            // spelling
+            { "ancle", "ankle" }, { "neckless", "necklace" }, { "neckle", "necklace" }, { "trausers", "trousers" }, { "lether", "leather" }, { "leatcher", "leather" },
+            { "letherb", "leather" }, { "glowes", "gloves" }, { "grove", "glove" }, { "schoes", "shoes" }, { "shues", "shoes" }, { "shose", "shoes" }, { "shoe", "shoes" },
+            { "colth", "cloth" }, { "cltoh", "cloth" }, { "clotch", "cloth" }, { "clothe", "cloth" }, { "ware", "top" }, { "wear", "top" }, { "wearb", "top" },
+            { "wear1", "top" }, { "bantage", "bandage" }, { "bantege", "bandage" }, { "boundage", "bandage" }, { "boundages", "bandages" }, { "vantage", "bandage" },
+            { "gurad", "guard" }, { "gard", "guard" }, { "socs", "socks" }, { "jaket", "jacket" }, { "pontcho", "poncho" }, { "uwear", "underwear" }, { "gluss", "glass" },
+            { "weist", "waist" }, { "west", "waist" }, { "tong", "tongue" }, { "eyebrew", "eyebrows" }, { "brow", "eyebrows" }, { "brows", "eyebrows" }, { "chane", "chain" },
+            { "costiume", "costume" }, { "braceler", "bracelet" }, { "bucle", "buckle" }, { "backle", "buckle" }, { "ribon", "ribbon" }, { "juel", "jewel" },
+            { "googles", "goggles" }, { "sharf", "scarf" }, { "schawl", "shawl" }, { "tishue", "tissue" }, { "pullower", "pullover" }, { "patnsfur", "pants fur" },
+            { "bottan", "button" }, { "huriru", "frill" }, { "mustache", "moustache" }, { "pantu", "pants" }, { "foots", "feet" }, { "feets", "feet" },
+            // a few run together
+            { "bhalf", "back hair" }, { "fhalf", "front hair" }, { "bhaif", "back hair" }, { "bhairbase", "back hair base" }, { "fhairbase", "front hair base" },
+            { "fhair", "front hair" }, { "bhair", "back hair" }, { "fbcloth", "front and back cloth" }, { "bbcloth", "back cloth" }, { "fcloth", "front cloth" }, { "lsuso", "hem" },
+            { "lleg", "left leg" }, { "rleg", "right leg" }, { "lhand", "left hand" }, { "rhand", "right hand" }, { "rring", "right ring" }, { "wearfar", "top far" },
+            { "farleg", "leg far" }, { "fararm", "arm far" }, { "farlleg", "left leg far" }, { "farrleg", "right leg far" }, { "farrarm", "right arm far" },
+            { "farlegarm", "legs and arms far" }, { "pantsfar", "pants far" }, { "eyefar", "eye far" }, { "dtooth", "lower teeth" }, { "dthooth", "lower teeth" },
+            { "utooth", "upper teeth" }, { "lteeth", "lower teeth" }, { "uteeth", "upper teeth" }, { "dteeth", "lower teeth" }, { "bodyskin", "body skin" },
+            { "headskin", "head skin" }, { "chesthair", "chest hair" }, { "stomachhair", "stomach hair" }, { "bodysuit", "body suit" }, { "eyelashes", "eyelashes" },
+            { "l", "left" }, { "r", "right" }, { "b", "back" }, { "bb", "back" }, { "f", "front" }, { "ff", "front" }, { "fb", "front and back" }, { "d", "lower" }, { "u", "upper" },
+        };
+        static readonly HashSet<string> Technical = new HashSet<string> { "alpha", "alpa", "alf", "cls", "mat", "env", "tg", "gim", "gims", "pro", "op", "noalfa", "nonalfa", "transparency", "c", "a", "geo", "lod" };
+        static readonly string[] Codes = { "gkn", "jha", "dcp", "ric", "ros", "bos", "e" };
+
+        /// <summary>A material's name read for the player ("BHAlf2" -> "Back hair 2", "dougi_sode" -> "Gi sleeve").</summary>
+        public static string Label(string material)
+        {
+            var words = new List<string>();
+            string number = "";
+            bool far = false;
+            var tokens = System.Text.RegularExpressions.Regex.Split(System.Text.RegularExpressions.Regex.Replace(material, "(?<=[a-z])(?=[A-Z])", "_").ToLowerInvariant(), @"[_\-\s]+|(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])").Where(t => t != "").ToList();
+            if (tokens.Count > 1 && Codes.Contains(tokens[0])) tokens.RemoveAt(0);
+            foreach (string t in tokens)
+            {
+                if (t.All(char.IsDigit)) { number = " " + int.Parse(t); continue; }
+                if (Technical.Contains(t) || (t.Length == 1 && "bfdu".Contains(t) && words.Count > 0)) continue;   // necklaceB: a second necklace
+                string w;
+                if (!Words.TryGetValue(t, out w)) w = t;
+                if (w.EndsWith(" far")) { far = true; w = w.Substring(0, w.Length - 4); }
+                if (w == "far") { far = true; continue; }
+                foreach (string part in w.Split(' ')) if (words.Count == 0 || words[words.Count - 1] != part) words.Add(part);
+            }
+            string label = string.Join(" ", words) + number + (far ? " (far side)" : "");
+            label = label.Trim();
+            return label.Length == 0 ? material : char.ToUpperInvariant(label[0]) + label.Substring(1);
+        }
+
         // ---------- hiding a part ----------
 
         // every submesh of the model, GIM props too: where its index list is and how long, and its material

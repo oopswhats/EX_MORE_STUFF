@@ -113,18 +113,15 @@ namespace ExMoreStuff
             SyncPart();
         }
 
-        static string Pretty(string material)
-        {
-            string s = material.Replace('_', ' ').Trim();
-            return s.Length == 0 ? material : char.ToUpperInvariant(s[0]) + s.Substring(1);
-        }
+        static string Pretty(string material) { return Studio.Label(material); }
 
         void SyncPart()
         {
             string part = Part;
             bool on = part != null && Editable;
             int source = edit != null ? Source : 0;
-            partTitle.Text = part == null ? "No part picked" : Pretty(part) + (source > 0 ? "   from " + CostumeGrid.CostumeName(source) : "");
+            partTitle.Text = part == null ? "No part picked" : Pretty(part) + "   (" + part + (source > 0 ? ", from " + CostumeGrid.CostumeName(source) : "") + ")";
+            partList.AccessibleDescription = part == null ? null : "Material " + part;
             oneColor.Text = "Color " + Own + " only";
             oneColor.Primary = !everyColor; allColors.Primary = everyColor;
             bool hidden = on && Studio.IsHidden(edit.Get(".obj.emo"), part);
