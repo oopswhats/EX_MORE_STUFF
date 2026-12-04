@@ -27,6 +27,7 @@ namespace ExMoreStuff
         readonly FlatButton trimLine = new FlatButton("Neon line along its edges") { AccessibleName = "Neon line along the part's edges" };
         byte[] baseModel;   // the model as copied, before trims (Studio.BaseModel)
         bool remodel;       // the model changed: posed again at the next drawing
+        readonly FlatButton checkSave = new FlatButton("Check and save...", true) { AccessibleName = "Check and save" };
         List<string> partNames = new List<string>();
         bool everyColor, quietGlow;
         byte[] firstModel;   // the model as opened, for a part shown again when the game's costume isn't known
@@ -52,6 +53,8 @@ namespace ExMoreStuff
                 table.SetColumnSpan(c, span);
             };
             Func<string, Label> heading = text => { var l = Small(text); l.AutoSize = true; l.Margin = new Padding(0, 10, 0, 2); return l; };
+            checkSave.Height = 36;
+            row(checkSave, 2);
             row(heading("Parts: pick one here or click it on the fighter"), 2);
             row(partList, 2);
             row(partTitle, 2);
@@ -84,6 +87,7 @@ namespace ExMoreStuff
             glowStrength.ValueChanged += () => { SyncGlowText(); if (!quietGlow) SetGlow(Color.Empty); };
             glowColor.Click += (s, e) => PickGlow();
             trimLine.Click += (s, e) => ToggleTrim();
+            checkSave.Click += async (s, e) => await CheckAndSave();
             tips.SetToolTip(trimLine, "A glowing line along the part's open edges (cuffs, hems, collar), in its glow color: one for all colors");
             tips.SetToolTip(glowStrength, "How strongly the part glows (the game's own glowing material, as C.Viper's neon lines); 0 is off");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
@@ -362,6 +366,21 @@ namespace ExMoreStuff
                 if (!picker.Pick(glowColor)) return;
                 if (glowStrength.Value == 0) { quietGlow = true; glowStrength.Value = 12; quietGlow = false; SyncGlowText(); }
                 SetGlow(picker.Color);
+            }
+        }
+
+        // Check and save (StudioSave): the changes saved into its zip first; once it's in the game, this window is done with it
+        async Task CheckAndSave()
+        {
+            if (edit.Changed().Count > 0) await SaveEdits();
+            if (edit.Changed().Count > 0) return;   // not saved: SaveEdits said why
+            Installed record = Docked.Load().Concat(Installer.Load(game))
+                .FirstOrDefault(r => r.Item.IsCostume && r.Item.Prefix == stem && string.Equals(r.Package, edit.Package, StringComparison.OrdinalIgnoreCase));
+            if (record == null || Source == 0) { info.ForeColor = Theme.Warning; info.Text = "Only a Character Studio costume has this check"; return; }
+            using (var save = new StudioSave(game, record, Source))
+            {
+                save.ShowDialog(this);
+                if (save.PutIn) { Saved = true; Close(); }
             }
         }
 

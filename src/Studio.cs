@@ -609,6 +609,93 @@ namespace ExMoreStuff
             return label.Length == 0 ? material : char.ToUpperInvariant(label[0]) + label.Substring(1);
         }
 
+        // ---------- check and save ----------
+
+        public sealed class Check { public string Title, Detail; public bool Pass; }
+
+        /// <summary>A studio costume's files by what follows its prefix: its zip's when docked, else the game's copies.</summary>
+        public static Dictionary<string, byte[]> Files(string game, Installed record)
+        {
+            return record.Source == Docked.Source ? PerfTest.ZipCostume(record.Package, record.Item)
+                : CostumeSwaps.CostumeFiles(game, record.Item.Fighter, record.Item.Slot).ToDictionary(f => f.Key, f => File.ReadAllBytes(f.Value), StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>What the check-and-save screen lists (mockup StudioSave): each a sentence and whether it holds.</summary>
+        public static List<Check> Checks(string game, Installed record, int source)
+        {
+            Item item = record.Item;
+            string stem = item.Prefix, from = CostumeGrid.CostumeName(source);
+            var mine = Files(game, record);
+            var stock = CostumeSwaps.CostumeFiles(game, item.Fighter, source);
+            Func<string, byte[]> theirs = k => { string path; return stock.TryGetValue(k, out path) ? File.ReadAllBytes(path) : null; };
+            var source_ = new CostumeCheck.Source { Where = record.Package, Names = mine.Keys.Select(k => stem + k).ToList(), Read = n => { byte[] b; return mine.TryGetValue(n.Substring(stem.Length), out b) ? b : null; } };
+            var found = CostumeCheck.Check(game, source_).SelectMany(r => r.Findings).ToList();
+            var checks = new List<Check>();
+            byte[] emo;
+            string bones = mine.TryGetValue(".obj.emo", out emo) ? Unsafe(game, stem, emo) : "its model is missing";
+            checks.Add(new Check { Title = "Bones match the Original", Pass = bones == null, Detail = bones ?? "Hits, throws and pushing play the same for both players." });
+            bool cloth = new[] { ".bsr", ".csb" }.All(k => { byte[] a; mine.TryGetValue(k, out a); byte[] b = theirs(k); return a == null ? b == null : b != null && a.SequenceEqual(b); });
+            checks.Add(new Check { Title = "Hair and cloth swing as in the game", Pass = cloth, Detail = cloth ? "Cloth bones and physics are " + from + "'s, unchanged." : "Its .bsr or .csb isn't " + from + "'s." });
+            var white = found.Where(f => f.Kind == "WHITE" || f.Kind == "EMM>CAP").ToList();
+            checks.Add(new Check { Title = "Every part has its material", Pass = white.Count == 0, Detail = white.Count == 0 ? "Nothing draws white." : string.Join("; ", white.Select(f => f.Text)) });
+            byte[] template = null;
+            string agl = SkinImport.GameFile(game, "AGL", GlowFile);
+            if (agl != null) template = Block(File.ReadAllBytes(agl), GlowMaterial);
+            var odd = new List<string>();
+            for (int c = 1; c <= 10; c++)
+            {
+                byte[] emm, stockEmm = theirs("_" + c.ToString("D2") + ".obj.emm");
+                if (!mine.TryGetValue("_" + c.ToString("D2") + ".obj.emm", out emm)) continue;
+                byte[] header;
+                foreach (var b in Blocks(emm, out header).Where(b => IsGlowing(emm, b.Key)))
+                {
+                    byte[] was = stockEmm != null ? Block(stockEmm, b.Key) : null;
+                    if ((was != null && was.SequenceEqual(b.Value)) || (template != null && SameShape(b.Value, template))) continue;
+                    odd.Add("color " + c + " " + b.Key);
+                }
+            }
+            checks.Add(new Check { Title = "Glow uses the game's own glow material", Pass = odd.Count == 0, Detail = odd.Count == 0 ? "Copied from a costume of the game, nothing new." : "Not the game's: " + string.Join(", ", odd.Take(4)) });
+            var colors = found.Where(f => f.Kind == "COLORS" || f.Kind == "FILES").ToList();
+            checks.Add(new Check { Title = "All 12 colors are there", Pass = colors.Count == 0, Detail = colors.Count == 0 ? "Every color file has its textures (11 and 12 are color 1 in the game's two styles)." : string.Join("; ", colors.Select(f => f.Text)) });
+            var seat = Seats.Costume(item.Fighter, item.Slot);
+            bool free = seat.Kind == Seats.Kind.Free || seat.Kind == Seats.Kind.Personal;
+            checks.Add(new Check { Title = "Costume " + item.Slot.ToString("D2") + " is free", Pass = free,
+                                   Detail = seat.Kind == Seats.Kind.Personal ? "It's one of your own numbers: fine in your game; to share it, give it a free shared number (Create, its docked card)." : seat.Text + "." });
+            return checks;
+        }
+
+        // the game's glow material as the Studio writes it: the same shader and parameters, only the name and values its own
+        static bool SameShape(byte[] block, byte[] template)
+        {
+            if (block.Length != template.Length) return false;
+            for (int i = 32; i < block.Length; i++) if (block[i] != template[i] && !((i - 68) % 40 >= 36 && i >= 68)) return false;
+            return true;
+        }
+
+        /// <summary>The colors whose textures and materials are still as the game's costume `source` has them.</summary>
+        public static List<int> Untouched(string game, Installed record, int source)
+        {
+            var mine = Files(game, record);
+            var stock = CostumeSwaps.CostumeFiles(game, record.Item.Fighter, source);
+            return Enumerable.Range(1, 10).Where(c => new[] { ".col.emb", ".obj.emm" }.All(k =>
+            {
+                string key = "_" + c.ToString("D2") + k, path;
+                byte[] b;
+                return mine.TryGetValue(key, out b) && stock.TryGetValue(key, out path) && File.ReadAllBytes(path).SequenceEqual(b);
+            })).ToList();
+        }
+
+        /// <summary>The 12 color pictures drawn (CostumeRender, never the game) and put into the costume's zip.</summary>
+        public static void Pictures(string game, Installed record, Action<string> say)
+        {
+            var files = Files(game, record);
+            string why;
+            var made = PerfTest.Drawn(game, record.Item.Prefix, () => files, Enumerable.Range(1, PerfTest.ColorCount).ToList(), say, false, out why);
+            if (made == null) throw new InvalidDataException("it couldn't be drawn" + (why != null ? ": " + why : ""));
+            try { PerfTest.PutPictures(game, record.Item, record, made); }
+            finally { foreach (Bitmap b in made.Values) b.Dispose(); }
+        }
+
         // ---------- hiding a part ----------
 
         // every submesh of the model, GIM props too: where its index list is and how long, and its material

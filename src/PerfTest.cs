@@ -432,7 +432,7 @@ namespace ExMoreStuff
         // costume packs"): the costume in the stance as SF4 Ember's gallery pictures are made, lit like the training stage,
         // a second or two a color and nothing to start. files: the costume's, by what follows its prefix. Null when it
         // can't be drawn (the reason said, and in `why`): the game makes the pictures then.
-        static SortedDictionary<int, Bitmap> Drawn(string game, string stem, Func<Dictionary<string, byte[]>> files, IList<int> colors, Action<string> say, bool fullSize, out string why,
+        internal static SortedDictionary<int, Bitmap> Drawn(string game, string stem, Func<Dictionary<string, byte[]>> files, IList<int> colors, Action<string> say, bool fullSize, out string why,
                                                     bool gimmicks = true)
         {
             why = null;
@@ -780,7 +780,7 @@ namespace ExMoreStuff
         }
 
         // a costume's files in its zip, by what follows its prefix (".obj.emo", "_01.col.emb" ...)
-        static Dictionary<string, byte[]> ZipCostume(string zipPath, Item item)
+        internal static Dictionary<string, byte[]> ZipCostume(string zipPath, Item item)
         {
             var part = new System.Text.RegularExpressions.Regex("^" + item.Prefix + @"(\.(obj\.emo|shd\.emo|nml\.emb|bsr|csb)|_\d\d\.(col\.emb|obj\.emm))$",
                                                                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
