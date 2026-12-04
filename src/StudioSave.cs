@@ -117,10 +117,7 @@ namespace ExMoreStuff
             {
                 slot = await PickNumber();
                 if (slot == 0 || IsDisposed) return;
-                // "<name> - SET_84.zip" saved as "<name> - SET_12.zip"
-                string name = Path.GetFileName(record.Package), was = record.Item.Prefix + ".zip";
-                if (name.EndsWith(was, StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - was.Length) + record.Item.Fighter + "_" + slot.ToString("D2") + ".zip";
-                using (var dialog = new SaveFileDialog { Filter = "Zip|*.zip", FileName = name, Title = "Save the zip for GameBanana" })
+                using (var dialog = new SaveFileDialog { Filter = "Zip|*.zip", FileName = ShareName(record, slot), Title = "Save the zip for GameBanana" })
                 {
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     target = dialog.FileName;
@@ -157,6 +154,13 @@ namespace ExMoreStuff
             install.Text = install.AccessibleName = PutIn ? "It's in your game" : install.Text;
             foreach (FlatButton b in new[] { install, zip }) b.Invalidate();
             if (share) OpenBanner(target);
+        }
+
+        /// <summary>The GameBanana zip's name: "&lt;name&gt; - SET_84.zip" in 12 is "&lt;name&gt; - SET_12.zip" (another name stays).</summary>
+        public static string ShareName(Installed record, int slot)
+        {
+            string name = Path.GetFileName(record.Package), was = record.Item.Prefix + ".zip";
+            return name.EndsWith(was, StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - was.Length) + record.Item.Fighter + "_" + slot.ToString("D2") + ".zip" : name;
         }
 
         // The community number the GameBanana zip goes in (user 2026-12-04: "ask what code you want to use and say if its
@@ -210,7 +214,7 @@ namespace ExMoreStuff
         }
     }
 
-    // Save zip for GameBanana's question: the fighter's community numbers (08-79) as Free codes shows them, the first
+    // Save zip for GameBanana's question: the fighter's community numbers (08-79) as Free codes shows them, the lowest
     // free one picked to begin with (its own number when that's one of them and free), what the picked one is under them.
     // A taken one warns, never forbids.
     class ShareNumberWindow : Form
@@ -262,6 +266,8 @@ namespace ExMoreStuff
             flow.Controls.AddRange(new Control[] { card, answer, buttons });
             Controls.Add(flow);
 
+            // the community fills from 8 up (user 2026-10-12, SkinImport.FreeSlot: the user's own uploads go 79 down, players'
+            // own edits past 80-84 go 40 down)
             int own = record.Item.Slot;
             grid.Selected = own >= first && own <= last && answerFor(own).Kind == Seats.Kind.Free ? own
                           : Enumerable.Range(first, last - first + 1).FirstOrDefault(n => answerFor(n).Kind == Seats.Kind.Free);
