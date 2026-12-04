@@ -224,7 +224,7 @@ namespace ExMoreStuff
                 // a costume has no body under its clothes: hiding them can open holes; say where, and what covers them
                 Studio.HideGap gap;
                 Cursor = Cursors.WaitCursor;
-                try { gap = Studio.HideGaps(game, Fighter, Source, Base(), emo, part); }
+                try { gap = Studio.HideGaps(game, Fighter, Source, edit.Package, Base(), emo, part); }
                 finally { Cursor = Cursors.Default; }
                 if (gap != null)
                 {

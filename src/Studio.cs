@@ -606,6 +606,7 @@ namespace ExMoreStuff
             public List<string> Gaps = new List<string>();   // where it leaves the copy open (body regions), none when it covers what it replaces
             public string Bring, BringInto;                  // a part that fills those gaps, and the copy's part it takes the place of
             public int BringFrom;                            // the costume Bring is of: this one's, else (none there fits) another's
+            public string Clash;                             // (a fill) the part of the copy it shows through, null when none
         }
 
         /// <summary>A part taken: the copy's part record `Part` is costume `Costume`'s `From`.</summary>
@@ -715,7 +716,7 @@ namespace ExMoreStuff
         const double Reach = 0.08;
         const int GapPoints = 10;   // fewer open points on a bone: a seam, not a hole
 
-        sealed class Spot { public double X, Y, Z; public string Bone; }
+        sealed class Spot { public double X, Y, Z; public string Bone, Part; }
 
         sealed class Cloud
         {
@@ -731,17 +732,56 @@ namespace ExMoreStuff
                     list.Add(p);
                 }
             }
-            public bool Near(Spot p)
+            public bool Near(Spot p) { return Nearest(p) != null; }
+
+            public Spot Nearest(Spot p)
             {
+                Spot best = null;
+                double bestD = Reach * Reach;
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)
                         for (int dz = -1; dz <= 1; dz++)
                         {
                             List<Spot> list;
                             if (!cells.TryGetValue(Cell(p.X + dx * Reach, p.Y + dy * Reach, p.Z + dz * Reach), out list)) continue;
-                            foreach (Spot q in list) if ((q.X - p.X) * (q.X - p.X) + (q.Y - p.Y) * (q.Y - p.Y) + (q.Z - p.Z) * (q.Z - p.Z) < Reach * Reach) return true;
+                            foreach (Spot q in list)
+                            {
+                                double d = (q.X - p.X) * (q.X - p.X) + (q.Y - p.Y) * (q.Y - p.Y) + (q.Z - p.Z) * (q.Z - p.Z);
+                                if (d < bestD) { bestD = d; best = q; }
+                            }
                         }
-                return false;
+                return best;
+            }
+        }
+
+        // a bone's limb as a line through its points (their middle, their longest spread): how far out from it a point is
+        sealed class Axis
+        {
+            readonly double[] c = new double[3], a = { 0, 1, 0 };
+            public Axis(List<Spot> spots)
+            {
+                foreach (Spot p in spots) { c[0] += p.X / spots.Count; c[1] += p.Y / spots.Count; c[2] += p.Z / spots.Count; }
+                var m = new double[3, 3];
+                foreach (Spot p in spots)
+                {
+                    double[] v = { p.X - c[0], p.Y - c[1], p.Z - c[2] };
+                    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) m[i, j] += v[i] * v[j];
+                }
+                a = new double[] { 1, 1, 1 };
+                for (int k = 0; k < 30; k++)   // the main direction by power iteration
+                {
+                    double[] n = { 0, 0, 0 };
+                    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) n[i] += m[i, j] * a[j];
+                    double l = Math.Sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                    if (l == 0) break;
+                    a = new[] { n[0] / l, n[1] / l, n[2] / l };
+                }
+            }
+            public double Out(Spot p)
+            {
+                double[] v = { p.X - c[0], p.Y - c[1], p.Z - c[2] };
+                double t = v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+                return Math.Sqrt(Math.Max(0, v[0] * v[0] + v[1] * v[1] + v[2] * v[2] - t * t));
             }
         }
 
@@ -784,7 +824,7 @@ namespace ExMoreStuff
                                 int node = id < nodeCount ? BitConverter.ToUInt16(d, p + 38 + 2 * idxCount + 2 * id) : -1;
                                 if (node >= 0 && node < bones.Count) bone = bones[node];
                             }
-                            list.Add(new Spot { X = BitConverter.ToSingle(d, o), Y = BitConverter.ToSingle(d, o + 4), Z = BitConverter.ToSingle(d, o + 8), Bone = bone });
+                            list.Add(new Spot { X = BitConverter.ToSingle(d, o), Y = BitConverter.ToSingle(d, o + 4), Z = BitConverter.ToSingle(d, o + 8), Bone = bone, Part = byMaterial ? Name(d, p + 6) : r.Key });
                         }
                     }
                 }
@@ -811,7 +851,7 @@ namespace ExMoreStuff
             var fill = theirs.Where(t => !Same(t.Key, row.Part) && !t.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
                 .Select(t => new { t.Key, Covers = gaps.Count(new Cloud(t.Value).Near) }).OrderByDescending(t => t.Covers).FirstOrDefault();
             bool bent;
-            string from = costume, fillKey = null, fillWhat = fill != null ? Label(fill.Key).ToLowerInvariant() : null;
+            string clash = null, from = costume, fillKey = null, fillWhat = fill != null ? Label(fill.Key).ToLowerInvariant() : null;
             List<Spot> fillSpots = null;
             if (fill == null || fill.Covers * 2 < gaps.Count) row.Why += " " + costume + " has nothing there to bring along.";
             else if (CostumeCheck.Fit(donor, Records(donor).First(r => Same(r.Key, fill.Key)).Value, baseModel, out bent).Count > 0)
@@ -820,12 +860,13 @@ namespace ExMoreStuff
             if (fillKey == null)
             {
                 // another costume's part then (the Original's arm skin under a T-shirt)
-                var other = Cover(game, fighter, source, baseModel, gaps, out fillSpots);
+                var other = Cover(game, fighter, source, baseModel, gaps, mine.Where(m => !Same(m.Key, record)).SelectMany(m => m.Value).ToList(), out fillSpots);
                 if (other == null) return;
                 fillKey = other.Part;
                 row.BringFrom = other.Costume;
                 from = CostumeGrid.CostumeName(other.Costume);
                 fillWhat = Label(other.Part).ToLowerInvariant();
+                clash = other.Clash;
             }
             var near = new Cloud(fillSpots);
             var into = mine.Where(m => !Same(m.Key, record) && !m.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
@@ -835,7 +876,8 @@ namespace ExMoreStuff
             if (into == null || into.Shared == 0) { row.Why += " " + from + "'s " + fillWhat + " covers them, but your copy has no part in its place."; row.BringFrom = 0; return; }
             row.Bring = fillKey;
             row.BringInto = into.Key;
-            row.Why += " " + from + "'s " + fillWhat + " covers them: take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
+            row.Why += " " + from + "'s " + fillWhat + " covers them" + (clash != null ? " but shows through your " + Label(clash).ToLowerInvariant() + " in places" : "") +
+                       ": take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
         }
 
         /// <summary>What hiding a part leaves open, what floats with it gone, and what fills the holes.</summary>
@@ -845,7 +887,7 @@ namespace ExMoreStuff
         /// stumps), named by body region, with the part of one of the fighter's game costumes that covers them, to take in
         /// the place of the hidden part's (`base`: the copy's bones, for the fit); and the pieces that only hang on it (an
         /// ankle band on the shoe), left floating; null when nothing opens or floats.</summary>
-        public static HideGap HideGaps(string game, string fighter, int source, byte[] baseModel, byte[] emo, string part)
+        public static HideGap HideGaps(string game, string fighter, int source, string zip, byte[] baseModel, byte[] emo, string part)
         {
             var mine = Spots(emo, true);
             List<Spot> own;
@@ -866,18 +908,26 @@ namespace ExMoreStuff
             gap.Gaps = Regions(bones);
             if (gap.Gaps.Count == 0) gap.Gaps.Add("its place");
             List<Spot> spots;
-            gap.Fill = Cover(game, fighter, source, baseModel, open, out spots);
+            // what stays on: not the hidden, nor what the fill's place holds (it goes)
+            var goes = Records(emo).Where(r => Same(r.Key, gap.Into)).Select(r => RecordMaterials(emo, r.Value)).FirstOrDefault() ?? new List<string>();
+            var kept = mine.Where(m => !gone.Contains(m.Key, StringComparer.OrdinalIgnoreCase) && !goes.Contains(m.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(m => m.Value).ToList();
+            var now = Swaps(zip).FirstOrDefault(x => Same(x.Part, gap.Into));   // what the place holds now is no fill
+            gap.Fill = Cover(game, fighter, source, baseModel, open, kept, out spots, now);
             return gap;
         }
 
         // the part of one of the fighter's game costumes (`source`'s aside: its own part is what's there) that covers `open`
-        // and fits: skin before clothes (bare feet for shoes hidden), then the one covering the most, then the smallest (it
-        // brings the least else along); null when none covers half
-        static Donor Cover(string game, string fighter, int source, byte[] baseModel, List<Spot> open, out List<Spot> spots)
+        // and fits: one that doesn't show through what stays on (`kept`) first, then skin before clothes (bare feet for
+        // shoes hidden), then the one covering the most, then the smallest (it brings the least else along); null when
+        // none covers half
+        static Donor Cover(string game, string fighter, int source, byte[] baseModel, List<Spot> open, List<Spot> kept, out List<Spot> spots, Swap skip = null)
         {
             Donor fill = null;
             spots = null;
-            Tuple<int, int, int> best = null;
+            Tuple<int, int, int, int> best = null;
+            var gapsAt = new Cloud(open);
+            var on = new Cloud(kept);
+            var axes = kept.Concat(open).GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).ToDictionary(g => g.Key, g => new Axis(g.ToList()));
             foreach (int c in Owned(game, fighter).Where(c => c != source))
             {
                 string path;
@@ -886,20 +936,42 @@ namespace ExMoreStuff
                 var theirs = Spots(donor);
                 foreach (var r in Records(donor).Where(r => !r.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase) && theirs.ContainsKey(r.Key)))
                 {
+                    if (skip != null && skip.Costume == c && Same(skip.From, r.Key)) continue;
                     int covers = open.Count(new Cloud(theirs[r.Key]).Near);
                     if (covers * 2 < open.Count) continue;
                     bool bent;
                     if (CostumeCheck.Fit(donor, r.Value, baseModel, out bent).Count > 0) continue;
                     bool skin = System.Text.RegularExpressions.Regex.IsMatch(Label(r.Key) + " " + string.Join(" ", RecordMaterials(donor, r.Value).Select(Label)), "skin|body|leg|feet|foot|bare", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    var score = Tuple.Create(skin ? 1 : 0, covers, -theirs[r.Key].Count);
-                    if (best != null && Comparer<Tuple<int, int, int>>.Default.Compare(score, best) <= 0) continue;
+                    string clash = Clash(theirs[r.Key], gapsAt, on, axes);
+                    var score = Tuple.Create(clash == null ? 1 : 0, skin ? 1 : 0, covers, -theirs[r.Key].Count);
+                    if (best != null && Comparer<Tuple<int, int, int, int>>.Default.Compare(score, best) <= 0) continue;
                     best = score;
                     spots = theirs[r.Key];
-                    fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
-                                       Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them." };
+                    fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits", Clash = clash,
+                                       Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them" +
+                                             (clash != null ? ", but it shows through your " + Label(clash).ToLowerInvariant() + " in places; none covers them without." : ".") };
                 }
             }
             return fill;
+        }
+
+        // the part of what stays on (`on`) that a fill's points away from the gaps stick out through, by limb (a point
+        // farther from its bone's line than the kept surface next to it): the one most poked, when over a tenth of those
+        // points do; else null. ponytail: point against nearest point, 1 cm slack; a loose sleeve over tight skin is fine
+        static string Clash(List<Spot> fill, Cloud gaps, Cloud on, Dictionary<string, Axis> axes)
+        {
+            int under = 0;
+            var poked = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (Spot p in fill)
+            {
+                Axis axis;
+                if (gaps.Near(p) || !axes.TryGetValue(p.Bone, out axis)) continue;
+                Spot k = on.Nearest(p);
+                if (k == null) continue;
+                under++;
+                if (axis.Out(p) > axis.Out(k) + 0.01) { int n; poked.TryGetValue(k.Part, out n); poked[k.Part] = n + 1; }
+            }
+            return under > 0 && poked.Values.Sum() * 10 > under ? poked.OrderByDescending(x => x.Value).First().Key : null;
         }
 
         // bones as body regions a player reads: LArm1 and RArm1 -> "upper arms"
