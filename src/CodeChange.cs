@@ -75,6 +75,18 @@ namespace ExMoreStuff
             File.Delete(was);
         }
 
+        /// <summary>A copy of a costume's zip at `target`, its files renamed to costume `slot` (the Character Studio's zip for
+        /// GameBanana: shared in a community number, the player's own copy staying in its own).</summary>
+        public static void CopyAs(Installed record, int slot, string target)
+        {
+            if (string.Equals(Path.GetFullPath(target), Path.GetFullPath(record.Package), StringComparison.OrdinalIgnoreCase)) throw new IOException("that's your own copy's zip; save it somewhere else");
+            File.Copy(record.Package, target, true);
+            if (slot == record.Item.Slot) return;
+            string was = target + ".was";
+            Rewrite(target, record.Item, Moved(record.Item, null, slot), was);
+            File.Delete(was);
+        }
+
         /// <summary>Moves the package (check Problem first). Returns notes on songs that couldn't move, or null.</summary>
         public static string Apply(string game, Installed record, string code, int slot)
         {

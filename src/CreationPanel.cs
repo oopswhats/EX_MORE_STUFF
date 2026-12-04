@@ -170,27 +170,33 @@ namespace ExMoreStuff
         // one 1680 x 840 picture that goes next to its zip
         void OpenBanner(Installed record)
         {
-            var found = new SortedDictionary<int, Bitmap>();
-            try
-            {
-                using (ZipArchive zip = ZipFile.OpenRead(record.Package))
-                    for (int c = 1; c <= 99; c++)
-                    {
-                        string name = record.Item.Prefix + "_" + c.ToString("D2") + ".png";
-                        ZipArchiveEntry entry = zip.Entries.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
-                        if (entry == null) continue;
-                        using (Stream s = entry.Open())
-                        using (var data = new MemoryStream())
-                        {
-                            s.CopyTo(data);
-                            using (var image = Image.FromStream(new MemoryStream(data.ToArray()))) found[c] = new Bitmap(image);
-                        }
-                    }
-            }
+            SortedDictionary<int, Bitmap> found;
+            try { found = BannerPictures(record); }
             catch (Exception ex) { Say("Its color pictures couldn't be read: " + ex.Message, true); return; }
             if (found.Count == 0) { Say("Make its color pictures first, then its banner", true); return; }
             string saveTo = Path.Combine(Path.GetDirectoryName(record.Package), Path.GetFileNameWithoutExtension(record.Package) + " - banner.png");
             using (var window = new BannerWindow(Weight.Name(record), found, saveTo)) window.ShowDialog(FindForm());
+        }
+
+        /// <summary>The color pictures a costume's zip has (<prefix>_01.png ... _99.png), for its banner (the Studio's
+        /// GameBanana zip opens the banner maker too).</summary>
+        public static SortedDictionary<int, Bitmap> BannerPictures(Installed record)
+        {
+            var found = new SortedDictionary<int, Bitmap>();
+            using (ZipArchive zip = ZipFile.OpenRead(record.Package))
+                for (int c = 1; c <= 99; c++)
+                {
+                    string name = record.Item.Prefix + "_" + c.ToString("D2") + ".png";
+                    ZipArchiveEntry entry = zip.Entries.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+                    if (entry == null) continue;
+                    using (Stream s = entry.Open())
+                    using (var data = new MemoryStream())
+                    {
+                        s.CopyTo(data);
+                        using (var image = Image.FromStream(new MemoryStream(data.ToArray()))) found[c] = new Bitmap(image);
+                    }
+                }
+            return found;
         }
 
         // A color pack's banner: each of its colors' picture (<prefix>.png in each color's zip), next to the first one's zip
