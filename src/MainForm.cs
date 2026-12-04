@@ -1305,8 +1305,9 @@ namespace ExMoreStuff
             };
             studio.Click += (s, e) =>
             {
-                if (!Game.IsGameFolder(game)) return;
-                using (var form = new StudioForm(game)) { form.ShowDialog(this); if (form.PutIn) Reload(); }
+                if (locked || !Game.IsGameFolder(game)) return;
+                // a costume put in: the lists read again, what waits for Apply stays (as after Package codes)
+                using (var form = new StudioForm(game)) { form.ShowDialog(this); if (form.PutIn) ReloadKeeping(null); }
             };
             var guide = new ToolCard
             {
