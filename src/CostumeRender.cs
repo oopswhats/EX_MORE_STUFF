@@ -651,6 +651,9 @@ namespace ExMoreStuff
             public int Width { get { return width; } }
             public int Height { get { return height; } }
 
+            /// <summary>The material that pixel shows exactly, or null (background).</summary>
+            public string MaterialAt(int x, int y) { return x >= 0 && y >= 0 && x < width && y < height && texture[y * width + x] >= 0 ? material[y * width + x] : null; }
+
             internal void Note(int x, int y, float[] uvs, int[] triangles, int textureIndex, string materialName, int tri, double[] b)
             {
                 if (x >= width || y >= height) return;

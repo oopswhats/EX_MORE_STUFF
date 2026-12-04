@@ -212,6 +212,7 @@ namespace ExMoreStuff
             costumePage.Controls.Add(preview);   // under the bar, right of the cards
             costumePage.Controls.Add(bar);
             bar.TabIndex = 0; costumeCards.TabIndex = 1; preview.TabIndex = 2;   // Tab: top to bottom, left to right
+            costumePage.Resize += (s, e) => FitPreview();
             var rosterBar = new Clear { Dock = DockStyle.Top, Height = S(58) };
             var rosterTitle = new Label { Text = "Costumes", AutoSize = true, BackColor = Color.Transparent, ForeColor = Theme.Text, Font = Theme.Bold(16f), Location = new Point(S(4), S(6)) };
             rosterBar.Controls.AddRange(new Control[] { rosterTitle, rosterSays, findFighter, rosterShows });
@@ -1132,7 +1133,7 @@ namespace ExMoreStuff
             var mine = AllItems().Where(i => !i.IsStage && !i.IsColor && i.Fighter == code).OrderBy(i => i.Slot).ToList();
             var cards = mine.Select(Card).ToList();
             preview.Visible = mine.Count > 0;
-            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16) - (mine.Count > 0 ? CostumePreview.PaneWidth : 0);   // (Visible reads false while the page is hidden)
+            int width = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16) - (mine.Count > 0 ? FitPreview() : 0);   // (Visible reads false while the page is hidden)
             int own = cards.Count;
             // a click on a costume's card shows it in the preview, the first to begin with
             for (int i = 0; i < mine.Count; i++)
@@ -1141,7 +1142,13 @@ namespace ExMoreStuff
                 var card = (ItemCard)cards[i];
                 card.Click += async (s, e) => await Preview(item, card);
             }
-            if (mine.Count > 0) { var ignored = Preview(mine[0], (ItemCard)cards[0]); }
+            preview.Forget(code);   // another fighter: the drawings kept of the last one go
+            if (mine.Count > 0)
+            {
+                var ignored = Preview(mine[0], (ItemCard)cards[0]);
+                // the others' first color drawn in the background, one at a time, so a click shows them at once (user 2026-12-04)
+                preview.Preload(mine.Skip(1).Select(i => { string title; var open = Opener(i, out title); return Tuple.Create(PreviewStem(i), title, open); }).ToList());
+            }
             costumeSays.Text = own == 0 ? "no custom costumes yet" : own + " custom costume" + (own == 1 ? "" : "s");
             if (own == 0)
             {
@@ -1216,19 +1223,40 @@ namespace ExMoreStuff
             costumePage.Visible = costumesTab.Selected;
         }
 
+        // the preview pane's width: its full width when there's room, narrower (down to MinPreview) so two costume cards
+        // (286 wide each, with their margins) still fit in a row beside it (user 2026-12-04: "make two fit per row")
+        static readonly int MinPreview = S(250), TwoCards = 2 * S(286 + 8);
+        int FitPreview()
+        {
+            int room = ClientSize.Width - content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - S(16);
+            int w = Math.Max(MinPreview, Math.Min(CostumePreview.PaneWidth, room - TwoCards));
+            if (preview.Width != w) preview.Width = w;
+            return w;
+        }
+
         int previewing;   // which Preview is the latest (one still reading its card's picture doesn't show over a later one)
         async Task Preview(Item item, ItemCard card)
         {
             int mine = ++previewing;
             foreach (var c in costumeCards.Controls.OfType<ItemCard>().Concat(new[] { card })) { c.Selected = c == card; c.Invalidate(); }
-            Installed record = installed.FirstOrDefault(r => r.Item.Key == item.Key), own = record ?? RemovedRecord(item.Key);
-            // drawn from the game's files when it's in, else from its zip (switched off, or docked)
-            string g = game, docked = own != null && (record == null || own.Source == Docked.Source) && File.Exists(own.Package) ? own.Package : null;
-            Func<CostumeRender.Costume> open = null;
-            if (Game.IsGameFolder(g) && (record != null || docked != null)) open = () => PerfTest.Costume(g, item, docked);
+            string title;
+            Func<CostumeRender.Costume> open = Opener(item, out title);
             Image picture = open == null ? await ReadPicture(item) : null;
             if (mine != previewing) return;   // another costume or fighter was picked meanwhile
-            preview.Show(g, item.Fighter + "_" + item.Slot.ToString("D2"), CardName(item, own), open, picture);
+            preview.Show(game, PreviewStem(item), title, open, picture);
+        }
+
+        static string PreviewStem(Item item) { return item.Fighter + "_" + item.Slot.ToString("D2"); }
+
+        // how the preview draws a costume: from the game's files when it's in, else from its zip (switched off, or docked);
+        // null when it can't be drawn (only its card's picture then). `title`: its card's name
+        Func<CostumeRender.Costume> Opener(Item item, out string title)
+        {
+            Installed record = installed.FirstOrDefault(r => r.Item.Key == item.Key), own = record ?? RemovedRecord(item.Key);
+            title = CardName(item, own);
+            string g = game, docked = own != null && (record == null || own.Source == Docked.Source) && File.Exists(own.Package) ? own.Package : null;
+            if (Game.IsGameFolder(g) && (record != null || docked != null)) return () => PerfTest.Costume(g, item, docked);
+            return null;
         }
 
         void BuildStages()

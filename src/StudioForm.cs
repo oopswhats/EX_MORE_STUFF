@@ -21,7 +21,7 @@ namespace ExMoreStuff
         readonly FlatButton open = new FlatButton("Open") { AccessibleName = "Open the studio costume" }, install = new FlatButton("Put it in my game") { AccessibleName = "Put the studio costume in my game" };
         readonly TextBox name = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), AccessibleName = "Name" };
         readonly Label slot = Note(""), legs = Note("");
-        readonly FlatButton make = new FlatButton("Make the copy", true) { AccessibleName = "Make the copy" };
+        readonly FlatButton make = new FlatButton("New Costume Edit", true) { AccessibleName = "New Costume Edit" };
         readonly ErrorNote problem = new ErrorNote { Dock = DockStyle.Bottom };   // what didn't work
         readonly List<string> codes;
         List<Installed> studio = new List<Installed>();
@@ -53,37 +53,45 @@ namespace ExMoreStuff
             fighters.Dock = DockStyle.Fill;
 
             var middle = Column();
-            middle.RowCount = 6;
+            middle.RowCount = 5;
             middle.Controls.Add(costumesTitle, 0, 0);
             middle.Controls.Add(Note("Pick the one to start from. The game's files stay as they are; you work on a copy."), 0, 1);
             middle.Controls.Add(costumes, 0, 2);
             middle.Controls.Add(Title("Your studio costumes"), 0, 3);
             middle.Controls.Add(mine, 0, 4);
-            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, BackColor = Theme.Base, Margin = new Padding(0, S(6), 0, 0) };
-            foreach (FlatButton b in new[] { open, install }) { b.Size = new Size(S(170), S(36)); buttons.Controls.Add(b); }
-            middle.Controls.Add(buttons, 0, 5);
             middle.RowStyles.Clear();
-            foreach (var style in new[] { SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.Absolute, SizeType.AutoSize })
+            foreach (var style in new[] { SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.Absolute })
                 middle.RowStyles.Add(style == SizeType.Percent ? new RowStyle(SizeType.Percent, 100) : style == SizeType.Absolute ? new RowStyle(SizeType.Absolute, S(150)) : new RowStyle(SizeType.AutoSize));
             mine.Dock = DockStyle.Fill;
 
             var right = Column();
             right.BackColor = Theme.Button;
             right.Padding = new Padding(S(14));
-            right.RowCount = 9;
+            right.RowCount = 10;
             var nameLabel = Note("Name");
             name.Dock = DockStyle.Top;
             var can = Note("You can change\n  · Colors of each part, for all 12 colors\n  · Glow on a part\n  · Hide a part");
             var kept = Note("Kept as the game has it\n  · Bones: they decide hits and throws\n  · How hair and cloth swing\n  · The fighter's size and moves");
             make.Size = new Size(S(300), S(40));
+            // Open and Put it in my game: under New Costume Edit, shown only with a studio costume picked in the list, in
+            // the usual grey (user 2026-12-04)
+            var buttons = new FlowLayoutPanel { AutoSize = true, BackColor = Theme.Button, WrapContents = false };
+            foreach (FlatButton b in new[] { open, install })
+            {
+                b.Size = new Size(S(146), S(36));
+                b.Fill = Theme.ButtonHover;   // grey, apart from this panel's own grey
+                b.Margin = new Padding(0, 0, S(8), 0);
+                b.Visible = false;
+                buttons.Controls.Add(b);
+            }
             int r = 0;
-            foreach (Control c in new Control[] { newTitle, nameLabel, name, slot, can, kept, legs, make })
+            foreach (Control c in new Control[] { newTitle, nameLabel, name, slot, can, kept, legs, make, buttons })
             {
                 c.Margin = new Padding(0, S(4), 0, S(8));
                 right.Controls.Add(c, 0, r++);
             }
             right.RowStyles.Clear();
-            for (int i = 0; i < 9; i++) right.RowStyles.Add(i == 8 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 10; i++) right.RowStyles.Add(i == 9 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             foreach (Label l in new[] { slot, can, kept, legs }) l.MaximumSize = new Size(S(300), 0);
 
             grid.Controls.Add(left, 0, 0);
@@ -141,7 +149,7 @@ namespace ExMoreStuff
                 var tile = new RadioButton
                 {
                     Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, Size = new Size(S(118), S(196)), Margin = new Padding(S(4)),
-                    Image = Scaled(CostumeArt.Picture(fighter, n, 1)), TextImageRelation = TextImageRelation.ImageAboveText, TextAlign = ContentAlignment.BottomCenter,
+                    Image = Scaled(CostumeArt.Picture(fighter, n, 1) ?? PortraitCell(fighter)), TextImageRelation = TextImageRelation.ImageAboveText, TextAlign = ContentAlignment.BottomCenter,
                     Text = CostumeGrid.CostumeName(n) + "\n" + (!have ? "Not in your game" : n == 1 ? "Stand-in online" : "From the game"),
                     ForeColor = have ? Theme.Text : Theme.Muted, BackColor = Theme.Button, Enabled = have, Font = Theme.Font(9f),
                     AccessibleName = CostumeGrid.CostumeName(n) + (have ? "" : ", not in your game"),
@@ -159,6 +167,32 @@ namespace ExMoreStuff
             var first = costumes.Controls.OfType<RadioButton>().FirstOrDefault(t => t.Enabled);
             if (first != null) first.Checked = true; else Pick(0);
             ShowMine();
+        }
+
+        // a costume with no picture built in (most Originals): the fighter's portrait from the game, fitted in a costume's
+        // cell, as the Costumes page's grid shows it (user 2026-12-04: Hugo's and Ibuki's Original tiles were empty)
+        readonly Dictionary<string, Image> portraitCells = new Dictionary<string, Image>();
+        Image PortraitCell(string fighter)
+        {
+            Image cell;
+            if (portraitCells.TryGetValue(fighter, out cell)) return cell;
+            Bitmap portrait = null;
+            try { portrait = GameArt.FighterPortrait(game, fighter, CostumeArt.CellHeight); } catch (Exception) { }
+            if (portrait != null)
+                using (portrait)
+                {
+                    var b = new Bitmap(CostumeArt.CellWidth, CostumeArt.CellHeight);
+                    using (var g = Graphics.FromImage(b))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        float k = Math.Min((float)b.Width / portrait.Width, (float)b.Height / portrait.Height);
+                        int w = (int)(portrait.Width * k), h = (int)(portrait.Height * k);
+                        g.DrawImage(portrait, (b.Width - w) / 2, b.Height - h, w, h);
+                    }
+                    cell = b;
+                }
+            portraitCells[fighter] = cell;
+            return cell;
         }
 
         // a costume's picture at the screen's scale (the art is drawn for 100%), as CostumeGrid draws it
@@ -182,7 +216,9 @@ namespace ExMoreStuff
             newTitle.Text = costume > 0 ? "New costume from " + CostumeGrid.CostumeName(costume) : "No costume to start from";
             name.Text = costume > 0 ? Fighters.Name(fighter) + " " + CostumeGrid.CostumeName(costume).ToLowerInvariant() + " remix" : "";
             int free = costume > 0 ? SkinImport.FreeSlot(game, fighter) : 0;
-            slot.Text = free > 0 ? "Costume number " + free.ToString("D2") + ": free, nobody shares this one" : SkinImport.NoRoom(fighter);
+            // its number shows in Your studio costumes and in Check and save's checks; only no room left is said here (user 2026-12-04)
+            slot.Text = free > 0 ? "" : SkinImport.NoRoom(fighter);
+            slot.Visible = free == 0 && costume > 0;
             legs.Text = costume > 1 ? CostumeGrid.CostumeName(costume) + "'s bones may sit a little apart from the Original's. The copy's are set to the Original's, " +
                                       "so the game plays the same for both players. It looks the same." : "";
             make.Enabled = costume > 0 && free > 0;
@@ -206,13 +242,22 @@ namespace ExMoreStuff
 
         void SyncMine()
         {
-            open.Enabled = Picked != null;
-            install.Enabled = Picked != null && Picked.Source == Docked.Source;
+            // only for a studio costume picked: Open for any, Put it in my game for one still being edited
+            open.Visible = Picked != null;
+            install.Visible = Picked != null && Picked.Source == Docked.Source;
             open.Invalidate(); install.Invalidate();
         }
 
         void Make()
         {
+            // the personal numbers (84 down to 80) first; past them a community number (40 down, then 79 down) only once the
+            // player says so (user 2026-12-04)
+            int free = SkinImport.FreeSlot(game, Fighter);
+            if (free > 0 && free < Catalog.FirstPersonal &&
+                !Dialog.Ask(this, "Use a community number?",
+                            Fighters.Name(Fighter) + "'s personal numbers (" + Catalog.FirstPersonal + "-" + Catalog.LastPersonal + ") are all taken. This edit goes in costume " +
+                            free.ToString("D2") + ", a community number that GameBanana mods use too. If a mod you install later needs it, EX More Stuff asks you to move yours first.",
+                            "Use " + free.ToString("D2"))) return;
             string zip;
             try { zip = Studio.Copy(game, Fighter, from, name.Text.Trim()); }
             catch (Exception ex) { ErrorNote.Show(this, "The copy wasn't made", ex.Message); return; }

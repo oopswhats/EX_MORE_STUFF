@@ -138,7 +138,7 @@ namespace ExMoreStuff
             foreach (FlatButton b in new[] { saveEdits, undoEdits }) { b.Size = new Size(w, S(40)); panel.Controls.Add(b); }
             editNote.Size = new Size(w, S(40));
             panel.Controls.Add(editNote);
-            saveEdits.Click += async (s, e) => await SaveEdits();
+            saveEdits.Click += async (s, e) => { if (edit != null && edit.Changed().Count > 0) await SaveEdits(); else Close(); };   // nothing left to save: Close
             undoEdits.Click += (s, e) => { Commit(); edit.Undo(Own); Changed(); ShowColor(); };
             panel.Layout += (s, e) =>
             {
@@ -819,7 +819,11 @@ namespace ExMoreStuff
         {
             if (edit == null) return;
             var colors = edit.ChangedColors();
-            saveEdits.Enabled = edit.Changed().Count > 0;   // (the model too: a part hidden)
+            // changes not saved (the model too: a part hidden): Save changes; none left: Close (user 2026-12-04)
+            bool unsaved = edit.Changed().Count > 0;
+            saveEdits.Text = unsaved ? "Save changes" : "Close";
+            saveEdits.AccessibleName = unsaved ? "Save changes" : "Close the editor";
+            saveEdits.Enabled = true;
             undoEdits.Enabled = colors.Contains(Own);
             undoEdits.Text = "Undo color " + Own + "'s changes";
             bool model = edit.Changed().Any(k => !k.StartsWith("_"));
@@ -956,6 +960,7 @@ namespace ExMoreStuff
                 if (t.Status == TaskStatus.RanToCompletion && t.Result.Item1 != null)
                 {
                     posed = pose;
+                    StopFlash();   // a part's flash (Parts) ends on the picture it was made of
                     Image old = picture.Image;
                     picture.Image = t.Result.Item1;
                     shownPick = t.Result.Item2;
@@ -1158,11 +1163,71 @@ namespace ExMoreStuff
             info.Text = open != null ? "color " + color : "";
         }
 
+        // The drawings made, by costume, name and color (user 2026-12-04): a costume or color seen before shows at once. Kept
+        // for the open fighter only (Forget); the costumes' first colors are drawn ahead in the background (Preload).
+        readonly Dictionary<string, Image> drawn = new Dictionary<string, Image>();
+        string keptFighter;
+        int generation;               // which Forget the drawings belong to
+        volatile int preloading;      // which Preload runs: an older one stops before its next costume
+
+        static string Key(string stem, string title, int color) { return stem + "|" + title + "|" + color; }
+
+        /// <summary>Another fighter's page: the drawings kept of the last one go, and its preloading stops.</summary>
+        public void Forget(string fighter)
+        {
+            if (fighter == keptFighter) return;
+            keptFighter = fighter;
+            generation++;
+            preloading++;
+            if (picture.Image != null && drawn.ContainsValue(picture.Image)) picture.Image = null;
+            foreach (Image image in drawn.Values) image.Dispose();
+            drawn.Clear();
+        }
+
+        /// <summary>Draws the first color of these costumes (stem, title, how to open it) in the background, one at a time,
+        /// the ones not drawn yet; a later Preload or Forget stops it.</summary>
+        public void Preload(List<Tuple<string, string, Func<CostumeRender.Costume>>> costumes)
+        {
+            int run = ++preloading, gen = generation;
+            var todo = costumes.Where(c => c.Item3 != null && !drawn.ContainsKey(Key(c.Item1, c.Item2, 1))).ToList();
+            if (todo.Count == 0) return;
+            var ui = TaskScheduler.FromCurrentSynchronizationContext();
+            Task.Run(() =>
+            {
+                foreach (var c in todo)
+                {
+                    if (run != preloading || IsDisposed) return;
+                    Image image = null;
+                    try
+                    {
+                        var drawing = c.Item3();
+                        lock (drawing) image = drawing.Draw(1, DrawWidth, DrawHeight, (int)CostumeRender.YawDegrees);
+                    }
+                    catch (Exception) { }
+                    if (image == null) continue;
+                    string key = Key(c.Item1, c.Item2, 1);
+                    Image done = image;
+                    Task.Factory.StartNew(() => Keep(key, done, gen), System.Threading.CancellationToken.None, TaskCreationOptions.None, ui);
+                }
+            });
+        }
+
+        // a drawing made: kept unless its fighter's page was left, or one was kept meanwhile
+        bool Keep(string key, Image image, int gen)
+        {
+            if (IsDisposed || gen != generation || drawn.ContainsKey(key)) { image.Dispose(); return false; }
+            drawn[key] = image;
+            return true;
+        }
+
         void Draw()
         {
             Sync();
             if (open == null) { Picture(still, false); return; }
-            int mine = asked, c = color;
+            string key = Key(stem, title, color);
+            Image kept;
+            if (drawn.TryGetValue(key, out kept)) { Picture(kept, false); return; }
+            int mine = asked, c = color, gen = generation;
             Func<CostumeRender.Costume> opening = costume == null ? open : null;
             Task.Run(() =>
             {
@@ -1175,8 +1240,10 @@ namespace ExMoreStuff
                 bool current = !IsDisposed && mine == asked && c == color;
                 if (t.Status != TaskStatus.RanToCompletion) { if (current) Picture(still, false); return; }
                 if (!IsDisposed && mine == asked) costume = t.Result.Item1;
-                if (current && t.Result.Item2 != null) Picture(t.Result.Item2, true);
-                else if (t.Result.Item2 != null) t.Result.Item2.Dispose();
+                Image image = t.Result.Item2;
+                if (image == null) return;
+                if (!Keep(key, image, gen)) drawn.TryGetValue(key, out image);   // one kept meanwhile (the preload's): that one
+                if (current && image != null) Picture(image, false);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 

@@ -18,7 +18,8 @@ namespace ExMoreStuff
         readonly ListBox partList = new ListBox { BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), IntegralHeight = false, Height = S(160), AccessibleName = "Parts" };
         readonly Label partTitle = new Label { AutoSize = true, ForeColor = Theme.Text, BackColor = Color.Transparent, Font = Theme.Bold(11f), Margin = new Padding(0, S(8), 0, S(2)) };
         readonly FlatButton oneColor = new FlatButton("This color") { AccessibleName = "Change this color only" }, allColors = new FlatButton("All colors") { AccessibleName = "Change all colors" };
-        readonly FlatButton partColor = new FlatButton("Turn it to a color...", true) { AccessibleName = "Turn the part to a color" };
+        readonly FlatButton partColor = new FlatButton("Change Color", true) { AccessibleName = "Change the part's color" };
+        readonly Label allNote = Small("");   // All colors picked: says the changes go to every color (user 2026-12-04)
         readonly ValueSlider keep = new ValueSlider { Maximum = 100, Step = 5, Value = 80, Height = S(28), AccessibleName = "Keep folds and shading" };
         readonly Label keepText = Small("");
         readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
@@ -62,8 +63,12 @@ namespace ExMoreStuff
             row(partTitle, 2);
             row(heading("Color"), 2);
             foreach (FlatButton b in new[] { oneColor, allColors, partColor, hidePart, putBack }) b.Height = S(36);
+            row(partColor, 2);   // first, the toggles for which colors it changes under it (user 2026-12-04)
             row(oneColor, 1); row(allColors, 1);
-            row(partColor, 2);
+            allNote.AutoSize = true; allNote.MaximumSize = new Size(Inner, 0); allNote.ForeColor = Theme.Warning; allNote.Margin = new Padding(0, S(4), 0, S(2));
+            allNote.Text = "⚠ Changes now go to all colors of this costume, not only color 1.";
+            allNote.Visible = false;
+            row(allNote, 2);
             row(heading("Keep folds and shading"), 1); keepText.TextAlign = ContentAlignment.TopRight; keepText.Margin = new Padding(0, S(10), 0, S(2)); row(keepText, 1);
             row(keep, 2);
             row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, S(10), 0, S(2)); row(glowText, 1);
@@ -80,7 +85,8 @@ namespace ExMoreStuff
             row(note, 2);
             partsPage.Controls.Add(table);
 
-            partList.SelectedIndexChanged += (s, e) => SyncPart();
+            partList.SelectedIndexChanged += (s, e) => { SyncPart(); if (!quietParts) FlashPart(); };
+            partList.Disposed += (s, e) => StopFlash();
             oneColor.Click += (s, e) => { everyColor = false; SyncPart(); };
             allColors.Click += (s, e) => { everyColor = true; SyncPart(); };
             keep.ValueChanged += () => keepText.Text = keep.Value + "%";
@@ -119,8 +125,65 @@ namespace ExMoreStuff
             foreach (string p in partNames) partList.Items.Add(Pretty(p) + (Studio.IsHidden(emo, p) ? "   (hidden)" : ""));
             partList.EndUpdate();
             int at = kept != null ? partNames.FindIndex(p => string.Equals(p, kept, StringComparison.OrdinalIgnoreCase)) : -1;
+            quietParts = true;   // the list refilled after an edit: no flash
             partList.SelectedIndex = at >= 0 ? at : partNames.Count > 0 ? 0 : -1;
+            quietParts = false;
             SyncPart();
+        }
+
+        // A part picked (in the list or on the fighter) flashes 3 times white and back in the picture shown (user
+        // 2026-12-04), from the last drawing's map of what each pixel shows (CostumeRender.Pick): no drawing again.
+        bool quietParts;
+        Timer flashTimer;
+        Bitmap flashPlain, flashWhite;
+        int flashStep;
+
+        void FlashPart()
+        {
+            StopFlash();
+            string part = Part;
+            var plain = picture.Image as Bitmap;
+            var pick = shownPick;
+            if (part == null || plain == null || pick == null || plain.Width != pick.Width || plain.Height != pick.Height) return;
+            var white = new Bitmap(plain);
+            var data = white.LockBits(new Rectangle(0, 0, white.Width, white.Height), System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var px = new byte[data.Stride * white.Height];
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0, px, 0, px.Length);
+            bool any = false;
+            for (int y = 0; y < white.Height; y++)
+                for (int x = 0; x < white.Width; x++)
+                {
+                    if (!string.Equals(pick.MaterialAt(x, y), part, StringComparison.OrdinalIgnoreCase)) continue;
+                    int o = y * data.Stride + x * 4;
+                    for (int k = 0; k < 3; k++) px[o + k] = (byte)(px[o + k] + (255 - px[o + k]) * 0.85);   // nearly white, a trace of its shading
+                    any = true;
+                }
+            System.Runtime.InteropServices.Marshal.Copy(px, 0, data.Scan0, px.Length);
+            white.UnlockBits(data);
+            if (!any) { white.Dispose(); return; }   // not in sight (hidden, or behind)
+            flashPlain = plain; flashWhite = white; flashStep = 1;
+            picture.Image = white;
+            flashTimer = new Timer { Interval = 150 };
+            flashTimer.Tick += (s, e) =>
+            {
+                flashStep++;
+                if (flashStep >= 6) { StopFlash(); return; }   // white, back, white, back, white, back
+                picture.Image = flashStep % 2 == 1 ? flashWhite : flashPlain;
+            };
+            flashTimer.Start();
+        }
+
+        // the flash ends (or a new drawing comes): the plain picture back, the white copy gone
+        void StopFlash()
+        {
+            if (flashTimer != null) { flashTimer.Stop(); flashTimer.Dispose(); flashTimer = null; }
+            if (flashWhite != null)
+            {
+                if (picture.Image == flashWhite) picture.Image = flashPlain;
+                flashWhite.Dispose();
+                flashWhite = null;
+            }
+            flashPlain = null;
         }
 
         static string Pretty(string material) { return Studio.Label(material); }
@@ -135,6 +198,8 @@ namespace ExMoreStuff
             partList.AccessibleDescription = part == null ? null : "Material " + part;
             oneColor.Text = "Color " + Own + " only";
             oneColor.Primary = !everyColor; allColors.Primary = everyColor;
+            allNote.Text = "⚠ Changes now go to all colors of this costume, not only color " + Own + ".";
+            allNote.Visible = everyColor;
             oneColor.AccessibleName = "Change color " + Own + " only" + (everyColor ? "" : ", picked");
             allColors.AccessibleName = "Change all colors" + (everyColor ? ", picked" : "");
             bool hidden = on && Studio.IsHidden(edit.Get(".obj.emo"), part);
