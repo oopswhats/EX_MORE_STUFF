@@ -218,6 +218,26 @@ namespace ExMoreStuff
             if (part == null) return;
             byte[] emo = edit.Get(".obj.emo");
             bool hide = !Studio.IsHidden(emo, part);
+            if (hide && Base() != null)
+            {
+                // a costume has no body under its clothes: hiding them can open holes; say where, and what covers them
+                Studio.HideGap gap;
+                Cursor = Cursors.WaitCursor;
+                try { gap = Studio.HideGaps(game, Fighter, Source, Base(), emo, part); }
+                finally { Cursor = Cursors.Default; }
+                if (gap != null)
+                {
+                    var choices = new List<string> { "Cancel", "Hide anyway" };
+                    if (gap.Fill != null && gap.Into != null) choices.Add("Take " + CostumeGrid.CostumeName(gap.Fill.Costume) + "'s " + Pretty(gap.Fill.Part).ToLowerInvariant() + " instead");
+                    int answer = Dialog.Choose(this, "Hiding the " + Pretty(part).ToLowerInvariant() + " leaves holes",
+                        "Your copy has no body under its " + Pretty(part).ToLowerInvariant() + ": the " + Studio.Join(gap.Gaps) + " would show open. " +
+                        (gap.Fill != null && gap.Into != null ? gap.Fill.Why + " Taking it puts it in place of your " + Pretty(gap.Into).ToLowerInvariant() + "."
+                                                              : "No costume of " + Fighters.Name(Fighter) + " in your game has a part that covers them."),
+                        false, choices.ToArray());
+                    if (answer == 0) return;
+                    if (answer == 2) { Take(gap.Into, gap.Fill, false); return; }
+                }
+            }
             if (Base() == null) { edit.Set(".obj.emo", Studio.Hidden(emo, part, hide, firstModel)); Remodel(); return; }
             var hidden = Hidden(emo).Where(p => !Same(p, part)).ToList();
             if (hide) hidden.Add(part);
@@ -298,6 +318,13 @@ namespace ExMoreStuff
                 donor = swap.Picked;
                 bring = swap.BringToo;
             }
+            Take(record, donor, bring);
+        }
+
+        // `donor` taken in the place of the copy's part record `record` (its Bring along too, in place of its BringInto)
+        void Take(string record, Studio.Donor donor, bool bring)
+        {
+            byte[] emo = edit.Get(".obj.emo");
             var places = bring ? new[] { record, donor.BringInto } : new[] { record };
             var colors = Enumerable.Range(1, 10).Where(c => edit.Col(c) != null && edit.Emm(c) != null).ToList();
             var cols = colors.ToDictionary(c => c, c => edit.Col(c));

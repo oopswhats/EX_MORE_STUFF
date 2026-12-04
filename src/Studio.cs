@@ -697,8 +697,8 @@ namespace ExMoreStuff
             }
         }
 
-        // every part record's drawn vertices (hidden triangles, of no size, left out)
-        static Dictionary<string, List<Spot>> Spots(byte[] d)
+        // every part record's drawn vertices (hidden triangles, of no size, left out), or every material's
+        static Dictionary<string, List<Spot>> Spots(byte[] d, bool byMaterial = false)
         {
             var bones = CostumeCheck.BoneNames(d);
             var spots = new Dictionary<string, List<Spot>>(StringComparer.OrdinalIgnoreCase);
@@ -712,6 +712,12 @@ namespace ExMoreStuff
                 for (int s = 0; s < BitConverter.ToUInt16(d, h + 26); s++)
                 {
                     int p = h + BitConverter.ToInt32(d, h + subList + s * 4) + 0x10, idxCount = BitConverter.ToUInt16(d, p + 2), nodeCount = BitConverter.ToUInt16(d, p + 4);
+                    if (byMaterial)
+                    {
+                        string material = Name(d, p + 6);
+                        if (!spots.TryGetValue(material, out list)) spots[material] = list = new List<Spot>();
+                        seen = new HashSet<int>();   // ponytail: a vertex two submeshes share counts for each
+                    }
                     Func<int, int> at = k => BitConverter.ToUInt16(d, p + 38 + 2 * k);
                     for (int k = 0; k + 2 < idxCount; k += strip ? 1 : 3)
                     {
@@ -734,7 +740,7 @@ namespace ExMoreStuff
                         }
                     }
                 }
-                spots[r.Key] = list;
+                if (!byMaterial) spots[r.Key] = list;
             }
             return spots;
         }
@@ -774,6 +780,50 @@ namespace ExMoreStuff
             row.Why += " " + costume + "'s " + fillWhat + " covers them: take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
         }
 
+        /// <summary>What hiding a part leaves open, and what fills it.</summary>
+        public sealed class HideGap { public List<string> Gaps; public Donor Fill; public string Into; }
+
+        /// <summary>Whether hiding `part` of `emo` opens holes (a costume has no body under its shoes: the feet show as
+        /// stumps), named by body region, with the part of one of the fighter's game costumes that covers them, to take in
+        /// the place of the hidden part's (`base`: the copy's bones, for the fit); null when nothing opens.</summary>
+        public static HideGap HideGaps(string game, string fighter, int source, byte[] baseModel, byte[] emo, string part)
+        {
+            var mine = Spots(emo, true);
+            List<Spot> own;
+            if (!mine.TryGetValue(part, out own)) return null;
+            var others = new Cloud(mine.Where(m => !Same(m.Key, part)).SelectMany(m => m.Value));
+            var open = own.Where(p => !others.Near(p) && !p.Bone.StartsWith("SCD", StringComparison.OrdinalIgnoreCase)).ToList();
+            var bones = open.GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList();
+            if (bones.Count == 0) return null;
+            open = open.Where(p => bones.Contains(p.Bone)).ToList();
+            var gap = new HideGap { Gaps = Regions(bones), Into = RecordOf(emo, part) };
+            if (gap.Gaps.Count == 0) gap.Gaps.Add("its place");
+            // a part of another costume that covers the holes: skin before clothes (bare feet for shoes hidden), then the one
+            // covering the most, then the smallest (it brings the least else along)
+            Tuple<int, int, int> best = null;
+            foreach (int c in Owned(game, fighter).Where(c => c != source))   // (the source's own part is what's there)
+            {
+                string path;
+                if (!CostumeSwaps.CostumeFiles(game, fighter, c).TryGetValue(".obj.emo", out path)) continue;
+                byte[] donor = File.ReadAllBytes(path);
+                var theirs = Spots(donor);
+                foreach (var r in Records(donor).Where(r => !r.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase) && theirs.ContainsKey(r.Key)))
+                {
+                    int covers = open.Count(new Cloud(theirs[r.Key]).Near);
+                    if (covers * 2 < open.Count) continue;
+                    bool bent;
+                    if (CostumeCheck.Fit(donor, r.Value, baseModel, out bent).Count > 0) continue;
+                    bool skin = System.Text.RegularExpressions.Regex.IsMatch(Label(r.Key) + " " + string.Join(" ", RecordMaterials(donor, r.Value).Select(Label)), "skin|body|leg|feet|foot|bare", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    var score = Tuple.Create(skin ? 1 : 0, covers, -theirs[r.Key].Count);
+                    if (best != null && Comparer<Tuple<int, int, int>>.Default.Compare(score, best) <= 0) continue;
+                    best = score;
+                    gap.Fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
+                                           Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them." };
+                }
+            }
+            return gap;
+        }
+
         // bones as body regions a player reads: LArm1 and RArm1 -> "upper arms"
         static readonly Dictionary<string, string> Regions_ = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -802,7 +852,7 @@ namespace ExMoreStuff
             }).ToList();
         }
 
-        static string Join(List<string> words) { return words.Count < 2 ? string.Join("", words) : string.Join(", ", words.Take(words.Count - 1)) + " and " + words.Last(); }
+        public static string Join(List<string> words) { return words.Count < 2 ? string.Join("", words) : string.Join(", ", words.Take(words.Count - 1)) + " and " + words.Last(); }
 
         // studio.json rows beside a costume's source: "a:b:c;..."
         static List<string[]> Rows(string zip, string what)
