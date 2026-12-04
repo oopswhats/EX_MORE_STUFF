@@ -299,13 +299,18 @@ namespace ExMoreStuff
             return Emm(header, blocks);
         }
 
-        /// <summary>A color's .col.emb with the part's alpha (the glow's strength under Emission_PS) full and its color grey,
-        /// or (`source`, the game costume's .col.emb) as it was. Emission_PS multiplies the texture by the glow color: blue
-        /// on a yellow glove draws green, so the glow gets a grey of the texture's brightness to tint.</summary>
-        public static byte[] GlowAlpha(byte[] col, byte[] emo, string fighter, string part, byte[] source)
+        /// <summary>A color's .col.emb with the part's glow put on or off. On: its alpha (the glow's strength under
+        /// Emission_PS) full and its color grey, each pixel its brightest channel (Emission_PS multiplies the texture by the
+        /// glow color: blue on a yellow glove draws green); `tint` the color the part was recolored to when its pixels aren't
+        /// `source`'s (the game costume's .col.emb), else Empty. Recolor draws one color times a brightness, so off with a
+        /// `tint` brings the recolor back from the grey; without one the pixels go back as `source` has them.</summary>
+        public static byte[] GlowAlpha(byte[] col, byte[] emo, string fighter, string part, byte[] source, bool on, ref Color tint)
         {
             var textures = CostumeEdit.Textures(col);
             var stock = source != null ? CostumeEdit.Textures(source) : null;
+            double[] sum = new double[3];
+            int changed = 0, all = 0;
+            var patched = new Dictionary<int, byte[]>();
             foreach (int t in TexturesOf(emo, fighter, part).Where(t => t < textures.Count))
             {
                 int w = 0, h = 0, sw = 0, sh = 0;
@@ -317,13 +322,48 @@ namespace ExMoreStuff
                 for (int i = 0; i < area.Length; i++)
                 {
                     if (area[i] == 0) continue;
-                    if (from != null) { Buffer.BlockCopy(from, i * 4, px, i * 4, 4); continue; }   // ponytail: a recolor under the glow goes with it
-                    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = Byte(0.114 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.299 * px[i * 4 + 2]);
-                    px[i * 4 + 3] = 255;
+                    int o = i * 4;
+                    byte v = Math.Max(px[o], Math.Max(px[o + 1], px[o + 2]));
+                    if (on)
+                    {
+                        all++;
+                        if (from != null && Enumerable.Range(0, 3).Any(k => Math.Abs(px[o + k] - from[o + k]) > 24))
+                        {
+                            changed++;
+                            for (int k = 0; k < 3; k++) sum[k] += px[o + k];
+                        }
+                        px[o] = px[o + 1] = px[o + 2] = v;
+                        px[o + 3] = 255;
+                    }
+                    else if (tint != Color.Empty)
+                    {
+                        px[o] = Byte(v * tint.B / 255.0); px[o + 1] = Byte(v * tint.G / 255.0); px[o + 2] = Byte(v * tint.R / 255.0);
+                        if (from != null) px[o + 3] = from[o + 3];
+                    }
+                    else if (from != null) Buffer.BlockCopy(from, o, px, o, 4);
                 }
                 col = CostumeEdit.WithTexture(col, t, CostumeEdit.Patched(textures[t], px, area));
             }
+            if (on)
+            {
+                // ponytail: recolored when a tenth of its pixels moved off the game's; a recolor over only a corner reads as none
+                double top = Math.Max(sum[0], Math.Max(sum[1], sum[2]));
+                tint = changed * 10 > all && top > 0 ? Color.FromArgb(Byte(sum[2] / top * 255), Byte(sum[1] / top * 255), Byte(sum[0] / top * 255)) : Color.Empty;
+            }
             return col;
+        }
+
+        /// <summary>The color a part was recolored to in color `color` before it glowed (studio.json), else Empty.</summary>
+        public static Color Tint(string zip, string part, int color)
+        {
+            return Rows(zip, "tints").Where(r => Same(r[0], part) && r[1] == color.ToString()).Select(r => Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(r[2], 16)))).FirstOrDefault();
+        }
+
+        public static void SetTint(string zip, string part, int color, Color tint)
+        {
+            var rows = Rows(zip, "tints").Where(r => !(Same(r[0], part) && r[1] == color.ToString())).Select(r => (object[])r).ToList();
+            if (tint != Color.Empty) rows.Add(new object[] { part, color, (tint.ToArgb() & 0xFFFFFF).ToString("X6") });
+            SetRows(zip, "tints", rows);
         }
 
         // ---------- neon trim ----------

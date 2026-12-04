@@ -418,7 +418,7 @@ namespace ExMoreStuff
             if (part == null || !Editable) return;
             double strength = glowStrength.Value / 10.0;
             byte[] emo = edit.Get(".obj.emo");
-            var alpha = new Dictionary<int, byte[]>();   // colors whose alpha changes -> the source's .col.emb (null: full)
+            var alpha = new Dictionary<int, bool>();   // colors whose glow goes on (true) or off on the textures
             try
             {
                 foreach (int c in Scope)
@@ -431,13 +431,13 @@ namespace ExMoreStuff
                         Studio.Glow(emm, part, out now, out s);
                         if (use == Color.Empty) use = now != Color.Empty ? now : Studio.MainColor(edit.Col(c), emo, fighter, part);
                         edit.SetEmm(c, Studio.Glowing(game, emm, part, use, strength));
-                        if (!was) alpha[c] = null;
+                        if (!was) alpha[c] = true;
                     }
                     else if (was)
                     {
                         string suffix = "_" + c.ToString("D2");
                         edit.SetEmm(c, Studio.NotGlowing(emm, SourceFile(suffix + ".obj.emm", firstEmm, c), part));
-                        alpha[c] = SourceFile(suffix + ".col.emb", firstCol, c);
+                        alpha[c] = false;
                     }
                 }
             }
@@ -448,11 +448,24 @@ namespace ExMoreStuff
             info.ForeColor = Theme.Muted;
             info.Text = (strength > 0 ? "Lighting " : "Putting out ") + Pretty(part) + "...";
             var cols = alpha.Keys.ToDictionary(c => c, c => edit.Col(c));
-            Task.Run(() => alpha.AsParallel().ToDictionary(p => p.Key, p => Studio.GlowAlpha(cols[p.Key], emo, fighter, part, p.Value))).ContinueWith(t => OnWindow(() =>
+            var sources = alpha.Keys.ToDictionary(c => c, c => SourceFile("_" + c.ToString("D2") + ".col.emb", firstCol, c));
+            // a recolor under the glow: its color kept beside the costume (studio.json), to come back when the glow goes out
+            string zip = edit.Package;
+            var tints = alpha.Keys.ToDictionary(c => c, c => zip != null ? Studio.Tint(zip, part, c) : Color.Empty);
+            Task.Run(() => alpha.AsParallel().ToDictionary(p => p.Key, p =>
+            {
+                Color tint = tints[p.Key];
+                byte[] col = Studio.GlowAlpha(cols[p.Key], emo, fighter, part, sources[p.Key], p.Value, ref tint);
+                return Tuple.Create(col, tint);
+            })).ContinueWith(t => OnWindow(() =>
             {
                 SetEnabled(true);
                 if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It can't glow: " + t.Exception.GetBaseException().Message; return; }
-                foreach (var p in t.Result) edit.SetCol(p.Key, p.Value);
+                foreach (var p in t.Result)
+                {
+                    edit.SetCol(p.Key, p.Value.Item1);
+                    if (zip != null) Studio.SetTint(zip, part, p.Key, alpha[p.Key] ? p.Value.Item2 : Color.Empty);
+                }
                 SyncPart();
                 Changed();
             }));
