@@ -20,7 +20,7 @@ namespace ExMoreStuff
         readonly Color before;
         readonly PictureBox square = new PictureBox(), bar = new PictureBox();
         readonly Panel was = new Panel(), now = new Panel();
-        readonly TextBox hex = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), CharacterCasing = CharacterCasing.Upper, MaxLength = 7 };
+        readonly TextBox hex = new TextBox { AccessibleName = "Color, hex", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), CharacterCasing = CharacterCasing.Upper, MaxLength = 7 };
         readonly FlatButton ok = new FlatButton("OK", true), cancel = new FlatButton("Cancel");
         bool typing;
 

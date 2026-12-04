@@ -135,6 +135,8 @@ namespace ExMoreStuff
             partList.AccessibleDescription = part == null ? null : "Material " + part;
             oneColor.Text = "Color " + Own + " only";
             oneColor.Primary = !everyColor; allColors.Primary = everyColor;
+            oneColor.AccessibleName = "Change color " + Own + " only" + (everyColor ? "" : ", picked");
+            allColors.AccessibleName = "Change all colors" + (everyColor ? ", picked" : "");
             bool hidden = on && Studio.IsHidden(edit.Get(".obj.emo"), part);
             hidePart.Text = hidden ? "Show it" : "Hide it";
             hidePart.AccessibleName = (hidden ? "Show " : "Hide ") + (part ?? "the part");
@@ -149,6 +151,7 @@ namespace ExMoreStuff
             foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowStrength, glowColor }) c.Enabled = on;
             trimLine.Enabled = on && Base() != null;
             trimLine.Primary = trimLine.Enabled && Studio.Trimmed(edit.Get(".obj.emo"), Base()).Contains(part, StringComparer.OrdinalIgnoreCase);
+            trimLine.AccessibleName = "Neon line along the part's edges, " + (trimLine.Primary ? "on" : "off");
             putBack.Enabled = on && source > 0;
             string record = on ? Studio.RecordOf(edit.Get(".obj.emo"), part) : null;
             takePart.Text = "Take " + (record != null ? Pretty(record).ToLowerInvariant() : "it") + " from another costume...";

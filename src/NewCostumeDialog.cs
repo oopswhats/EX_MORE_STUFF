@@ -12,8 +12,8 @@ namespace ExMoreStuff
     class NewCostumeDialog : Form
     {
         readonly string game;
-        readonly ComboBox fighter = Combo(), from = Combo();
-        readonly TextBox name = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f) };
+        readonly ComboBox fighter = Combo("Fighter"), from = Combo("Start from");
+        readonly TextBox name = new TextBox { AccessibleName = "Name", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f) };
         readonly Label note = new Label { AutoSize = false, ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9f) };
         readonly FlatButton make = new FlatButton("Make it and edit", true), cancel = new FlatButton("Cancel");
         readonly List<string> codes;
@@ -68,9 +68,9 @@ namespace ExMoreStuff
             return new Label { Text = text, Bounds = new Rectangle(x, y, S(300), S(22)), ForeColor = Theme.Muted, BackColor = Color.Transparent, Font = Theme.Font(9.5f) };
         }
 
-        static ComboBox Combo()
+        static ComboBox Combo(string name)
         {
-            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24), MaxDropDownItems = 16 };
+            var box = new ComboBox { AccessibleName = name, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24), MaxDropDownItems = 16 };
             box.DrawItem += (s, e) =>
             {
                 if (e.Index < 0) return;

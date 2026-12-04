@@ -34,7 +34,7 @@ namespace ExMoreStuff
         readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Well };
         readonly Label info = new Label { AutoSize = false, BackColor = Theme.Well, ForeColor = Theme.Muted, Font = Theme.Font(9f) };
         readonly FlatButton[] colorButtons = new FlatButton[CostumeRender.Colors];
-        readonly ComboBox stance = Combo();
+        readonly ComboBox stance = Combo("Stance");
         // (turn: the arrow keys turn the fighter as dragging across the picture does)
         readonly ValueSlider frame = new ValueSlider { AccessibleName = "Pose frame" }, turn = new ValueSlider { Maximum = 359, Step = 5, AccessibleName = "Turn the fighter, degrees" };
         readonly Label frameText = Small(""), turnText = Small("");
@@ -50,15 +50,16 @@ namespace ExMoreStuff
         readonly FlatButton allTextures = new FlatButton("All textures"), turnTo = new FlatButton("Turn to a color...", true);
         readonly Panel thumbs = new Panel { BackColor = Color.Transparent };
         readonly Label textureInfo = Small("");
-        readonly ValueSlider hue = new ValueSlider { Maximum = 360, Step = 5 }, saturation = new ValueSlider { Maximum = 200, Step = 5 }, brightness = new ValueSlider { Maximum = 200, Step = 5 };
+        readonly ValueSlider hue = new ValueSlider { Maximum = 360, Step = 5, AccessibleName = "Hue" }, saturation = new ValueSlider { Maximum = 200, Step = 5, AccessibleName = "Saturation" },
+                             brightness = new ValueSlider { Maximum = 200, Step = 5, AccessibleName = "Brightness" };
         readonly Label hueText = Small(""), saturationText = Small(""), brightnessText = Small("");
         readonly FlatButton exportTexture = new FlatButton("Export..."), replaceTexture = new FlatButton("Replace..."), copyColor = new FlatButton("Copy in"), pickArea = new FlatButton("Pick an area...");
         TextureAreas areas;   // part of a texture picked (made when first opened), beside the fighter
         Splitter areaSplit;
         Panel leftPane;
-        readonly ComboBox copyFrom = Combo();
+        readonly ComboBox copyFrom = Combo("Copy from color");
         // Materials
-        readonly ComboBox materialBox = Combo();
+        readonly ComboBox materialBox = Combo("Material");
         readonly Label shaderText = Small("");
         readonly Panel parameters = new Panel { AutoScroll = true, BackColor = Theme.Card };
 
@@ -178,9 +179,9 @@ namespace ExMoreStuff
         static Panel Page() { return new Panel { BackColor = Theme.Card }; }
 
         // a drop-down list in the app's colors, the box and its list
-        static ComboBox Combo()
+        static ComboBox Combo(string name)
         {
-            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24) };
+            var box = new ComboBox { AccessibleName = name, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = S(24) };
             box.DrawItem += (s, e) =>
             {
                 if (e.Index < 0) return;
@@ -415,7 +416,7 @@ namespace ExMoreStuff
         void PickCursor()
         {
             if (dragX >= 0) return;
-            picture.Cursor = edit == null || page == "pose" ? Cursors.SizeWE : page == "materials" || page == "parts" ? Cursors.Hand
+            picture.Cursor = edit == null || page == "pose" ? Cursors.SizeWE : page == "materials" || page == "parts" ? Cursors.Cross   // a picker: the Material box and the Parts list are its keyboard route
                            : SelectCursor.For(TextureAreas.ModeFor(ModifierKeys, areas != null ? areas.ButtonMode : null));
         }
 
@@ -710,7 +711,7 @@ namespace ExMoreStuff
                 int box = parts.Count > 1 ? (Inner - bx - (parts.Count - 1) * S(4)) / parts.Count : S(90);
                 foreach (var q in parts)
                 {
-                    var field = new TextBox { Bounds = new Rectangle(bx, y + S(3), box, S(26)), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f),
+                    var field = new TextBox { AccessibleName = label + " " + q.Name, Bounds = new Rectangle(bx, y + S(3), box, S(26)), BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(9.5f),
                                               Text = CostumeEdit.Number(q.Value, q.Integer) };
                     new ToolTip().SetToolTip(field, q.Name + (q.Integer ? " (a whole number)" : ""));
                     var param = q;
@@ -792,7 +793,7 @@ namespace ExMoreStuff
             materialsPage.Visible = name == "materials";
             partsPage.Visible = name == "parts";
             poseTab.Primary = name == "pose"; colorsTab.Primary = name == "colors"; materialsTab.Primary = name == "materials"; partsTab.Primary = name == "parts";
-            foreach (FlatButton b in new[] { poseTab, colorsTab, materialsTab, partsTab }) b.Invalidate();
+            foreach (FlatButton b in new[] { poseTab, colorsTab, materialsTab, partsTab }) { b.AccessibleName = b.Text + (b.Primary ? ", picked" : ""); b.Invalidate(); }
             saveEdits.Visible = undoEdits.Visible = editNote.Visible = edit != null && name != "pose";
             side.PerformLayout();
             ShowColor();

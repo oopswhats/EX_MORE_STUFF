@@ -32,7 +32,7 @@ namespace ExMoreStuff
         readonly FlatButton undo = Tool("Undo"), redo = Tool("Redo");
         readonly FlatButton all = Tool("All"), none = Tool("None"), invert = Tool("The rest");
         readonly FlatButton joined = Tool("Joined"), anywhere = Tool("Anywhere"), done = Tool("Done");
-        readonly ValueSlider tolerance = new ValueSlider { Maximum = 100, Step = 2, Size = new Size(S(110), S(26)) }, soft = new ValueSlider { Maximum = 12, Size = new Size(S(80), S(26)) };
+        readonly ValueSlider tolerance = new ValueSlider { Maximum = 100, Step = 2, Size = new Size(S(110), S(26)), AccessibleName = "Tolerance" }, soft = new ValueSlider { Maximum = 12, Size = new Size(S(80), S(26)), AccessibleName = "Soft edge" };
         readonly Label toleranceText = Note(""), softText = Note(""), status = Note(""), title = Note("");
         readonly ToolTip tips = new ToolTip();
         string key;

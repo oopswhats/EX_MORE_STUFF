@@ -102,7 +102,7 @@ namespace ExMoreStuff
             untouched.Text = same.Count == 0 ? "" : "Color" + (same.Count == 1 ? " " : "s ") + string.Join(", ", same) + (same.Count == 1 ? " is" : " are") + " still " +
                                                     CostumeGrid.CostumeName(source) + "'s. Fine to save.";
             install.Enabled = ok && record.Source == Docked.Source;
-            install.Text = record.Source == Docked.Source ? "Put it in my game" : "It's in your game";
+            install.Text = install.AccessibleName = record.Source == Docked.Source ? "Put it in my game" : "It's in your game";
             zip.Enabled = ok;
             foreach (FlatButton b in new[] { install, zip }) b.Invalidate();
         }
@@ -136,7 +136,7 @@ namespace ExMoreStuff
             status.Text = share ? "Saved " + Path.GetFileName(target) + ", its " + PerfTest.ColorCount + " color pictures in it." : "It's in your game, its " + PerfTest.ColorCount + " color pictures in its zip.";
             PutIn |= !share;
             zip.Enabled = true;
-            install.Text = PutIn ? "It's in your game" : install.Text;
+            install.Text = install.AccessibleName = PutIn ? "It's in your game" : install.Text;
             foreach (FlatButton b in new[] { install, zip }) b.Invalidate();
         }
 

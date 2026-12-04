@@ -22,6 +22,7 @@ namespace ExMoreStuff
         readonly TextBox name = new TextBox { BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Font(10.5f), AccessibleName = "Name" };
         readonly Label slot = Note(""), legs = Note("");
         readonly FlatButton make = new FlatButton("Make the copy", true) { AccessibleName = "Make the copy" };
+        readonly ErrorNote problem = new ErrorNote { Dock = DockStyle.Bottom };   // what didn't work
         readonly List<string> codes;
         List<Installed> studio = new List<Installed>();
         int from;
@@ -89,6 +90,7 @@ namespace ExMoreStuff
             grid.Controls.Add(middle, 1, 0);
             grid.Controls.Add(right, 2, 0);
             Controls.Add(grid);
+            Controls.Add(problem);
 
             codes = Fighters.Codes.Where(f => Studio.Owned(game, f).Contains(1)).OrderBy(Fighters.Name).ToList();
             foreach (string f in codes) fighters.Items.Add(Fighters.Name(f));
@@ -213,7 +215,7 @@ namespace ExMoreStuff
         {
             string zip;
             try { zip = Studio.Copy(game, Fighter, from, name.Text.Trim()); }
-            catch (Exception ex) { MessageBox.Show(this, "The copy wasn't made: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            catch (Exception ex) { ErrorNote.Show(this, "The copy wasn't made", ex.Message); return; }
             ShowMine();
             int at = studio.FindIndex(r => string.Equals(r.Package, zip, StringComparison.OrdinalIgnoreCase));
             if (at >= 0) { mine.SelectedIndex = at; Open(); }
@@ -237,7 +239,7 @@ namespace ExMoreStuff
             Installed record = Picked;
             if (record == null) return;
             try { Studio.Install(game, record); }
-            catch (Exception ex) { MessageBox.Show(this, Weight.Name(record) + " wasn't put in: " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            catch (Exception ex) { ErrorNote.Show(this, Weight.Name(record) + " wasn't put in", ex.Message); return; }
             PutIn = true;
             ShowMine();
         }

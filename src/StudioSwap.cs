@@ -131,6 +131,8 @@ namespace ExMoreStuff
         void Sync()
         {
             same.Primary = !everyPart; every.Primary = everyPart;
+            same.AccessibleName = "Show the same part only" + (everyPart ? "" : ", picked");
+            every.AccessibleName = "Show every part" + (everyPart ? ", picked" : "");
             var row = rows.SelectedItem as Row;
             use.Enabled = row != null && row.Donor.Fits;
             use.Text = row != null && row.Donor.Fits ? "Use " + row.From + "'s " + row.Name.ToLowerInvariant() : "Use it";
