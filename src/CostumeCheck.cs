@@ -110,6 +110,9 @@ namespace ExMoreStuff
             return bones;
         }
 
+        /// <summary>The model's bone names, by node number.</summary>
+        public static List<string> BoneNames(byte[] emo) { return Skeleton(emo).Select(b => b.Name).ToList(); }
+
         /// <summary>How many materials the model takes (part table +2; 0 means 256, EmModelData 0x718ad0).</summary>
         static int MaterialCapacity(byte[] emo)
         {

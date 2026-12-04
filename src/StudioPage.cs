@@ -291,11 +291,14 @@ namespace ExMoreStuff
             string record = part != null ? Studio.RecordOf(emo, part) : null;
             if (record == null || Base() == null) return;
             Studio.Donor donor;
+            bool bring;
             using (var swap = new StudioSwap(game, Fighter, Source, Base(), record))
             {
                 if (swap.ShowDialog(this) != DialogResult.OK) return;
                 donor = swap.Picked;
+                bring = swap.BringToo;
             }
+            var places = bring ? new[] { record, donor.BringInto } : new[] { record };
             var colors = Enumerable.Range(1, 10).Where(c => edit.Col(c) != null && edit.Emm(c) != null).ToList();
             var cols = colors.ToDictionary(c => c, c => edit.Col(c));
             var emms = colors.ToDictionary(c => c, c => edit.Emm(c));
@@ -306,13 +309,18 @@ namespace ExMoreStuff
             SetEnabled(false);
             info.ForeColor = Theme.Muted;
             info.Text = "Taking " + CostumeGrid.CostumeName(donor.Costume) + "'s " + Pretty(donor.Part).ToLowerInvariant() + "...";
-            Task.Run(() => { Studio.Take(game, fighter, zip, record, donor.Costume, donor.Part, cols, emms, ref nml); return nml; }).ContinueWith(t => OnWindow(() =>
+            Task.Run(() =>
+            {
+                Studio.Take(game, fighter, zip, record, donor.Costume, donor.Part, cols, emms, ref nml);
+                if (bring) Studio.Take(game, fighter, zip, donor.BringInto, donor.Costume, donor.Bring, cols, emms, ref nml);
+                return nml;
+            }).ContinueWith(t => OnWindow(() =>
             {
                 SetEnabled(true);
                 if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It couldn't be taken: " + t.Exception.GetBaseException().Message; return; }
                 foreach (int c in colors) { edit.SetCol(c, cols[c]); edit.SetEmm(c, emms[c]); }
                 if (t.Result != null) edit.Set(".nml.emb", t.Result);
-                SetModel(trim.Where(p => !Same(Studio.RecordOf(emo, p), record)).ToList(), hidden.Where(p => !Same(Studio.RecordOf(emo, p), record)).ToList(), ShowParts, true);
+                SetModel(trim.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), hidden.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), ShowParts, true);
             }));
         }
 

@@ -553,7 +553,12 @@ namespace ExMoreStuff
         // materials added to every .obj.emm. studio.json keeps what was taken; the model is built again from it (BaseModel).
 
         /// <summary>A part of another costume and whether it fits the copy (mockup StudioSwap's rows).</summary>
-        public sealed class Donor { public int Costume; public string Part, Tag, Why; public bool Fits; public List<string> Materials; }
+        public sealed class Donor
+        {
+            public int Costume; public string Part, Tag, Why; public bool Fits; public List<string> Materials;
+            public List<string> Gaps = new List<string>();   // where it leaves the copy open (body regions), none when it covers what it replaces
+            public string Bring, BringInto;                  // a part of the same costume that fills those gaps, and the copy's part it takes the place of
+        }
 
         /// <summary>A part taken: the copy's part record `Part` is costume `Costume`'s `From`.</summary>
         public sealed class Swap { public string Part, From; public int Costume; }
@@ -609,10 +614,19 @@ namespace ExMoreStuff
 
         /// <summary>Every part of the fighter's other game costumes (1-7 but `source`) and whether it fits the copy's
         /// model (`base`: its bones); a costume not in the game is one row.</summary>
-        public static List<Donor> Donors(string game, string fighter, int source, byte[] baseModel)
+        public static List<Donor> Donors(string game, string fighter, int source, byte[] baseModel, string record = null)
         {
             var owned = Owned(game, fighter);
             var list = new List<Donor>();
+            // what the copy's part covers that nothing else of the copy does (its body under it, when it has one): what a part
+            // taken in its place must cover not to leave a hole (swinging cloth left out: a flap gone is no hole)
+            var mine = Spots(baseModel);
+            List<Spot> open = new List<Spot>();
+            if (record != null && mine.ContainsKey(record))
+            {
+                var others = new Cloud(mine.Where(m => !Same(m.Key, record)).SelectMany(m => m.Value));
+                open = mine[record].Where(p => !others.Near(p) && !p.Bone.StartsWith("SCD", StringComparison.OrdinalIgnoreCase)).ToList();
+            }
             for (int c = 1; c <= 7; c++)
             {
                 string path;
@@ -623,22 +637,172 @@ namespace ExMoreStuff
                     continue;
                 }
                 byte[] donor = File.ReadAllBytes(path);
+                var theirs = open.Count > 0 ? Spots(donor) : null;
                 foreach (var r in Records(donor).Where(r => !r.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase)))
                 {
                     bool bent;
                     var missing = CostumeCheck.Fit(donor, r.Value, baseModel, out bent);
-                    list.Add(new Donor
+                    var row = new Donor
                     {
                         Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = missing.Count == 0,
                         Tag = missing.Count > 0 ? "Can't fit" : bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits",
                         Why = missing.Count > 0 ? "It swings by its own cloth bones (" + string.Join(", ", missing.Take(3)) + (missing.Count > 3 ? " ..." : "") + "). Your copy keeps " +
                                                   CostumeGrid.CostumeName(source) + "'s cloth, so it would hang still or break."
                             : bent ? "Its bones rest a little apart from your copy's; it's moved onto them. Look at it on the fighter." : "Same bones as your copy.",
-                    });
+                    };
+                    if (row.Fits && theirs != null && theirs.ContainsKey(r.Key)) LeftOpen(row, open, theirs, mine, record, donor, baseModel);
+                    list.Add(row);
                 }
             }
             return list;
         }
+
+        // ---- holes: a part taken that covers less than the one it replaces ----
+
+        // A costume's body is only where its clothes don't cover it (Alternate 1's arms have no skin under the sleeves), so
+        // a part that fits the bones can still leave holes. Compared as surface points in the model's rest pose: a vertex
+        // drawn, and the bone it follows most. Two points closer than Reach count as the same place. ponytail: point to
+        // point, not point to triangle; Reach is wider than the models' vertex spacing (2-6 cm), so a sleeve a few cm off
+        // the arm it replaces still covers it.
+        const double Reach = 0.08;
+        const int GapPoints = 10;   // fewer open points on a bone: a seam, not a hole
+
+        sealed class Spot { public double X, Y, Z; public string Bone; }
+
+        sealed class Cloud
+        {
+            readonly Dictionary<long, List<Spot>> cells = new Dictionary<long, List<Spot>>();
+            static long Cell(double x, double y, double z) { return ((long)Math.Floor(x / Reach) + 4096) * 67108864L + ((long)Math.Floor(y / Reach) + 4096) * 8192L + ((long)Math.Floor(z / Reach) + 4096); }
+            public Cloud(IEnumerable<Spot> spots)
+            {
+                foreach (Spot p in spots)
+                {
+                    long c = Cell(p.X, p.Y, p.Z);
+                    List<Spot> list;
+                    if (!cells.TryGetValue(c, out list)) cells[c] = list = new List<Spot>();
+                    list.Add(p);
+                }
+            }
+            public bool Near(Spot p)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            List<Spot> list;
+                            if (!cells.TryGetValue(Cell(p.X + dx * Reach, p.Y + dy * Reach, p.Z + dz * Reach), out list)) continue;
+                            foreach (Spot q in list) if ((q.X - p.X) * (q.X - p.X) + (q.Y - p.Y) * (q.Y - p.Y) + (q.Z - p.Z) * (q.Z - p.Z) < Reach * Reach) return true;
+                        }
+                return false;
+            }
+        }
+
+        // every part record's drawn vertices (hidden triangles, of no size, left out)
+        static Dictionary<string, List<Spot>> Spots(byte[] d)
+        {
+            var bones = CostumeCheck.BoneNames(d);
+            var spots = new Dictionary<string, List<Spot>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in Records(d))
+            {
+                int h = r.Value + 0x20, vCount = BitConverter.ToUInt16(d, h + 16), vSize = BitConverter.ToUInt16(d, h + 18), vOff = BitConverter.ToInt32(d, h + 20);
+                bool strip = BitConverter.ToUInt16(d, h + 24) != 0;
+                int subList = BitConverter.ToInt32(d, h + 28);
+                var list = new List<Spot>();
+                var seen = new HashSet<int>();
+                for (int s = 0; s < BitConverter.ToUInt16(d, h + 26); s++)
+                {
+                    int p = h + BitConverter.ToInt32(d, h + subList + s * 4) + 0x10, idxCount = BitConverter.ToUInt16(d, p + 2), nodeCount = BitConverter.ToUInt16(d, p + 4);
+                    Func<int, int> at = k => BitConverter.ToUInt16(d, p + 38 + 2 * k);
+                    for (int k = 0; k + 2 < idxCount; k += strip ? 1 : 3)
+                    {
+                        int a = at(k), b = at(k + 1), c = at(k + 2);
+                        if (a == b || b == c || a == c) continue;
+                        foreach (int v in new[] { a, b, c })
+                        {
+                            if (v >= vCount || !seen.Add(v)) continue;
+                            int o = h + vOff + v * vSize;
+                            string bone = "";
+                            if (vSize >= 64)
+                            {
+                                float[] w = { BitConverter.ToSingle(d, o + 52), BitConverter.ToSingle(d, o + 56), BitConverter.ToSingle(d, o + 60), 0 };
+                                w[3] = 1 - w[0] - w[1] - w[2];
+                                int most = Enumerable.Range(0, 4).OrderByDescending(j => w[j]).First(), id = d[o + 48 + most];
+                                int node = id < nodeCount ? BitConverter.ToUInt16(d, p + 38 + 2 * idxCount + 2 * id) : -1;
+                                if (node >= 0 && node < bones.Count) bone = bones[node];
+                            }
+                            list.Add(new Spot { X = BitConverter.ToSingle(d, o), Y = BitConverter.ToSingle(d, o + 4), Z = BitConverter.ToSingle(d, o + 8), Bone = bone });
+                        }
+                    }
+                }
+                spots[r.Key] = list;
+            }
+            return spots;
+        }
+
+        // A row that fits the bones but leaves `open` (what the copy's part covers alone) uncovered: its gaps named, and the
+        // part of the same costume that covers them there, to take along when it fits and the copy has a part in its place.
+        static void LeftOpen(Donor row, List<Spot> open, Dictionary<string, List<Spot>> theirs, Dictionary<string, List<Spot>> mine, string record, byte[] donor, byte[] baseModel)
+        {
+            var part = new Cloud(theirs[row.Part]);
+            var gaps = open.Where(p => !part.Near(p)).ToList();
+            var bones = gaps.GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList();
+            if (bones.Count == 0) return;
+            gaps = gaps.Where(p => bones.Contains(p.Bone)).ToList();
+            row.Gaps = Regions(bones);
+            if (row.Gaps.Count == 0) row.Gaps.Add("its edges");
+            string costume = CostumeGrid.CostumeName(row.Costume), what = Label(row.Part).ToLowerInvariant(), mineWhat = Label(record).ToLowerInvariant();
+            row.Tag += ", leaves gaps";
+            row.Why = "Your copy has no body under its " + mineWhat + " at the " + Join(row.Gaps) + ": with " + costume + "'s " + what + " in its place, holes show there.";
+            var fill = theirs.Where(t => !Same(t.Key, row.Part) && !t.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
+                .Select(t => new { t.Key, Covers = gaps.Count(new Cloud(t.Value).Near) }).OrderByDescending(t => t.Covers).FirstOrDefault();
+            if (fill == null || fill.Covers * 2 < gaps.Count) { row.Why += " " + costume + " has nothing there to bring along."; return; }
+            bool bent;
+            string fillWhat = Label(fill.Key).ToLowerInvariant();
+            if (CostumeCheck.Fit(donor, Records(donor).First(r => Same(r.Key, fill.Key)).Value, baseModel, out bent).Count > 0)
+            {
+                row.Why += " " + costume + " covers them with its " + fillWhat + ", which swings by its own cloth bones and can't come over.";
+                return;
+            }
+            var near = new Cloud(theirs[fill.Key]);
+            var into = mine.Where(m => !Same(m.Key, record) && !m.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
+                .Select(m => new { m.Key, Shared = m.Value.Count(near.Near), All = m.Value.Count })
+                .Where(m => m.All > 0 && m.Shared * 5 >= m.All * 4)   // a part of the copy it covers (80%): taking its place hides nothing that shows
+                .OrderByDescending(m => Same(m.Key, fill.Key) || Label(m.Key) == Label(fill.Key)).ThenByDescending(m => m.Shared).FirstOrDefault();
+            if (into == null || into.Shared == 0) { row.Why += " " + costume + "'s " + fillWhat + " covers them, but your copy has no part in its place."; return; }
+            row.Bring = fill.Key;
+            row.BringInto = into.Key;
+            row.Why += " " + costume + "'s " + fillWhat + " covers them: take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
+        }
+
+        // bones as body regions a player reads: LArm1 and RArm1 -> "upper arms"
+        static readonly Dictionary<string, string> Regions_ = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "clavicle", "collarbone" }, { "shoulderarm", "shoulder" }, { "shoulder", "shoulder" }, { "arm1", "upper arm" }, { "arm2", "forearm" }, { "aroll1", "upper arm" },
+            { "aroll2", "upper arm" }, { "aroll3", "forearm" }, { "aroll4", "forearm" }, { "roll1", "upper arm" }, { "roll2", "upper arm" }, { "roll3", "forearm" }, { "roll4", "forearm" },
+            { "hand", "hand" }, { "handrot", "wrist" }, { "leg1", "thigh" }, { "leg2", "shin" }, { "legdir", "hip" }, { "foot", "foot" }, { "toe", "toes" }, { "chest", "chest" },
+            { "stomach", "stomach" }, { "waist", "waist" }, { "neck", "neck" }, { "head", "head" }, { "spine", "back" }, { "trs", "body" },
+            { "thumb", "thumb" }, { "index", "finger" }, { "middle", "finger" }, { "ring", "finger" }, { "pinky", "finger" }, { "knee", "knee" },
+        };
+
+        static List<string> Regions(List<string> bones)
+        {
+            var sides = new List<KeyValuePair<string, string>>();   // region, side ("" none)
+            Func<string, string> known = n => { string r; return Regions_.TryGetValue(n, out r) ? r : Regions_.Where(x => n.ToLowerInvariant().StartsWith(x.Key)).Select(x => x.Value).FirstOrDefault(); };
+            foreach (string b in bones)
+            {
+                string side = "", region = known(b);
+                if (b.Length > 1 && (b[0] == 'L' || b[0] == 'R') && known(b.Substring(1)) != null) { side = b[0] == 'L' ? "left" : "right"; region = known(b.Substring(1)); }
+                if (region != null) sides.Add(new KeyValuePair<string, string>(region, side));   // ponytail: a bone of no body region named (ChS, LHS) counts, unnamed
+            }
+            return sides.GroupBy(s => s.Key).OrderBy(g => sides.FindIndex(s => s.Key == g.Key)).Select(g =>
+            {
+                var at = g.Select(s => s.Value).Distinct().ToList();
+                if ((at.Contains("left") && at.Contains("right")) || g.Key == "finger") return g.Key == "toes" ? "toes" : g.Key + "s";
+                return at.Contains("left") ? "left " + g.Key : at.Contains("right") ? "right " + g.Key : g.Key;
+            }).ToList();
+        }
+
+        static string Join(List<string> words) { return words.Count < 2 ? string.Join("", words) : string.Join(", ", words.Take(words.Count - 1)) + " and " + words.Last(); }
 
         // studio.json rows beside a costume's source: "a:b:c;..."
         static List<string[]> Rows(string zip, string what)

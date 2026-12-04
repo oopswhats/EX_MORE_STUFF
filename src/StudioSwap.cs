@@ -16,12 +16,18 @@ namespace ExMoreStuff
         readonly List<string> mine;
         readonly FlatButton same = new FlatButton("Same part") { AccessibleName = "Show the same part only" }, every = new FlatButton("Every part") { AccessibleName = "Show every part" };
         readonly ListBox rows = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = Theme.Well, ForeColor = Theme.Text, Font = Theme.Font(10f), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 50, IntegralHeight = false, AccessibleName = "Parts of other costumes" };
+        readonly FlatButton bring = new FlatButton("") { Visible = false };
+        readonly Label why = new Label { AutoSize = true, ForeColor = Theme.Text, Font = Theme.Font(9.5f), Margin = new Padding(0, 8, 0, 0) };   // the picked row's reason, whole
+        bool bringToo = true;
         readonly FlatButton cancel = new FlatButton("Cancel") { AccessibleName = "Cancel" }, use = new FlatButton("Use it", true) { AccessibleName = "Use the part" };
         List<Studio.Donor> donors = new List<Studio.Donor>();
         bool everyPart;
 
         /// <summary>The part picked (OK).</summary>
         public Studio.Donor Picked { get; private set; }
+
+        /// <summary>Whether the part that fills its gaps (Picked.Bring) comes along.</summary>
+        public bool BringToo { get { return bringToo && Picked != null && Picked.Bring != null; } }
 
         // a row as a screen reader says it, and as the list draws it
         sealed class Row
@@ -54,6 +60,8 @@ namespace ExMoreStuff
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var title = new Label { Text = "Take " + Studio.Label(record).ToLowerInvariant() + " from another costume", AutoSize = true, ForeColor = Theme.Text, Font = Theme.Bold(14f) };
             var sub = Note(name + "'s costumes in your game. Other fighters' parts can't fit: their bones are not " + name + "'s.");
             var filter = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Base, Margin = new Padding(0, 8, 0, 8) };
@@ -69,8 +77,14 @@ namespace ExMoreStuff
             grid.Controls.Add(sub, 0, 1);
             grid.Controls.Add(filter, 0, 2);
             grid.Controls.Add(rows, 0, 3);
-            grid.Controls.Add(note, 0, 4);
-            grid.Controls.Add(buttons, 0, 5);
+            bring.Height = 34;
+            bring.Margin = new Padding(0, 8, 0, 0);
+            bring.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            why.MaximumSize = new Size(700, 0);
+            grid.Controls.Add(why, 0, 4);
+            grid.Controls.Add(bring, 0, 5);
+            grid.Controls.Add(note, 0, 6);
+            grid.Controls.Add(buttons, 0, 7);
             Controls.Add(grid);
 
             same.Click += (s, e) => { everyPart = false; Fill(); };
@@ -80,11 +94,12 @@ namespace ExMoreStuff
             rows.DoubleClick += (s, e) => Use();
             cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             use.Click += (s, e) => Use();
+            bring.Click += (s, e) => { bringToo = !bringToo; Sync(); };
             rows.Items.Add("Reading " + name + "'s costumes...");
             Sync();
             Shown += async (s, e) =>
             {
-                try { donors = await Task.Run(() => Studio.Donors(game, fighter, source, baseModel)); }
+                try { donors = await Task.Run(() => Studio.Donors(game, fighter, source, baseModel, record)); }
                 catch (Exception ex) { rows.Items.Clear(); rows.Items.Add("They couldn't be read: " + ex.Message); return; }
                 if (!IsDisposed) Fill();
             };
@@ -101,7 +116,7 @@ namespace ExMoreStuff
 
         void Fill()
         {
-            var shown = donors.Where(d => everyPart || IsSame(d)).OrderByDescending(d => d.Fits).ThenBy(d => d.Costume).Select(d => new Row { Donor = d }).ToList();
+            var shown = donors.Where(d => everyPart || IsSame(d)).OrderByDescending(d => d.Fits).ThenBy(d => d.Gaps.Count).ThenBy(d => d.Costume).Select(d => new Row { Donor = d }).ToList();
             rows.BeginUpdate();
             rows.Items.Clear();
             foreach (Row r in shown) rows.Items.Add(r);
@@ -119,7 +134,16 @@ namespace ExMoreStuff
             use.Enabled = row != null && row.Donor.Fits;
             use.Text = row != null && row.Donor.Fits ? "Use " + row.From + "'s " + row.Name.ToLowerInvariant() : "Use it";
             use.AccessibleName = use.Text;
-            foreach (FlatButton b in new[] { same, every, use }) b.Invalidate();
+            why.Text = row != null ? row.Donor.Why : "";
+            bool can = row != null && row.Donor.Bring != null;
+            bring.Visible = can;
+            if (can)
+            {
+                bring.Text = (bringToo ? "✓ " : "") + "Also take " + row.From + "'s " + Studio.Label(row.Donor.Bring).ToLowerInvariant() + ", in place of your " + Studio.Label(row.Donor.BringInto).ToLowerInvariant();
+                bring.Primary = bringToo;
+                bring.AccessibleName = "Also take " + row.From + "'s " + Studio.Label(row.Donor.Bring) + " to fill the gaps, " + (bringToo ? "on" : "off");
+            }
+            foreach (FlatButton b in new[] { same, every, use, bring }) b.Invalidate();
         }
 
         void Use()
@@ -139,7 +163,7 @@ namespace ExMoreStuff
             var row = rows.Items[e.Index] as Row;
             var r = Rectangle.Inflate(e.Bounds, -10, -4);
             if (row == null) { TextRenderer.DrawText(e.Graphics, rows.Items[e.Index].ToString(), rows.Font, r, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter); return; }
-            Color tag = row.Donor.Fits ? Theme.GoodText : Theme.Warning;
+            Color tag = !row.Donor.Fits ? Theme.Warning : row.Donor.Gaps.Count > 0 ? Theme.Accent : Theme.GoodText;
             Font bold = Theme.Bold(10f);   // Theme's own, not disposed
             {
                 Size tagSize = TextRenderer.MeasureText(row.Donor.Tag, bold);
