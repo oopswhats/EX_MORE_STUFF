@@ -851,6 +851,7 @@ namespace ExMoreStuff
             var fill = theirs.Where(t => !Same(t.Key, row.Part) && !t.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
                 .Select(t => new { t.Key, Covers = gaps.Count(new Cloud(t.Value).Near) }).OrderByDescending(t => t.Covers).FirstOrDefault();
             bool bent;
+            List<string> fillLeft = null;
             string clash = null, from = costume, fillKey = null, fillWhat = fill != null ? Label(fill.Key).ToLowerInvariant() : null;
             List<Spot> fillSpots = null;
             if (fill == null || fill.Covers * 2 < gaps.Count) row.Why += " " + costume + " has nothing there to bring along.";
@@ -867,6 +868,7 @@ namespace ExMoreStuff
                 from = CostumeGrid.CostumeName(other.Costume);
                 fillWhat = Label(other.Part).ToLowerInvariant();
                 clash = other.Clash;
+                fillLeft = other.Gaps;
             }
             var near = new Cloud(fillSpots);
             var into = mine.Where(m => !Same(m.Key, record) && !m.Key.StartsWith("GIM", StringComparison.OrdinalIgnoreCase))
@@ -876,7 +878,8 @@ namespace ExMoreStuff
             if (into == null || into.Shared == 0) { row.Why += " " + from + "'s " + fillWhat + " covers them, but your copy has no part in its place."; row.BringFrom = 0; return; }
             row.Bring = fillKey;
             row.BringInto = into.Key;
-            row.Why += " " + from + "'s " + fillWhat + " covers them" + (clash != null ? " but shows through your " + Label(clash).ToLowerInvariant() + " in places" : "") +
+            row.Why += " " + from + "'s " + fillWhat + " covers them" + (fillLeft != null && fillLeft.Count > 0 ? " but the " + Join(fillLeft) + " stay open" : "") +
+                       (clash != null ? (fillLeft != null && fillLeft.Count > 0 ? ", and" : " but") + " shows through your " + Label(clash).ToLowerInvariant() + " in places" : "") +
                        ": take it too, in place of your " + Label(into.Key).ToLowerInvariant() + ".";
         }
 
@@ -916,6 +919,19 @@ namespace ExMoreStuff
             return gap;
         }
 
+        /// <summary>The body regions `part` of `before` covered alone that nothing drawn in `after` covers: the holes a part
+        /// hidden or swapped left, read off the model as it is.</summary>
+        public static List<string> Holes(byte[] before, string part, byte[] after)
+        {
+            List<Spot> own;
+            var was = Spots(before, true);
+            if (!was.TryGetValue(part, out own)) return new List<string>();
+            var others = new Cloud(was.Where(m => !Same(m.Key, part)).SelectMany(m => m.Value));
+            var now = new Cloud(Spots(after).SelectMany(m => m.Value));
+            return Regions(own.Where(p => !others.Near(p) && !now.Near(p) && !p.Bone.StartsWith("SCD", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList());
+        }
+
         // the part of one of the fighter's game costumes (`source`'s aside: its own part is what's there) that covers `open`
         // and fits: one that doesn't show through what stays on (`kept`) first, then skin before clothes (bare feet for
         // shoes hidden), then the one covering the most, then the smallest (it brings the least else along); null when
@@ -924,8 +940,9 @@ namespace ExMoreStuff
         {
             Donor fill = null;
             spots = null;
-            Tuple<int, int, int, int> best = null;
+            Tuple<int, int, int, int, int> best = null;
             var gapsAt = new Cloud(open);
+            var bones = open.GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList();
             var on = new Cloud(kept);
             var axes = kept.Concat(open).GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).ToDictionary(g => g.Key, g => new Axis(g.ToList()));
             foreach (int c in Owned(game, fighter).Where(c => c != source))
@@ -943,13 +960,17 @@ namespace ExMoreStuff
                     if (CostumeCheck.Fit(donor, r.Value, baseModel, out bent).Count > 0) continue;
                     bool skin = System.Text.RegularExpressions.Regex.IsMatch(Label(r.Key) + " " + string.Join(" ", RecordMaterials(donor, r.Value).Select(Label)), "skin|body|leg|feet|foot|bare", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     string clash = Clash(theirs[r.Key], gapsAt, on, axes);
-                    var score = Tuple.Create(clash == null ? 1 : 0, skin ? 1 : 0, covers, -theirs[r.Key].Count);
-                    if (best != null && Comparer<Tuple<int, int, int, int>>.Default.Compare(score, best) <= 0) continue;
+                    var near = new Cloud(theirs[r.Key]);
+                    var left = Regions(open.Where(p => !near.Near(p)).GroupBy(p => p.Bone).Where(g => g.Count() >= GapPoints).Select(g => g.Key).ToList());
+                    var score = Tuple.Create(clash == null ? 1 : 0, left.Count == 0 ? 1 : 0, skin ? 1 : 0, covers, -theirs[r.Key].Count);
+                    if (best != null && Comparer<Tuple<int, int, int, int, int>>.Default.Compare(score, best) <= 0) continue;
                     best = score;
                     spots = theirs[r.Key];
-                    fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits", Clash = clash,
-                                       Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers them" +
-                                             (clash != null ? ", but it shows through your " + Label(clash).ToLowerInvariant() + " in places; none covers them without." : ".") };
+                    fill = new Donor { Costume = c, Part = r.Key, Materials = RecordMaterials(donor, r.Value), Fits = true, Tag = bent ? "Fits, bent to " + Fighters.Name(fighter) : "Fits", Clash = clash, Gaps = left,
+                                       Why = CostumeGrid.CostumeName(c) + "'s " + Label(r.Key).ToLowerInvariant() + " covers " +
+                                             (left.Count > 0 ? "the " + Join(Regions(bones).Except(left).ToList()) + ", not the " + Join(left) : "them") +
+                                             (clash != null ? ", and it shows through your " + Label(clash).ToLowerInvariant() + " in places" : "") +
+                                             (clash != null || left.Count > 0 ? "; nothing in your costumes covers them all cleanly." : ".") };
                 }
             }
             return fill;
