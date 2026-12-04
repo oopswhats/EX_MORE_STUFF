@@ -616,12 +616,14 @@ namespace ExMoreStuff
             return stages;
         }
 
-        /// <summary>A stage mod's picture when it brings none: drawn from its zip (or folder) once, kept with its preview
-        /// pictures (PerfTest.PreviewFolder) and drawn again when the zip changes. Null when there's no stage in it.</summary>
+        /// <summary>A stage mod's picture when it brings none: drawn from its zip (or folder) once the player says yes
+        /// (MainForm.AskToDraw; user 2026-12-04: "only for the rare case and prompt the user before it happens"), kept with
+        /// its preview pictures (PerfTest.PreviewFolder) and drawn again when the zip changes. Null when there's no stage in it.</summary>
         public static byte[] KeptPicture(string game, string package, string code)
         {
-            string kept = Path.Combine(PerfTest.PreviewFolder(package), "drawn.png");
-            if (File.Exists(kept) && File.GetLastWriteTimeUtc(kept) >= File.GetLastWriteTimeUtc(package)) return File.ReadAllBytes(kept);
+            byte[] drawn = Drawn(package);
+            if (drawn != null) return drawn;
+            string kept = KeptPath(package);
             var stages = Find(game, package);
             var stage = stages.FirstOrDefault(st => st.Item1 == code) ?? stages.FirstOrDefault();
             if (stage == null) return null;
@@ -633,6 +635,27 @@ namespace ExMoreStuff
                 File.WriteAllBytes(kept, data.ToArray());
                 return data.ToArray();
             }
+        }
+
+        static string KeptPath(string package) { return Path.Combine(PerfTest.PreviewFolder(package), "drawn.png"); }
+
+        static string NoPath(string package) { return Path.Combine(PerfTest.PreviewFolder(package), "not drawn.txt"); }
+
+        // a file of its preview folder made since its zip last changed
+        static bool Current(string file, string package) { return File.Exists(file) && File.GetLastWriteTimeUtc(file) >= File.GetLastWriteTimeUtc(package); }
+
+        /// <summary>The picture drawn for a stage mod before, while its zip hasn't changed since; else null (nothing is drawn here).</summary>
+        public static byte[] Drawn(string package) { string kept = KeptPath(package); return Current(kept, package) ? File.ReadAllBytes(kept) : null; }
+
+        /// <summary>Whether the player said no to drawing its picture (asked again once its zip changes).</summary>
+        public static bool Declined(string package) { return Current(NoPath(package), package); }
+
+        /// <summary>The player said no to drawing its picture.</summary>
+        public static void Decline(string package)
+        {
+            string no = NoPath(package);
+            Directory.CreateDirectory(Path.GetDirectoryName(no));
+            File.WriteAllText(no, "No picture drawn for this stage: the player said no (asked again when its zip changes).\r\n");
         }
 
         // the entries of a stage file (an #EMB container, compressed in an #EMZ or not), by name whatever the case

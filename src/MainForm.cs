@@ -749,6 +749,7 @@ namespace ExMoreStuff
             guideView.Visible = inTool && openTool == "guide";
             if (!musicView.Visible) musicPage.StopPlaying();
             stagesPage.Visible = tab == stagesTab;
+            if (stagesPage.Visible && undrawn.Count > 0) drawAsk.Start();   // stages without a picture: asked now (AskToDraw)
             musicTabPage.Visible = tab == musicTab && !inTool;
             communityPage.Visible = tab == communityTab;
             aboutPage.Visible = tab == settingsTab && !inTool;
@@ -2027,6 +2028,7 @@ namespace ExMoreStuff
                     string folder = Game.FolderFor(game, item);
                     Installed own = installed.FirstOrDefault(r => r.Item.Key == item.Key) ?? RemovedRecord(item.Key);
                     string package = own != null ? own.Package : null;
+                    bool undrawn = false;
                     image = await Task.Run(() =>
                     {
                         byte[] bytes = catalogBytes;
@@ -2035,15 +2037,71 @@ namespace ExMoreStuff
                             foreach (string name in Installer.PictureNames(item))
                                 if (File.Exists(Path.Combine(folder, name))) { bytes = File.ReadAllBytes(Path.Combine(folder, name)); break; }
                             if (bytes == null && package != null) bytes = Installer.PackagePicture(package, item);
-                            if (bytes == null && package != null && item.IsStage) bytes = StageRender.KeptPicture(game, package, item.Code);   // none of its own: drawn
+                            // a stage with none of its own: the one drawn for it, or it's drawn once the player says yes (AskToDraw)
+                            if (bytes == null && package != null && item.IsStage)
+                            {
+                                bytes = StageRender.Drawn(package);
+                                undrawn = bytes == null && !StageRender.Declined(package);
+                            }
                         }
                         return bytes != null ? Pictures.Read(bytes) : null;
                     });
                     if (image != null) pictures[item.Key] = image;
+                    if (undrawn) WantDrawn(item, package, CardName(item, own));
                 }
                 catch (Exception) { }
             }
             return image;
+        }
+
+        // Stage mods without a picture (rare: GameBanana's come with the mod page's), drawn from their files only after the
+        // player says yes (user 2026-12-04: "only for the rare case and prompt the user before it happens"): asked once for
+        // all of them, on the Stages page with nothing else open; a no is kept until the stage's zip changes
+        readonly Dictionary<string, Tuple<Item, string, string>> undrawn = new Dictionary<string, Tuple<Item, string, string>>();   // key: item, zip, name
+        readonly Timer drawAsk = new Timer { Interval = 600 };
+        bool askingToDraw;
+
+        void WantDrawn(Item item, string package, string name)
+        {
+            undrawn[item.Key] = Tuple.Create(item, package, name);
+            drawAsk.Stop();
+            drawAsk.Tick -= AskToDraw;
+            drawAsk.Tick += AskToDraw;
+            drawAsk.Start();
+        }
+
+        async void AskToDraw(object sender, EventArgs e)
+        {
+            if (undrawn.Count == 0 || !stagesPage.Visible) { drawAsk.Stop(); return; }   // asked when the Stages page shows again
+            if (askingToDraw || locked || ActiveForm != this) return;   // a question or work under way, or the window not in front: a moment later
+            drawAsk.Stop();
+            askingToDraw = true;
+            var list = undrawn.Values.ToList();
+            undrawn.Clear();
+            try
+            {
+                bool one = list.Count == 1;
+                string names = Studio.Join(list.Select(s => s.Item3).ToList());
+                bool yes = Dialog.Ask(this, one ? "Draw a picture for " + names + "?" : "Draw pictures for " + list.Count + " stages?",
+                    (one ? names + " came without a picture. EX More Stuff can draw one from the stage's own files. It takes about a second."
+                         : names + " came without a picture. EX More Stuff can draw one from each stage's own files, about a second each.") +
+                    "\n\nIf you say no, it won't ask again for " + (one ? "this stage" : "these stages") + ".",
+                    one ? "Draw it" : "Draw them", "No");
+                if (!yes)
+                {
+                    foreach (var s in list) try { StageRender.Decline(s.Item2); } catch (Exception) { }
+                    return;
+                }
+                UpdateStatus("Drawing " + (one ? "a stage picture" : list.Count + " stage pictures") + "...");
+                int drawn = 0;
+                foreach (var s in list)
+                    try { if (await Task.Run(() => StageRender.KeptPicture(game, s.Item2, s.Item1.Code)) != null) drawn++; } catch (Exception) { }
+                if (IsDisposed) return;
+                BuildStages();   // the cards read their pictures again: the drawn ones now
+                UpdateStatus(drawn == list.Count ? (one ? "Drew " + names + "'s picture" : "Drew " + drawn + " stage pictures")
+                                                 : "Drew " + drawn + " of " + list.Count + " stage pictures (the others couldn't be drawn)");
+            }
+            finally { askingToDraw = false; }
         }
 
         // Whenever nothing is running, the status line also says the program can simply be closed.
