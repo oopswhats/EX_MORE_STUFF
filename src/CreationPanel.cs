@@ -323,7 +323,7 @@ namespace ExMoreStuff
         {
             string fighter = record.Item.Fighter;
             if (!CostumePose.WearsGimmicks(fighter)) return true;
-            return Dialog.Ask(this, "Draw " + Fighters.Name(fighter) + "'s gimmick parts?", "Draw them for most costumes: they're part of what " +
+            return Dialog.AskYesFirst(this, "Draw " + Fighters.Name(fighter) + "'s gimmick parts?", "Draw them for most costumes: they're part of what " +
                 Fighters.Name(fighter) + " wears in a fight. Leave them out when this costume has its own in their place, so the stock ones don't show over them.",
                 "Draw them", "Leave them out");
         }

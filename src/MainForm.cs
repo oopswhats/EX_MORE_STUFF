@@ -876,12 +876,12 @@ namespace ExMoreStuff
         }
 
         // A custom stage or costume flagged for its size (Weight), picked to stand in for one of the game's: asked once
-        // more (the safe choice is not to); nothing is ever stopped by its size alone.
+        // more. Put it in (the default, Enter) goes ahead; nothing is ever stopped by its size alone.
         bool StandInAnyway(Item item)
         {
             Installed record = item == null ? null : installed.FirstOrDefault(r => r.Item.Key == item.Key);
             string warning = record == null ? null : Weight.InGame(game, item, Weight.Name(record));
-            return warning == null || Dialog.Ask(this, "Put it in anyway?", warning, "Put it in");
+            return warning == null || Dialog.AskYesFirst(this, "Put it in anyway?", warning, "Put it in", "Cancel");
         }
 
         // Renames of items that stay installed.
@@ -2143,7 +2143,7 @@ namespace ExMoreStuff
                 string warning = string.IsNullOrEmpty(off.Package) ? null : Weight.InZip(off.Package, item, Weight.Name(off));
                 if (warning == null) continue;
                 before.Add(item.Key);
-                if (Dialog.Ask(this, "Put it in anyway?", warning, "Put it in")) continue;
+                if (Dialog.AskYesFirst(this, "Put it in anyway?", warning, "Put it in", "Leave it off")) continue;
                 changes.Remove(item);
                 wanted.Remove(item.Key);
             }

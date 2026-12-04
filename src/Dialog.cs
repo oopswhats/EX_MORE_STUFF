@@ -15,7 +15,7 @@ namespace ExMoreStuff
         readonly FlatButton[] buttons;
         int picked;
 
-        Dialog(string title, string text, bool problem, string[] choices, Color? danger)
+        Dialog(string title, string text, bool problem, string[] choices, Color? danger, int start = 0)
         {
             Text = Program.Title;
             Font = Theme.Font(9.5f);
@@ -78,7 +78,7 @@ namespace ExMoreStuff
             if (about != null) layout.Controls.Add(about);
             layout.Controls.Add(row);
             Controls.Add(layout);
-            ActiveControl = buttons[0];
+            ActiveControl = buttons[Math.Max(0, Math.Min(buttons.Length - 1, start))];
         }
 
         void Pick(int index) { picked = index; DialogResult = DialogResult.OK; }
@@ -101,9 +101,9 @@ namespace ExMoreStuff
             return base.ProcessCmdKey(ref msg, keys);
         }
 
-        static int Run(Control owner, string title, string text, bool problem, Color? danger, string[] choices)
+        static int Run(Control owner, string title, string text, bool problem, Color? danger, string[] choices, int start = 0)
         {
-            using (var dialog = new Dialog(title, text, problem, choices, danger))
+            using (var dialog = new Dialog(title, text, problem, choices, danger, start))
             {
                 Form form = owner == null ? null : owner.FindForm();
                 if (form != null && form.Visible) dialog.ShowDialog(form);
@@ -124,6 +124,13 @@ namespace ExMoreStuff
         public static bool Ask(Control owner, string title, string text, string yes, string no = "Cancel", bool danger = false)
         {
             return Choose(owner, title, text, danger, no, yes) == 1;
+        }
+
+        /// <summary>A question most answer with `yes`, as the message box it took the place of had it: the focus starts on
+        /// `yes`, so Enter says yes; Escape and the X still say `no`.</summary>
+        public static bool AskYesFirst(Control owner, string title, string text, string yes, string no)
+        {
+            return Run(owner, title, text, false, null, new[] { no, yes }, 1) == 1;
         }
 
         /// <summary>Something to read before going on (a report, or why something stopped where no page shows it): one OK.
