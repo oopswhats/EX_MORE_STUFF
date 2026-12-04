@@ -127,13 +127,14 @@ namespace ExMoreStuff
             BackColor = Theme.Base;
             AutoScaleMode = AutoScaleMode.None;   // the layout scales itself (Dpi.S)
             Size = new Size(S(1000), S(800));
-            // a screen shorter than that for programs (150% scaling on a 1080p screen: 1280 x 720): as tall as fits,
-            // the pages scroll
-            int room = Screen.FromPoint(Cursor.Position).WorkingArea.Height;
-            if (Height > room) Height = Math.Max(520, room);
+            // a screen smaller than that for programs (150% scaling on a 1080p screen: 1280 x 720 at 100%): as large as
+            // fits, the pages scroll
+            Rectangle room = Screen.FromPoint(Cursor.Position).WorkingArea;
+            if (Height > room.Height) Height = Math.Max(S(520), room.Height);
+            if (Width > room.Width) Width = room.Width;
             // resizable (redesign phase 1): the pages lay themselves out again at the new size
             FormBorderStyle = FormBorderStyle.Sizable;
-            MinimumSize = new Size(S(940), S(600));
+            MinimumSize = new Size(Math.Min(S(940), room.Width), Math.Min(S(600), room.Height));
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
