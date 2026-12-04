@@ -835,6 +835,7 @@ namespace ExMoreStuff
             if (IsDisposed) return;
             SetEnabled(true);
             ShowColor();
+            Sync();   // the color buttons' "edited" go with the changes saved
             if (problem != null) { info.ForeColor = Theme.Warning; info.Text = "It wasn't saved: " + problem; return; }
             Saved = true;
             info.Text = done.Count + " file" + (done.Count == 1 ? "" : "s") + " saved into its package" + (edit.InGame ? " and the game" : "") + ". Make its color pictures again to show the new look";
