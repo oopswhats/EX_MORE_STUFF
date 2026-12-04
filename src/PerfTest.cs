@@ -467,8 +467,14 @@ namespace ExMoreStuff
         internal static CostumeRender.Costume Costume(string game, Item item, string docked)
         {
             string stem = item.Fighter + "_" + item.Slot.ToString("D2");
-            var have = docked != null ? ZipCostume(docked, item) : Read(CostumeSwaps.CostumeFiles(game, item.Fighter, item.Slot));
+            var have = CostumeParts(game, item, docked);
             return new CostumeRender.Costume(game, stem, name => { byte[] b; return have.TryGetValue(name.Substring(stem.Length), out b) ? b : null; });
+        }
+
+        /// <summary>An installed custom costume's files (a docked one's: from `docked`, its zip) by what follows its prefix.</summary>
+        internal static Dictionary<string, byte[]> CostumeParts(string game, Item item, string docked)
+        {
+            return docked != null ? ZipCostume(docked, item) : Read(CostumeSwaps.CostumeFiles(game, item.Fighter, item.Slot));
         }
 
         /// <summary>Color packs drawn: each the costume's files with the pack's as color 1. Null when one can't be (why: the
