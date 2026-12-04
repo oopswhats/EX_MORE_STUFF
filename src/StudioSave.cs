@@ -117,6 +117,14 @@ namespace ExMoreStuff
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     target = dialog.FileName;
                 }
+            else
+            {
+                // a mod in the same costume slot comes out when this goes in (Installer.InstallPackage): asked first, as
+                // Add from file asks
+                Installed there = Installer.Load(game).FirstOrDefault(r => r.Item.Key == record.Item.Key && !string.Equals(r.Package, record.Package, StringComparison.OrdinalIgnoreCase));
+                if (there != null && !Dialog.Ask(this, Weight.Name(there) + " is in costume " + record.Item.Slot.ToString("D2") + " of " + Fighters.Name(record.Item.Fighter),
+                                                 "Putting " + Weight.Name(record) + " in takes " + Weight.Name(there) + " out of the game.", "Replace", "Keep it")) return;
+            }
             install.Enabled = zip.Enabled = keep.Enabled = false;
             string problem = null;
             try
