@@ -355,8 +355,20 @@ namespace ExMoreStuff
                 if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It couldn't be taken: " + t.Exception.GetBaseException().Message; return; }
                 foreach (int c in colors) { edit.SetCol(c, cols[c]); edit.SetEmm(c, emms[c]); }
                 if (t.Result != null) edit.Set(".nml.emb", t.Result);
-                SetModel(trim.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), hidden.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), ShowParts, true);
+                // a part taken over one taken before: that one's materials out, or the game finds more than the model takes
+                SetModel(trim.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), hidden.Where(p => !places.Any(r => Same(Studio.RecordOf(emo, p), r))).ToList(), () => { TidyMaterials(); ShowParts(); }, true);
             }));
+        }
+
+        // every color's materials down to the game costume's and what the model draws with (a taken part's, gone again)
+        void TidyMaterials()
+        {
+            byte[] now = edit.Get(".obj.emo");
+            foreach (int c in Enumerable.Range(1, 10).Where(c => edit.Emm(c) != null))
+            {
+                byte[] stock = SourceFile("_" + c.ToString("D2") + ".obj.emm", firstEmm, c);
+                if (stock != null) edit.SetEmm(c, Studio.Tidy(edit.Emm(c), stock, now));
+            }
         }
 
         // the part as the game's costume it was copied from has it: its pixels on every color in scope, shown again
@@ -370,16 +382,7 @@ namespace ExMoreStuff
             if (Base() != null && Studio.Swaps(edit.Package).Any(s => Same(s.Part, record)))
             {
                 Studio.Untake(edit.Package, record);
-                SetModel(Studio.Trimmed(emo, Base()), Hidden(emo), () =>
-                {
-                    byte[] now = edit.Get(".obj.emo");
-                    foreach (int c in Enumerable.Range(1, 10).Where(c => edit.Emm(c) != null))
-                    {
-                        byte[] stock = SourceFile("_" + c.ToString("D2") + ".obj.emm", firstEmm, c);
-                        if (stock != null) edit.SetEmm(c, Studio.Tidy(edit.Emm(c), stock, now));
-                    }
-                    ShowParts();
-                }, true);
+                SetModel(Studio.Trimmed(emo, Base()), Hidden(emo), () => { TidyMaterials(); ShowParts(); }, true);
                 return;
             }
             if (Base() != null && (Studio.Trimmed(emo, Base()).Any(p => Same(p, part)) || Studio.IsHidden(emo, part)))
