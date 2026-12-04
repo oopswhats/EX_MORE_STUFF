@@ -21,9 +21,13 @@ namespace ExMoreStuff
         readonly ValueSlider keep = new ValueSlider { Maximum = 100, Step = 5, Value = 80, Height = 28, AccessibleName = "Keep folds and shading" };
         readonly Label keepText = Small("");
         readonly FlatButton hidePart = new FlatButton("Hide it") { AccessibleName = "Hide the part" }, putBack = new FlatButton("Put it back") { AccessibleName = "Put the part back as the game's costume has it" };
+        readonly FlatButton glowColor = new FlatButton("Glow color...") { AccessibleName = "Glow color" };
+        readonly ValueSlider glowStrength = new ValueSlider { Maximum = 30, Height = 28, AccessibleName = "Glow strength, 0 is off" };
+        readonly Label glowText = Small("");
         List<string> partNames = new List<string>();
-        bool everyColor;
+        bool everyColor, quietGlow;
         byte[] firstModel;   // the model as opened, for a part shown again when the game's costume isn't known
+        readonly Dictionary<int, byte[]> firstCol = new Dictionary<int, byte[]>(), firstEmm = new Dictionary<int, byte[]>();   // the colors as opened, likewise
 
         string Fighter { get { return stem.Substring(0, 3).ToUpperInvariant(); } }
         string Part { get { return partList.SelectedIndex >= 0 && partList.SelectedIndex < partNames.Count ? partNames[partList.SelectedIndex] : null; } }
@@ -54,6 +58,9 @@ namespace ExMoreStuff
             row(partColor, 2);
             row(heading("Keep folds and shading"), 1); keepText.TextAlign = ContentAlignment.TopRight; keepText.Margin = new Padding(0, 10, 0, 2); row(keepText, 1);
             row(keep, 2);
+            row(heading("Glow"), 1); glowText.TextAlign = ContentAlignment.TopRight; glowText.Margin = new Padding(0, 10, 0, 2); row(glowText, 1);
+            glowColor.Height = 36;
+            row(glowStrength, 1); row(glowColor, 1);
             row(heading("Shape"), 2);
             row(hidePart, 1); row(putBack, 1);
             var note = Small("Hiding only changes the look: hits still land where the fighter's body is, as on the Original.");
@@ -69,6 +76,9 @@ namespace ExMoreStuff
             partColor.Click += (s, e) => TurnPart();
             hidePart.Click += (s, e) => HidePart();
             putBack.Click += (s, e) => PutPartBack();
+            glowStrength.ValueChanged += () => { SyncGlowText(); if (!quietGlow) SetGlow(Color.Empty); };
+            glowColor.Click += (s, e) => PickGlow();
+            tips.SetToolTip(glowStrength, "How strongly the part glows (the game's own glowing material, as C.Viper's neon lines); 0 is off");
             tips.SetToolTip(partColor, "Pick the color the part turns to; its folds and shading stay as the slider below says");
             tips.SetToolTip(keep, "100%: every fold and shadow as it was. Lower: a flatter color");
             tips.SetToolTip(putBack, "The part as the game's costume this was copied from has it: its colors, shown again");
@@ -80,7 +90,11 @@ namespace ExMoreStuff
             if (edit == null || costume == null) return;
             byte[] emo = edit.Get(".obj.emo");
             if (emo == null) return;
-            if (firstModel == null) firstModel = emo;
+            if (firstModel == null)
+            {
+                firstModel = emo;
+                for (int c = 1; c <= 10; c++) { firstCol[c] = edit.Col(c); firstEmm[c] = edit.Emm(c); }
+            }
             string kept = Part;
             partNames = Studio.Parts(emo, Fighter);
             partList.BeginUpdate();
@@ -110,9 +124,16 @@ namespace ExMoreStuff
             hidePart.Text = hidden ? "Show it" : "Hide it";
             hidePart.AccessibleName = (hidden ? "Show " : "Hide ") + (part ?? "the part");
             putBack.Text = "Put it back";
-            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart }) c.Enabled = on;
+            Color glow; double strength;
+            Studio.Glow(on ? edit.Emm(Own) : null, part, out glow, out strength);
+            quietGlow = true;
+            glowStrength.Value = (int)Math.Round(strength * 10);
+            quietGlow = false;
+            SyncGlowText();
+            glowColor.Fill = glow != Color.Empty ? glow : (Color?)null;
+            foreach (Control c in new Control[] { oneColor, allColors, partColor, keep, hidePart, glowStrength, glowColor }) c.Enabled = on;
             putBack.Enabled = on && source > 0;
-            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor }) b.Invalidate();
+            foreach (FlatButton b in new[] { oneColor, allColors, hidePart, putBack, partColor, glowColor }) b.Invalidate();
         }
 
         // a click on the fighter: its part picked
@@ -189,12 +210,90 @@ namespace ExMoreStuff
             if (part == null || source == 0) return;
             var files = CostumeSwaps.CostumeFiles(game, Fighter, source);
             byte[] emo = edit.Get(".obj.emo");
-            string col;
+            string col, emm;
             foreach (int c in Scope)
+            {
                 if (files.TryGetValue("_" + c.ToString("D2") + ".col.emb", out col))
                     edit.SetCol(c, Studio.PutBack(edit.Col(c), File.ReadAllBytes(col), emo, Fighter, part));
+                if (files.TryGetValue("_" + c.ToString("D2") + ".obj.emm", out emm))
+                    edit.SetEmm(c, Studio.NotGlowing(edit.Emm(c), File.ReadAllBytes(emm), part));
+            }
             if (Studio.IsHidden(emo, part)) edit.Set(".obj.emo", Studio.Hidden(emo, part, false, SourceModel() ?? firstModel));
             Remodel();
+        }
+
+        void SyncGlowText() { glowText.Text = glowStrength.Value == 0 ? "off" : (glowStrength.Value / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); }
+
+        // the game costume's file (`suffix` after the stem) it was copied from, else the costume's as opened
+        byte[] SourceFile(string suffix, Dictionary<int, byte[]> first, int c)
+        {
+            string path;
+            if (Source > 0 && CostumeSwaps.CostumeFiles(game, Fighter, Source).TryGetValue(suffix, out path)) return File.ReadAllBytes(path);
+            byte[] b;
+            return first.TryGetValue(c, out b) ? b : null;
+        }
+
+        // The part glowing at the slider's strength in `color` (Empty: the color it glows in, or its own), on every color in
+        // scope; 0 puts its material back. Its alpha (the glow's mask) changes only when it starts or stops glowing.
+        void SetGlow(Color color)
+        {
+            string part = Part, fighter = Fighter;
+            if (part == null || !Editable) return;
+            double strength = glowStrength.Value / 10.0;
+            byte[] emo = edit.Get(".obj.emo");
+            var alpha = new Dictionary<int, byte[]>();   // colors whose alpha changes -> the source's .col.emb (null: full)
+            try
+            {
+                foreach (int c in Scope)
+                {
+                    byte[] emm = edit.Emm(c);
+                    bool was = Studio.IsGlowing(emm, part);
+                    if (strength > 0)
+                    {
+                        Color use = color, now; double s;
+                        Studio.Glow(emm, part, out now, out s);
+                        if (use == Color.Empty) use = now != Color.Empty ? now : Studio.MainColor(edit.Col(c), emo, fighter, part);
+                        edit.SetEmm(c, Studio.Glowing(game, emm, part, use, strength));
+                        if (!was) alpha[c] = null;
+                    }
+                    else if (was)
+                    {
+                        string suffix = "_" + c.ToString("D2");
+                        edit.SetEmm(c, Studio.NotGlowing(emm, SourceFile(suffix + ".obj.emm", firstEmm, c), part));
+                        alpha[c] = SourceFile(suffix + ".col.emb", firstCol, c);
+                    }
+                }
+            }
+            catch (Exception ex) { info.ForeColor = Theme.Warning; info.Text = "It can't glow: " + ex.Message; return; }
+            Changed();
+            if (alpha.Count == 0) { SyncPart(); SyncEdits(); return; }
+            SetEnabled(false);
+            info.ForeColor = Theme.Muted;
+            info.Text = (strength > 0 ? "Lighting " : "Putting out ") + Pretty(part) + "...";
+            var cols = alpha.Keys.ToDictionary(c => c, c => edit.Col(c));
+            Task.Run(() => alpha.ToDictionary(p => p.Key, p => Studio.GlowAlpha(cols[p.Key], emo, fighter, part, p.Value))).ContinueWith(t => OnWindow(() =>
+            {
+                SetEnabled(true);
+                if (t.Exception != null) { info.ForeColor = Theme.Warning; info.Text = "It can't glow: " + t.Exception.GetBaseException().Message; return; }
+                foreach (var p in t.Result) edit.SetCol(p.Key, p.Value);
+                SyncPart();
+                Changed();
+            }));
+        }
+
+        void PickGlow()
+        {
+            string part = Part;
+            if (part == null || !Editable) return;
+            Color now; double s;
+            Studio.Glow(edit.Emm(Own), part, out now, out s);
+            if (now == Color.Empty) now = Studio.MainColor(edit.Col(Own), edit.Get(".obj.emo"), Fighter, part);
+            using (var picker = new ColorPicker(now, Pretty(part) + "'s glow"))
+            {
+                if (!picker.Pick(glowColor)) return;
+                if (glowStrength.Value == 0) { quietGlow = true; glowStrength.Value = 12; quietGlow = false; SyncGlowText(); }
+                SetGlow(picker.Color);
+            }
         }
 
         byte[] SourceModel()

@@ -196,6 +196,124 @@ namespace ExMoreStuff
             return col;
         }
 
+        // ---------- glow ----------
+
+        // C.Viper costume 3's neon line (Emission_W: unlit, its texture's alpha the glow's strength; Glare 1: the game's
+        // bloom picks it up), as lab make_cammy_neon.py gives Cammy's: the game's own glowing material, nothing new
+        const string GlowFile = "AGL_03_01.obj.emm", GlowMaterial = "LINE_PINK";
+
+        // an .obj.emm's materials as blocks (name, shader, parameters), and what comes before their table
+        static List<KeyValuePair<string, byte[]>> Blocks(byte[] emm, out byte[] header)
+        {
+            int b = BitConverter.ToInt32(emm, 0x0C);
+            header = emm.Take(b).ToArray();
+            var blocks = new List<KeyValuePair<string, byte[]>>();
+            for (int i = 0; i < BitConverter.ToInt32(emm, b); i++)
+            {
+                int m = b + BitConverter.ToInt32(emm, b + 4 + 4 * i), end = m;
+                while (end < m + 32 && emm[end] != 0) end++;
+                blocks.Add(new KeyValuePair<string, byte[]>(Encoding.GetEncoding(28591).GetString(emm, m, end - m), emm.Skip(m).Take(68 + 40 * BitConverter.ToUInt16(emm, m + 64)).ToArray()));
+            }
+            return blocks;
+        }
+
+        static byte[] Emm(byte[] header, List<KeyValuePair<string, byte[]>> blocks)
+        {
+            using (var m = new MemoryStream())
+            using (var w = new BinaryWriter(m))
+            {
+                w.Write(header);
+                w.Write(blocks.Count);
+                int at = 4 + 4 * blocks.Count;
+                foreach (var b in blocks) { w.Write(at); at += b.Value.Length; }
+                foreach (var b in blocks) w.Write(b.Value);
+                return m.ToArray();
+            }
+        }
+
+        static byte[] Block(byte[] emm, string part)
+        {
+            byte[] header;
+            return Blocks(emm, out header).Where(b => Same(b.Key, part)).Select(b => b.Value).FirstOrDefault();
+        }
+
+        /// <summary>Whether the part glows in this color (its material's shader is an Emission one).</summary>
+        public static bool IsGlowing(byte[] emm, string part)
+        {
+            byte[] b = emm != null ? Block(emm, part) : null;
+            return b != null && Encoding.ASCII.GetString(b, 32, 32).StartsWith("Emission", StringComparison.Ordinal);
+        }
+
+        /// <summary>The glow's color and strength of a glowing part (its material's MatScale1), else the part's own.</summary>
+        public static void Glow(byte[] emm, string part, out Color color, out double strength)
+        {
+            color = Color.Empty; strength = 0;
+            var mat = IsGlowing(emm, part) ? CostumeEdit.Materials(emm).FirstOrDefault(m => Same(m.Name, part)) : null;
+            if (mat == null) return;
+            Func<string, double> get = n => mat.Params.Where(p => p.Name == n).Select(p => p.Value).FirstOrDefault();
+            color = Color.FromArgb(Byte(get("MatScale1X") / 1.4 * 255), Byte(get("MatScale1Y") / 1.4 * 255), Byte(get("MatScale1Z") / 1.4 * 255));
+            strength = get("MatScale1W");
+        }
+
+        /// <summary>A color's .obj.emm with the part glowing in `color` at `strength` (C.Viper's neon line material under
+        /// the part's name: Emission_PS draws the texture times 1 + alpha x (MatScale1.rgb x MatScale1.w - 1)).</summary>
+        public static byte[] Glowing(string game, byte[] emm, string part, Color color, double strength)
+        {
+            string path = SkinImport.GameFile(game, "AGL", GlowFile);
+            if (path == null) throw new FileNotFoundException("C.Viper's " + GlowFile + " (the game's glowing material) wasn't found");
+            byte[] template = Block(File.ReadAllBytes(path), GlowMaterial);
+            if (template == null) throw new InvalidDataException(GlowFile + " has no " + GlowMaterial);
+            byte[] block = (byte[])template.Clone();
+            Array.Clear(block, 0, 32);
+            byte[] name = Encoding.GetEncoding(28591).GetBytes(part);
+            Buffer.BlockCopy(name, 0, block, 0, Math.Min(31, name.Length));
+            double[] scale = { color.R / 255.0 * 1.4, color.G / 255.0 * 1.4, color.B / 255.0 * 1.4, strength };
+            for (int k = 0; k < BitConverter.ToUInt16(block, 64); k++)
+            {
+                int p = 68 + 40 * k;
+                string key = Encoding.ASCII.GetString(block, p, 32).TrimEnd('\0');
+                if (key.StartsWith("MatScale1") && key.Length == 10) Buffer.BlockCopy(BitConverter.GetBytes((float)scale["XYZW".IndexOf(key[9])]), 0, block, p + 36, 4);
+            }
+            return WithBlock(emm, part, block);
+        }
+
+        /// <summary>A color's .obj.emm with the part's material as `source` (the game costume's .obj.emm) has it.</summary>
+        public static byte[] NotGlowing(byte[] emm, byte[] source, string part)
+        {
+            byte[] block = source != null ? Block(source, part) : null;
+            return block != null ? WithBlock(emm, part, block) : emm;
+        }
+
+        static byte[] WithBlock(byte[] emm, string part, byte[] block)
+        {
+            byte[] header;
+            var blocks = Blocks(emm, out header);
+            int at = blocks.FindIndex(b => Same(b.Key, part));
+            if (at < 0) return emm;   // a color without the part's material draws it white anyway; nothing added (EMM>CAP)
+            blocks[at] = new KeyValuePair<string, byte[]>(blocks[at].Key, block);
+            return Emm(header, blocks);
+        }
+
+        /// <summary>A color's .col.emb with the part's alpha (the glow's strength under Emission_PS) full, or (`source`, the
+        /// game costume's .col.emb) as it was.</summary>
+        public static byte[] GlowAlpha(byte[] col, byte[] emo, string fighter, string part, byte[] source)
+        {
+            var textures = CostumeEdit.Textures(col);
+            var stock = source != null ? CostumeEdit.Textures(source) : null;
+            foreach (int t in TexturesOf(emo, fighter, part).Where(t => t < textures.Count))
+            {
+                int w = 0, h = 0, sw = 0, sh = 0;
+                string format = CostumeEdit.Format(textures[t]);
+                byte[] px = format != null ? GameArt.DecodePixels(textures[t], out w, out h) : null;
+                byte[] from = stock != null && t < stock.Count && CostumeEdit.Format(stock[t]) != null ? GameArt.DecodePixels(stock[t], out sw, out sh) : null;
+                if (px == null || (stock != null && (from == null || sw != w || sh != h))) continue;
+                byte[] area = Area(emo, fighter, part, t, w, h);
+                for (int i = 0; i < area.Length; i++) if (area[i] != 0) px[i * 4 + 3] = from != null ? from[i * 4 + 3] : (byte)255;
+                col = CostumeEdit.WithTexture(col, t, CostumeEdit.Dds(px, w, h, format, CostumeEdit.Mips(textures[t])));
+            }
+            return col;
+        }
+
         // ---------- hiding a part ----------
 
         // every submesh of the model, GIM props too: where its index list is and how long, and its material
