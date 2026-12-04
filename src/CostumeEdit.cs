@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -45,7 +46,11 @@ namespace ExMoreStuff
             // the Character Studio starts from any costume of the game the player has (an alternate or DLC one in their game is
             // theirs): the copy is a custom slot, so a player without it sees the Original, never the bought one
             if (!CostumeSwaps.MayStandIn(from) && !CostumeSwaps.GameCostumes(game, fighter).Contains(from)) throw new InvalidOperationException("costume " + from + " isn't in your game");
-            var files = CostumeSwaps.CostumeFiles(game, fighter, from);
+            // colors 1-10 only: the DLC costumes (Alternate 4-6) also bring the game's colors 13-22, which a custom slot can't
+            // hold yet (Catalog.FirstColor: its extra colors start at 30), so the copy wasn't a package ("Chun-Li's Alternate 4",
+            // tester 2026-12-04); the Studio edits and draws 10 colors anyway
+            var files = CostumeSwaps.CostumeFiles(game, fighter, from).Where(f => !Regex.IsMatch(f.Key, @"^_\d\d\.") || int.Parse(f.Key.Substring(1, 2)) <= 10)
+                                                                      .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
             if (!files.ContainsKey(".obj.emo") || !files.ContainsKey(".nml.emb")) throw new FileNotFoundException(Fighters.Name(fighter) + "'s " + CostumeGrid.CostumeName(from) + "'s files weren't found");
             for (int c = 1; c <= 10; c++)
                 if (!files.ContainsKey("_" + c.ToString("D2") + ".col.emb") || !files.ContainsKey("_" + c.ToString("D2") + ".obj.emm"))
