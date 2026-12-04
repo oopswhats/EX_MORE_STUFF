@@ -1167,7 +1167,9 @@ namespace ExMoreStuff
             Task.Run(() =>
             {
                 var drawing = opening != null ? opening() : costume;
-                return Tuple.Create(drawing, drawing.Draw(c, DrawWidth, DrawHeight, (int)CostumeRender.YawDegrees));
+                // one drawing of a costume at a time: Draw keeps the color it last drew (its textures) in the costume, so
+                // two colors clicked fast would mix
+                lock (drawing) return Tuple.Create(drawing, drawing.Draw(c, DrawWidth, DrawHeight, (int)CostumeRender.YawDegrees));
             }).ContinueWith(t =>
             {
                 bool current = !IsDisposed && mine == asked && c == color;
