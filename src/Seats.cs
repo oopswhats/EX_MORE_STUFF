@@ -56,5 +56,14 @@ namespace ExMoreStuff
             if (answer.Kind == Kind.Held && (item.Id ?? "").StartsWith("gamebanana:" + answer.Mod.Id + ":")) return null;
             return answer.Text;
         }
+
+        /// <summary>What a docked file's card says about its code (user 2026-12-16: the one sharing a mod sees it, not the
+        /// players adding it), or null: it isn't vacant, or a GameBanana mod has it. Only a note.</summary>
+        public static string DockedNote(Item item)
+        {
+            if (item.IsColor) return null;
+            Answer answer = item.IsStage ? Stage(item.Code) : Costume(item.Fighter, item.Slot);
+            return answer.Kind == Kind.NotFree || answer.Kind == Kind.Held ? answer.Text : null;
+        }
     }
 }

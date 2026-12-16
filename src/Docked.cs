@@ -79,6 +79,9 @@ namespace ExMoreStuff
     {
         public Image Picture;
         public string Title, Kind, FilePath;
+        public string CodeNote;       // its code isn't vacant or is taken on GameBanana (Seats.DockedNote), beside its kind
+        public event Action Seen;     // once, when the card is first on screen (GameBanana's list is read then, not at the start)
+        bool seen;
         bool Stage { get { return Kind == "Stage"; } }
         public readonly TextBox Code = new TextBox { AccessibleName = "Slot or stage code", BackColor = Theme.Well, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Bold(11f),
                                                      CharacterCasing = CharacterCasing.Upper, TextAlign = HorizontalAlignment.Center };
@@ -97,7 +100,7 @@ namespace ExMoreStuff
         // its buttons in a row along the bottom
         public static readonly int RowHeight = S(140), ShotsHeight = S(112), ThumbWidth = S(176), ThumbHeight = S(99);
 
-        protected override string Spoken { get { return Title + ". " + Kind + ", docked for edits. " + FilePath; } }
+        protected override string Spoken { get { return Title + ". " + Kind + ", docked for edits. " + (string.IsNullOrEmpty(CodeNote) ? "" : CodeNote + ". ") + FilePath; } }
 
         public DockedRow()
         {
@@ -177,7 +180,14 @@ namespace ExMoreStuff
             if (Picture != null) Theme.Fit(g, Picture, picture, false);
             int x = S(160), right = Math.Max(x + S(40), TextRight);
             Theme.Draw(g, Title, Theme.Bold(11f), Theme.Text, new Rectangle(x, S(14), right - x, S(24)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Draw(g, Kind + "   ·   docked for edits", Theme.Font(9f), Theme.Accent, new Rectangle(x, S(40), right - x, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            string kind = Kind + "   ·   docked for edits";
+            Theme.Draw(g, kind, Theme.Font(9f), Theme.Accent, new Rectangle(x, S(40), right - x, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (!string.IsNullOrEmpty(CodeNote))
+            {
+                int after = x + TextRenderer.MeasureText(kind, Theme.Font(9f)).Width + S(10);
+                if (after < right) Theme.Draw(g, CodeNote, Theme.Bold(9f), Theme.Warning, new Rectangle(after, S(40), right - after, S(18)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
+            if (!seen) { seen = true; var first = Seen; if (first != null && IsHandleCreated) BeginInvoke(first); }
             Theme.Draw(g, Stage ? "Code" : Kind == "Color" || Kind == "Colors" ? "Color" : "Slot", Theme.Font(9f), Theme.Muted, new Rectangle(Code.Left - S(60), Code.Top, S(54), Code.Height), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
     }

@@ -2706,6 +2706,20 @@ namespace ExMoreStuff
                 BuildAdvanced();
                 UpdateStatus(row.Title + (ours ? " is removed (its zip is in the Recycle Bin)" : " is off Create (its file stays where it is)"));
             };
+            // its code isn't vacant, or a GameBanana mod has it: said on the card, for the one sharing it
+            Action noteCode = () =>
+            {
+                row.CodeNote = Seats.DockedNote(item);
+                tips.SetToolTip(row, row.CodeNote);
+                row.Invalidate();
+            };
+            noteCode();
+            row.Seen += async () =>
+            {
+                if (SharedCodes.HeldBy.Count > 0) return;
+                try { SharedCodes.Holders(await GameBanana.All()); } catch (Exception) { return; }   // who holds what on GameBanana
+                if (!row.IsDisposed) noteCode();
+            };
             // its picture, read from the zip in the background
             Task.Run(() => { byte[] bytes = Installer.PackagePicture(file.Package, item); return bytes != null ? Pictures.Read(bytes) : null; }).ContinueWith(t =>
             {
@@ -2774,7 +2788,7 @@ namespace ExMoreStuff
                                         : Seats.Costume(item.Fighter, n);
                 };
             grid.Selected = item.IsColor ? first : item.Slot;
-            grid.Width = 13 * S(43) - S(5);   // thirteen across: room for the legend
+            grid.Width = 15 * S(43) - S(5);   // fifteen across: room for the legend
             var panel = new Panel { BackColor = Theme.Card, Padding = new Padding(S(10)), Size = new Size(grid.Width + S(20), grid.Height + S(20)) };
             grid.Location = new Point(S(10), S(10));
             panel.Controls.Add(grid);

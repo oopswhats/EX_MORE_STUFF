@@ -1295,7 +1295,7 @@ namespace ExMoreStuff
             checks.Add(new Check { Title = "All 12 colors are there", Pass = colors.Count == 0, Detail = colors.Count == 0 ? "Every color file has its textures (11 and 12 are color 1 in the game's two styles)." : string.Join("; ", colors.Select(f => f.Text)) });
             var seat = Seats.Costume(item.Fighter, item.Slot);
             bool free = seat.Kind == Seats.Kind.Free || seat.Kind == Seats.Kind.Personal;
-            checks.Add(new Check { Title = "Costume " + item.Slot.ToString("D2") + " is vacant", Pass = free,
+            checks.Add(new Check { Title = "Costume " + item.Slot.ToString("D2") + " is OK to use", Pass = free,
                                    Detail = seat.Kind == Seats.Kind.Personal ? "It's one of your own numbers: fine in your game; to share it, give it a vacant shared number (Create, its docked card)." : seat.Text + "." });
             return checks;
         }

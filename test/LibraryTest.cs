@@ -133,6 +133,9 @@ namespace ExMoreStuff
             var notVacant = new Item { Type = "stage", Code = "1T2" };
             Check(Seats.Warning(notVacant) == "Stage 1T2 isn't vacant" && Seats.Warning(notVacant, true) == null && Seats.Warning(new Item { Type = "costume", Fighter = "JHA", Slot = 90 }, true) == null,
                   "a code that isn't vacant warns when picked, not when a finished mod goes in");
+            Check(Seats.DockedNote(notVacant) == "Stage 1T2 isn't vacant" && Seats.DockedNote(new Item { Type = "costume", Fighter = "JHA", Slot = 90 }) == "Abel 90 isn't vacant" &&
+                  Seats.DockedNote(new Item { Type = "costume", Fighter = "JHA", Slot = 84 }) == null && Seats.DockedNote(new Item { Type = "stage", Code = "U05" }) == null && Seats.DockedNote(new Item { Type = "stage", Code = "UU1" }) == null,
+                  "a docked file's card says its code isn't vacant; nothing about your own seats or a vacant one");
             Check(Seats.Warning(new Item { Type = "costume", Fighter = "JHA", Slot = 82 }) == null && Seats.Warning(new Item { Type = "stage", Code = "U05" }) == null,
                   "no warning for adding your own mod to a personal seat");
             Check(SkinImport.FreeSlot(game, "SKR") == 84 && ModFile.FreeStageCode(game) == "U01", "a mod added from a file: Sakura 84 (personal seats first), stage U01");
@@ -146,6 +149,7 @@ namespace ExMoreStuff
             Check(SharedCodes.HeldBy["BLK 23"].Id == 999 && SharedCodes.HeldBy["BLK 23"].Name.Contains("deleted from GameBanana") && SharedCodes.HeldBy["stage XYZ"].Id == 998,
                   "a deleted mod's codes stay taken (BLK 23, stage XYZ)");
             Check(SharedCodes.Slot(newer, "BLK", 23, holders) == 0 && SharedCodes.StageCode(newer, "XYZ") == null, "a newer upload in them doesn't get them");
+            Check((Seats.DockedNote(new Item { Type = "costume", Fighter = "BLK", Slot = 23 }) ?? "").Contains("taken on GameBanana"), "a docked file's card says its slot is taken on GameBanana");
             Check(Seats.Costume("BLK", 23).Kind == Seats.Kind.Held && Seats.Costume("BLK", 23).Text.Contains("deleted"), "Free codes: taken, by a deleted mod");
             var listedAgain = new GameBanana.Mod { Id = 999, Added = 100, Name = "Old", Category = "Skins",
                 Files = new List<GameBanana.ModFile> { new GameBanana.ModFile { Clean = true, Contents = new List<string> { "BLK_23.obj.emo" } } } };

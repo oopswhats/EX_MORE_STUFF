@@ -243,7 +243,7 @@ namespace ExMoreStuff
 
             int first = Catalog.FirstCustomCostume, last = Catalog.LastShared;
             grid = new SeatGrid { Fighter = record.Item.Fighter, First = first, Last = last, Answer = answerFor, Margin = Padding.Empty };
-            grid.Width = 13 * S(43) - S(5);   // thirteen across, as the docked file's slot picker
+            grid.Width = 15 * S(43) - S(5);   // fifteen across, as the docked file's slot picker
             var card = new Panel { BackColor = Theme.Card, Size = new Size(grid.Width + S(20), grid.Height + S(20)), Margin = new Padding(0, S(8), 0, 0) };
             grid.Location = new Point(S(10), S(10));
             card.Controls.Add(grid);
