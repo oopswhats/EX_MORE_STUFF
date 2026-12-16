@@ -130,6 +130,9 @@ namespace ExMoreStuff
                   "Abel 80-84 personal, 79 shared, 85 not free");
             Check(Seats.Stage("U12").Kind == Seats.Kind.Personal && Seats.Stage("1U2").Kind == Seats.Kind.Personal && Seats.Stage("12U").Kind == Seats.Kind.Personal &&
                   Seats.Stage("UU1").Kind == Seats.Kind.Free, "stage codes U12, 1U2, 12U personal; UU1 free");
+            var notVacant = new Item { Type = "stage", Code = "1T2" };
+            Check(Seats.Warning(notVacant) == "Stage 1T2 isn't vacant" && Seats.Warning(notVacant, true) == null && Seats.Warning(new Item { Type = "costume", Fighter = "JHA", Slot = 90 }, true) == null,
+                  "a code that isn't vacant warns when picked, not when a finished mod goes in");
             Check(Seats.Warning(new Item { Type = "costume", Fighter = "JHA", Slot = 82 }) == null && Seats.Warning(new Item { Type = "stage", Code = "U05" }) == null,
                   "no warning for adding your own mod to a personal seat");
             Check(SkinImport.FreeSlot(game, "SKR") == 84 && ModFile.FreeStageCode(game) == "U01", "a mod added from a file: Sakura 84 (personal seats first), stage U01");

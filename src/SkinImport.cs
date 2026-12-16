@@ -195,7 +195,7 @@ namespace ExMoreStuff
         /// <summary>What to say when a fighter has no free slot left (user 2026-10-12: the player makes room by uninstalling).</summary>
         public static string NoRoom(string fighter)
         {
-            return Fighters.Name(fighter) + " has no free slot left: uninstall one of " + Fighters.Name(fighter) + "'s costumes to make room";
+            return Fighters.Name(fighter) + " has no vacant slot left: uninstall one of " + Fighters.Name(fighter) + "'s costumes to make room";
         }
 
         public static int FreeSlot(string game, string fighter)

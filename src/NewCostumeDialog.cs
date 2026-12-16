@@ -44,7 +44,7 @@ namespace ExMoreStuff
             Controls.Add(Small("Name", x, y)); y += S(24);
             name.Bounds = new Rectangle(x, y, w, S(28)); y += S(40);
             note.Bounds = new Rectangle(x, y, w, S(76));
-            note.Text = "It's a copy in a free slot of your own, docked: out of the game while you edit it. Install it (or share it) when it's ready. " +
+            note.Text = "It's a copy in a vacant slot of your own, docked: out of the game while you edit it. Install it (or share it) when it's ready. " +
                         "Only the Original or a costume of your own can be the start: the game's alternates and DLC costumes are bought.";
             make.Bounds = new Rectangle(ClientSize.Width - S(22) - S(170), ClientSize.Height - S(22) - S(40), S(170), S(40));
             cancel.Bounds = new Rectangle(make.Left - S(8) - S(110), make.Top, S(110), S(40));

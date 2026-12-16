@@ -1308,8 +1308,8 @@ namespace ExMoreStuff
             space.Click += (s, e) => { openTool = "storage"; storagePage.SetGame(game); ShowTab(settingsTab); };
             var codesFree = new ToolCard
             {
-                Symbol = "✓", Title = "Free codes",
-                Detail = "Making a costume or stage to share on GameBanana? See which slots and stage codes are free first.",
+                Symbol = "✓", Title = "Vacant codes",
+                Detail = "Making a costume or stage to share on GameBanana? See which slots and stage codes are vacant first.",
                 Margin = new Padding(S(6)),
             };
             codesFree.Click += (s, e) => { openTool = "freecodes"; ShowTab(createTab); };
@@ -1350,7 +1350,7 @@ namespace ExMoreStuff
             var guide = new ToolCard
             {
                 Symbol = "↑", Title = "Uploading Guide",
-                Detail = "A mod you made, ready to share: dock it, give it a free code and its color pictures.",
+                Detail = "A mod you made, ready to share: dock it, give it a vacant code and its color pictures.",
                 Margin = new Padding(S(6)),
             };
             guide.Click += (s, e) => { openTool = "guide"; ShowTab(createTab); };
@@ -2475,7 +2475,7 @@ namespace ExMoreStuff
                 try
                 {
                     // Any slot or code: it only stops at files of that slot EX More Stuff didn't put there (InstallPackage).
-                    string warning = Seats.Warning(item);   // the game's, taken on GameBanana, or not free: the player's call
+                    string warning = Seats.Warning(item, true);   // the game's, or taken on GameBanana: the player's call
                     if (warning != null && bulk != null) { notAdded.Add(file + ": " + warning); continue; }
                     if (warning != null && !Dialog.Ask(this, "Add it anyway?", file + ": " + warning + ".", "Add it", "Skip")) { notAdded.Add(file + ": skipped"); continue; }
                     // a new color of a custom costume shows once that costume is in the game
@@ -2763,7 +2763,7 @@ namespace ExMoreStuff
                     if (used != null) return new Seats.Answer { Kind = Seats.Kind.Personal, Text = "Color " + n + " is used by " + Weight.Name(used) };
                     if (folder != null && File.Exists(Path.Combine(folder, item.Fighter + "_" + item.Slot.ToString("D2") + "_" + n.ToString("D2") + ".col.emb")) && !files.Any(f => f.Item.Color == n))
                         return new Seats.Answer { Kind = Seats.Kind.NotFree, Text = "The game folder already has color " + n };
-                    return new Seats.Answer { Kind = Seats.Kind.Free, Text = "Color " + n + " is free" };
+                    return new Seats.Answer { Kind = Seats.Kind.Free, Text = "Color " + n + " is vacant" };
                 };
             }
             else

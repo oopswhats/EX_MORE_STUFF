@@ -98,7 +98,7 @@ namespace ExMoreStuff
                      "its zip is updated too, ready to share. A color pack moves together: type its first number. Stage codes are three capital letters or digits that aren't the game's " +
                      "(C01-C99 are the catalog's); costume slots are " + Catalog.FirstCustomCostume + "-" + Catalog.LastSlot + ". Share yours in " + Catalog.FirstCustomCostume + "-" +
                      Catalog.LastShared + "; " + Catalog.FirstPersonal + "-" + Catalog.LastPersonal + " and stage codes U12, 1U2, 12U ... are kept for your own mods; " +
-                     (Catalog.LastPersonal + 1) + "-" + Catalog.LastSlot + " aren't free, nor are stage codes of one A or T with two digits (A12, 1A2, 12A, T12 ...).", width),
+                     (Catalog.LastPersonal + 1) + "-" + Catalog.LastSlot + " aren't vacant, nor are stage codes of one A or T with two digits (A12, 1A2, 12A, T12 ...).", width),
             };
             controls.Add(search);
             status.Width = width - S(16);

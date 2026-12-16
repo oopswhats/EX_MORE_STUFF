@@ -504,7 +504,7 @@ namespace ExMoreStuff
         {
             if (newBar == null)
             {
-                newBar = new CheckCard { Margin = new Padding(S(8), S(2), S(8), S(8)), About = "Start a costume of your own from a fighter's Original (or one of your costumes): a copy in a free slot, " +
+                newBar = new CheckCard { Margin = new Padding(S(8), S(2), S(8), S(8)), About = "Start a costume of your own from a fighter's Original (or one of your costumes): a copy in a vacant slot, " +
                                                                                "docked (out of the game) and opened in the editor, where its colors and materials change." };
                 newBar.Controls.Add(newCostume);
                 newCostume.Click += (s, e) => NewCostume();

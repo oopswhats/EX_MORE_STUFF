@@ -115,10 +115,10 @@ namespace ExMoreStuff
             builtWidth = list.ClientSize.Width;
             int width = Math.Max(S(400), list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(16));
             if (heading != null) { heading.Dispose(); note.Dispose(); stageNote.Dispose(); }
-            heading = new Heading("Free codes", width);
+            heading = new Heading("Vacant codes", width);
             note = ShadowLabel.Note("Making a costume or stage to share on GameBanana? Check its code here first. Costume slots " + Catalog.FirstCustomCostume + "-" + Catalog.LastShared +
                         " are for sharing; " + Catalog.FirstPersonal + "-" + Catalog.LastPersonal + " are kept for players' own mods. A slot or code the game has, one a mod on GameBanana already uses, " +
-                        "one kept for players' own mods or one that isn't free shows a warning. Hover a taken seat to see whose it is.", width);
+                        "one kept for players' own mods or one that isn't vacant shows a warning. Hover a taken seat to see whose it is.", width);
             stageNote = ShadowLabel.Note("Stage codes are three letters or digits that aren't one of the game's (C01-C99 are the catalog's); U12, 1U2, 12U ... are kept for players' own mods.", width);
             foreach (Control c in new Control[] { costumeRow, stageRow, status }) c.Width = width - S(16);
             grid.Width = width - S(16);
@@ -177,8 +177,8 @@ namespace ExMoreStuff
         int hover;
 
         // the legend: a swatch painted here, its word a shadowed label like the page's other text
-        static readonly Tuple<Color, string>[] Legend = { Tuple.Create(Theme.Card, "free"), Tuple.Create(Color.FromArgb(170, Theme.Accent), "taken on GameBanana"),
-                                                          Tuple.Create(Color.FromArgb(170, Theme.OwnBadge), "your own mods"), Tuple.Create(Theme.Well, "not free") };
+        static readonly Tuple<Color, string>[] Legend = { Tuple.Create(Theme.Card, "vacant"), Tuple.Create(Color.FromArgb(170, Theme.Accent), "taken on GameBanana"),
+                                                          Tuple.Create(Color.FromArgb(170, Theme.OwnBadge), "your own mods"), Tuple.Create(Theme.Well, "not vacant") };
         readonly ShadowLabel[] words;
 
         public SeatGrid()

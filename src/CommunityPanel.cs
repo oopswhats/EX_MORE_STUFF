@@ -1044,7 +1044,7 @@ namespace ExMoreStuff
             // its name as the player knows it ("Monster Hunter"); without one, its slot or code
             string named = !string.IsNullOrEmpty(other.Shown) ? other.Shown : other.Item.Name;
             string yours = (other.Item.IsStage ? "Stage" : "Costume") + " \"" + (!string.IsNullOrEmpty(named) ? named : other.Item.TitleNamed(null)) + "\"";   // Costume "Monster Hunter"
-            if (target == null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there: there's no free seat to move yours to; uninstall one of yours to make room", true); return false; }
+            if (target == null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there: there's no vacant seat to move yours to; uninstall one of yours to make room", true); return false; }
             string problem = CodeChange.Problem(game, other, code, slot);
             if (problem != null) { Say(seat + " is where " + mod.Name + " goes for everyone, and your " + yours + " is there; it can't move: " + problem, true); return false; }
             if (!Dialog.Ask(this, "Move yours to " + target + " and install?", seat + " is where " + mod.Name + " goes for everyone. Your " + yours + " is there now.", "Move and install", "Keep mine"))

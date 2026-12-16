@@ -35,7 +35,7 @@ namespace ExMoreStuff
             Check(SkinImport.FreeSlot(game, "RYU") == 78, "then 79 down");
             foreach (int s in Enumerable.Range(41, 38)) use(s);
             Check(SkinImport.FreeSlot(game, "RYU") == 0, "all taken: none (85-99 aren't used)");
-            Check(SkinImport.NoRoom("RYU") == "Ryu has no free slot left: uninstall one of Ryu's costumes to make room", "and the player is told to make room: " + SkinImport.NoRoom("RYU"));
+            Check(SkinImport.NoRoom("RYU") == "Ryu has no vacant slot left: uninstall one of Ryu's costumes to make room", "and the player is told to make room: " + SkinImport.NoRoom("RYU"));
             Console.WriteLine(failures == 0 ? "All passed" : failures + " failed");
             Environment.Exit(failures == 0 ? 0 : 1);
         }

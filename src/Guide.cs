@@ -47,14 +47,14 @@ namespace ExMoreStuff
                                  "(CMY_79.obj.emo ..., STG_U12.emz ...), and a costume with all 10 colors.", width),
                 Buttons(width, Tuple.Create("Add Mod From File", "addfile")),
                 new Heading("2   Get it ready", width),
-                ShadowLabel.Note("Its code: find one nobody uses on Free codes (costume slots " + Catalog.FirstCustomCostume + "-" + Catalog.LastShared + " are for sharing), " +
+                ShadowLabel.Note("Its code: find one nobody uses on Vacant codes (costume slots " + Catalog.FirstCustomCostume + "-" + Catalog.LastShared + " are for sharing), " +
                                  "type it on the docked card and press Change.\n\nCostume colors: press Color pictures on the docked card. EX More " +
                                  "Stuff draws each color and the pictures go into the zip, for rollback games' character select. Right-click a color there for a " +   // ROLLBACK-NAME: 'rollback games' stands for EMBER, never named to players (user 2026-10-14)
                                  "full-size picture for your mod's page. Make sure all 10 colors are there and each looks different at a glance. Right-click " +
                                  "a color that only repeats another > Force debug color.\n\nSongs: make them in Music > Song editor and press Export for " +
                                  "GameBanana. It asks for a picture, which goes inside the zip for the song's card, and saves the zip with a 5-second preview " +
                                  "MP3 beside it.", width),
-                Buttons(width, Tuple.Create("Free codes", "freecodes"), Tuple.Create("Costume creation", "creation")),
+                Buttons(width, Tuple.Create("Vacant codes", "freecodes"), Tuple.Create("Costume creation", "creation")),
                 new Heading("3   Upload it to GameBanana", width),
                 ShadowLabel.Note("You need a GameBanana account. Open Ultra Street Fighter IV's section on GameBanana and press Subscribe.\n\n" +
                                  "Where it goes: stages in Stages, costumes in Skins, songs in Sounds > Music.", width),
@@ -69,7 +69,7 @@ namespace ExMoreStuff
                                  "BGM_<code>.csb for its own music.\n- A song: the zip Export for GameBanana made.\n\nPress Submit. Once GameBanana has " +
                                  "checked the file, it shows on Browse Mods for everyone within 2-3 minutes (press Refresh).", width),
                 new Heading("4   On Browse Mods", width),
-                ShadowLabel.Note("Players install it in one click, in the code you chose, which is yours from then on (Free codes shows it taken). Remove " +
+                ShadowLabel.Note("Players install it in one click, in the code you chose, which is yours from then on (Vacant codes shows it taken). Remove " +
                                  "the docked card when you're done.", width),
                 Buttons(width, Tuple.Create("Browse Mods", "browse")),
                 // where the support buttons on the cards come from (user 2026-10-14: "so people know how it grabs the link")
